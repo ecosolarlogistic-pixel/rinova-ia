@@ -656,7 +656,7 @@
     F.officeChair = function () {
       var g = grp();
       for (var i = 0; i < 5; i++) { var a = i * Math.PI * 2 / 5; box(g, 0.03, 0.03, 0.3, M.black, Math.sin(a) * 0.13, 0.04, 0.3 + Math.cos(a) * 0.13, { ry: a }); }
-      cyl(g, 0.025, 0.025, 0.4, M.chrome, 0, 0.05, 0.3, 10); rbox(g, 0.5, 0.08, 0.48, 0.03, M.charcoal, 0, 0.45, 0.3); rbox(g, 0.46, 0.5, 0.06, 0.03, M.charcoal, 0, 0.55, 0.05, { rx: -0.12 });
+      cyl(g, 0.025, 0.025, 0.4, M.chrome, 0, 0.05, 0.3, 10); rbox(g, 0.5, 0.08, 0.48, 0.03, M.charcoal, 0, 0.45, 0.3); rbox(g, 0.46, 0.5, 0.06, 0.03, M.charcoal, 0, 0.55, 0.52, { rx: 0.12 });
       return g;
     };
     /* ---- Baños ---- */
@@ -1573,8 +1573,8 @@
     }
 
     /* ---------- Amueblado por espacio ---------- */
-    function Zone(R, rect, sides) { // rect en planta: x0,z0,x1,z1 ; sides: {N,S,W,E}
-      var occ = [], wallItems = { N: [], S: [], W: [], E: [] }, z = { R: R, rect: rect, sides: sides, occ: occ };
+    function Zone(R, rect, sides, shared) { // rect en planta: x0,z0,x1,z1 ; sides: {N,S,W,E}; shared: ocupación común del cuarto
+      var occ = shared || [], wallItems = { N: [], S: [], W: [], E: [] }, z = { R: R, rect: rect, sides: sides, occ: occ };
       var inset = 0.08, r0 = { x0: rect.x0 + inset, z0: rect.z0 + inset, x1: rect.x1 - inset, z1: rect.z1 - inset };
       z.inner = r0; z.w = r0.x1 - r0.x0; z.d = r0.z1 - r0.z0; z.cx = (r0.x0 + r0.x1) / 2; z.cz = (r0.z0 + r0.z1) / 2;
       var RY = { N: 0, S: Math.PI, W: Math.PI / 2, E: -Math.PI / 2 }, OPP = { N: 'S', S: 'N', W: 'E', E: 'W' }, LEFT = { N: 'W', S: 'E', W: 'S', E: 'N' }, RIGHT = { N: 'E', S: 'W', W: 'N', E: 'S' };
@@ -1590,6 +1590,8 @@
       z.hasWall = function (s) { return sides[s] && sides[s].wall.length > 0 && sides[s].isWall !== false; };
       function rectOf(s, u, v, w, d) { var a = z.toW(s, u - w / 2, v), b = z.toW(s, u + w / 2, v + d); return { x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) }; }
       function overl(a, b) { return a.x0 < b.x1 - 0.005 && a.x1 > b.x0 + 0.005 && a.z0 < b.z1 - 0.005 && a.z1 > b.z0 + 0.005; }
+      z.rectOf = rectOf;
+      z.claim = function (rc) { occ.push(rc); furn.push(rc); };
       z.free = function (rc) { if (rc.x0 < r0.x0 - 0.01 || rc.z0 < r0.z0 - 0.01 || rc.x1 > r0.x1 + 0.01 || rc.z1 > r0.z1 + 0.01) return false; for (var i = 0; i < occ.length; i++) if (overl(rc, occ[i])) return false; for (i = 0; i < reserved.length; i++) if (overl(rc, reserved[i])) return false; return true; };
       // reservar paso frente a puertas
       ['N', 'S', 'W', 'E'].forEach(function (s) { z.doors(s).forEach(function (dv) { occ.push(rectOf(s, (dv[0] + dv[1]) / 2, -0.1, dv[1] - dv[0] + 0.25, 1.05)); }); });
@@ -1693,7 +1695,7 @@
     function furnish(R, g, Hc) {
       var sides = sidesOf(R, L.edges), rect = { x0: R.x, z0: R.y, x1: R.x + R.w, z1: R.y + R.h }, n = R.n, seed = hashStr(R.label);
       var grp2 = new T.Group(); g.add(grp2);
-      function zone(rc) { var z = Zone(R, rc, zoneSides(R, sides, rc)); z.g = grp2; z.H = Hc; return z; }
+      var roomOcc = []; function zone(rc) { var z = Zone(R, rc, zoneSides(R, sides, rc), roomOcc); z.g = grp2; z.H = Hc; return z; }
       if (R.outer) return;
       if (R.ext) return outdoorZone(zone(rect), seed);
       if (R.w < 0.9 || R.h < 0.9) return;
@@ -1751,7 +1753,7 @@
           var wt = new T.Mesh(new T.CylinderGeometry(0.78, 0.78, 0.02, 32), waterMat()); wt.position.set(0, 0.5, 0); g.add(wt);
           K.box(g, 0.2, 0.04, 0.05, M.brass, 0.7, 0.55, -0.85);
           place(1.9, 1.9, g);
-        } else if (k === 'escritorio') { var dg = new T.Group(); dg.add(F.desk(1.2)); place(1.2, 0.65, dg); }
+        } else if (k === 'escritorio') { if (!place(1.2, DESK_FP, deskSet(1.2))) place(1.2, 0.65, F.desk(1.2)); }
         else if (k === 'chimenea') { var cg = new T.Group(); K.box(cg, 1.5, 1.1, 0.45, M.travertine, 0, 0, 0); K.box(cg, 0.8, 0.5, 0.06, M.black, 0, 0.25, 0.2); place(1.5, 0.45, cg, { tall: true }); }
         else if (k === 'isla' || k === 'bar') { var ig = new T.Group(); K.box(ig, 2.0, 0.88, 0.9, M.oak, 0, 0, 0); K.box(ig, 2.1, 0.04, 1.0, M.quartz, 0, 0.88, 0); place(2.1, 1.0, ig); }
       });
@@ -1802,7 +1804,12 @@
         });
       }
       if (Lt >= 1.8) [-1, 1].forEach(function (side) { var x = horiz ? z.cx + side * (Lt / 2 + 0.22) : z.cx, zz = horiz ? z.cz : z.cz + side * (Lt / 2 + 0.22); chairAt(z.g, F.chair(mat), x, zz); });
-      function chairAt(g, c, x, zz) { c.position.set(x, 0, zz); c.rotation.y = Math.atan2(z.cx - x, z.cz - zz); c.translateZ(-0.24); g.add(c); }
+      function chairAt(g, c, x, zz) {
+        var a = Math.atan2(z.cx - x, z.cz - zz), ax = Math.abs(Math.sin(a)) > 0.5, ox = x - Math.sin(a) * 0.04, oz = zz - Math.cos(a) * 0.04; // huella sin la parte del asiento que entra bajo la mesa
+        var rc = ax ? { x0: ox - 0.19, x1: ox + 0.19, z0: oz - 0.25, z1: oz + 0.25 } : { x0: ox - 0.25, x1: ox + 0.25, z0: oz - 0.19, z1: oz + 0.19 };
+        if (!z.free(rc)) return; z.claim(rc);
+        c.position.set(x, 0, zz); c.rotation.y = a; c.translateZ(-0.24); g.add(c);
+      }
       F.pendant(z.g, z.cx, z.H, z.cz, Lt > 1.6 ? 'linear' : 'dome');
       if (Lt > 1.6 && !horiz) z.g.children[z.g.children.length - 1].rotation.y = Math.PI / 2;
       var sb = z.best({ noWin: true }), sbw = clamp(z.len(sb) - 1.4, 1.0, 1.8), su = z.span(sb, sbw, 0.45);
@@ -1836,8 +1843,10 @@
       var dep = z.depth(s);
       if (dep >= 3.4) {
         var IL = clamp(Math.min(L, z.len(s) - 1.6), 1.4, 2.6);
-        if (z.put(s, u0, 1.65, IL, 0.95, F.island(IL, 0.95), { solid: true })) {
-          for (var i = 0; i < Math.floor(IL / 0.6); i++) { var st = F.stool(); var p = z.toW(s, u0 - IL / 2 + 0.3 + i * 0.6, 1.65 + 0.95 + 0.2); st.position.set(p[0], 0, p[1]); st.rotation.y = { N: 0, S: Math.PI, W: Math.PI / 2, E: -Math.PI / 2 }[s]; st.translateZ(-0.2); z.g.add(st); }
+        // isla con bancos: la huella incluye los bancos para que nada se les encime
+        var ig = new T.Group(); ig.add(F.island(IL, 0.95));
+        for (var i = 0; i < Math.floor(IL / 0.6); i++) { var st = F.stool(); st.position.set(-IL / 2 + 0.3 + i * 0.6, 0, 0.95); ig.add(st); }
+        if (z.put(s, u0, 1.65, IL, 1.36, ig, { solid: true }) || z.put(s, u0, 1.65, IL, 0.95, F.island(IL, 0.95), { solid: true })) {
           [-IL / 4, IL / 4].forEach(function (o) { var q = z.toW(s, u0 + o, 2.12); F.pendant(z.g, q[0], z.H, q[1], 'dome'); });
         }
       }
@@ -1889,9 +1898,12 @@
       for (var i = 0; i < Math.min(n, 4); i++) z.put(s, -z.len(s) / 2 + 0.5 + i * 0.9, 0, 0.6, 0.72, F.toilet(), { solid: true });
       var o = z.OPP[s], vw = Math.min(2.4, z.len(o) - 0.6), u = z.span(o, vw, 0.5, {}); if (u != null) z.put(o, u, 0, vw, 0.5, F.vanity(vw, z.H), { solid: true });
     }
+    // Escritorio con su silla metida: el asiento queda bajo la cubierta y el respaldo hacia el cuarto
+    var DESK_FP = 1.15;
+    function deskSet(w) { var g = new T.Group(); g.add(F.desk(w)); var c = F.officeChair(); c.position.set(-0.1, 0, 0.5); g.add(c); return g; }
     function study(z, seed) {
       var s = z.best({ noWin: false }), u = z.span(s, 1.4, 1.2, {});
-      if (u != null && z.put(s, u, 0, 1.4, 0.65, F.desk(1.4), { solid: true })) z.put(s, u, 0.55, 0.6, 0.6, F.officeChair(), { force: true, noBlob: true });
+      if (u != null) z.put(s, u, 0, 1.4, DESK_FP, deskSet(1.4), { solid: true });
       var b = z.OPP[s], bw = clamp(z.len(b) - 0.8, 0.9, 2.4), bu = z.span(b, bw, 0.36, { tall: true }); if (bu != null) z.put(b, bu, 0, bw, 0.36, F.bookshelf(bw, Math.min(2.3, z.H - 0.2), seed), { tall: true, solid: true });
       var a = z.LEFT[s], au = z.span(a, 0.82, 0.82, {}); if (au != null) z.put(a, au, 0, 0.82, 0.82, F.armchair(M.leather), { solid: true });
       z.decorate(1, seed);
@@ -1932,7 +1944,7 @@
       z.decorate(2, seed);
     }
     function office(z, seed) {
-      for (var x = z.inner.x0 + 1.0; x < z.inner.x1 - 0.8; x += 1.8) for (var zz = z.inner.z0 + 0.9; zz < z.inner.z1 - 1.0; zz += 2.0) { var g = F.desk(1.4); g.add((function () { var c = F.officeChair(); c.position.z = 0.55; return c; })()); z.putAt(x, zz, 1.4, 1.2, g, 'N', { solid: true }); }
+      for (var x = z.inner.x0 + 1.0; x < z.inner.x1 - 0.8; x += 1.8) for (var zz = z.inner.z0 + 0.9; zz < z.inner.z1 - 1.0; zz += 2.0) { z.putAt(x, zz, 1.4, 1.2, deskSet(1.4), 'N', { solid: true }); }
       z.decorate(2, seed);
     }
     function warehouse(z, seed) {
