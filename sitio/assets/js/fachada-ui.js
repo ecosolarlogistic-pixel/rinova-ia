@@ -8,7 +8,7 @@
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var esc = E.esc;
-  var view = 'laminas', why = [], ctl = null, ctlBusy = false;
+  var view = 'laminas', why = [], ctl = null, ctlBusy = false, r3dFs = null;
 
   function proj() { return E.project(); }
   function res() { return E.result(); }
@@ -18,6 +18,7 @@
   /* ---------- Sub-vistas ---------- */
   function showPv(v) {
     view = v;
+    if (v !== 'r3d' && r3dFs) r3dFs.exit();
     $$('#pvTabs button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.pv === v); });
     $$('#p-planos .pv').forEach(function (el) { el.hidden = el.id !== 'pv-' + v; });
     if (v === 'fachada') renderFx();
@@ -543,15 +544,8 @@
       download(out.blob, 'rinovaia-' + slug(proj().name) + '-360.' + out.ext); E.toast('Video 360° descargado (' + out.ext.toUpperCase() + ')');
     }).catch(function (err) { E.toast(err.message || 'No se pudo grabar el video'); }).then(function () { btn.disabled = false; btn.innerHTML = lbl; $('#r3dRec').hidden = true; });
   });
-  $('#r3dFull').addEventListener('click', function () {
-    var box = $('#r3d');
-    if (document.fullscreenElement) { document.exitFullscreen(); return; }
-    if (box.classList.contains('full')) { box.classList.remove('full'); document.body.style.overflow = ''; }
-    else if (box.requestFullscreen) box.requestFullscreen().catch(function () { box.classList.add('full'); document.body.style.overflow = 'hidden'; });
-    else { box.classList.add('full'); document.body.style.overflow = 'hidden'; }
-    setTimeout(function () { if (ctl) ctl.resize(); }, 120);
-  });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#r3d').classList.contains('full')) { $('#r3d').classList.remove('full'); document.body.style.overflow = ''; } });
+  r3dFs = window.RinovaVisorFull({ box: $('#r3d'), bar: $('#r3d').nextElementSibling, btn: $('#r3dFull'), resize: function () { if (ctl) ctl.resize(); } });
+  $('#r3dFull').addEventListener('click', function () { r3dFs.toggle(); });
 
   /* ---------- Sincronización con el Estudio ---------- */
   var t3;

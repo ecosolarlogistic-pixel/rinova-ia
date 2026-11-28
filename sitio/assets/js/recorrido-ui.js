@@ -47,7 +47,7 @@
   // la fachada mejorada cambia el frente del recorrido: si cambió desde la última vez, se reconstruye
   var lastFac = '';
   function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length]); } catch (e) { return ''; } }
-  function hide() { open = false; if (ctl) ctl.stop(); setTour(false); }
+  function hide() { open = false; if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
   function rebuild(keep) {
     var d = data(); stale = false; nLevels = d.levels.length;
     var FU = window.RinovaFachadaUI;
@@ -120,16 +120,8 @@
     a.href = ctl.snapshot(); a.download = (E.project().name || 'proyecto').replace(/[^\wáéíóúñü -]+/gi, '').trim().replace(/\s+/g, '-') + '-' + (st.room ? st.room.label : lvName(st.level)).replace(/[^\wáéíóúñü -]+/gi, '').replace(/\s+/g, '-') + '.jpg';
     document.body.appendChild(a); a.click(); a.remove(); E.toast('Foto del recorrido descargada');
   });
-  $('#rvFull').addEventListener('click', function () {
-    var box = $('#rv');
-    if (document.fullscreenElement) { document.exitFullscreen(); return; }
-    if (box.classList.contains('full')) { box.classList.remove('full'); document.body.style.overflow = ''; }
-    else if (box.requestFullscreen) box.requestFullscreen().catch(function () { box.classList.add('full'); document.body.style.overflow = 'hidden'; });
-    else { box.classList.add('full'); document.body.style.overflow = 'hidden'; }
-    setTimeout(function () { if (ctl) ctl.resize(); }, 150);
-  });
-  document.addEventListener('fullscreenchange', function () { setTimeout(function () { if (ctl) ctl.resize(); }, 150); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#rv').classList.contains('full')) { $('#rv').classList.remove('full'); document.body.style.overflow = ''; if (ctl) setTimeout(ctl.resize, 100); } });
+  var rvFs = window.RinovaVisorFull({ box: $('#rv'), bar: $('#rv').nextElementSibling, btn: $('#rvFull'), resize: function () { if (ctl) ctl.resize(); } });
+  $('#rvFull').addEventListener('click', function () { rvFs.toggle(); });
   window.addEventListener('resize', function () { if (ctl && open) ctl.resize(); });
 
   // Joystick táctil
