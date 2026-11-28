@@ -19,18 +19,25 @@
     tog.innerHTML = ICON + '<span>Opciones</span>';
     box.appendChild(tog);
 
+    // Asa para arrastrar el menú (solo se ve en pantalla completa)
+    var grip = document.createElement('div');
+    grip.className = 'vf-grip'; grip.setAttribute('aria-hidden', 'true');
+    grip.innerHTML = '<i></i><span>Mantén presionado y arrastra para mover</span>';
+
     function resize() { setTimeout(function () { if (o.resize) o.resize(); }, 150); }
     function setOpen(v) { box.classList.toggle('vf-open', !!v); tog.setAttribute('aria-expanded', v ? 'true' : 'false'); }
     function wide() { return window.innerWidth >= 760 && !(window.matchMedia && matchMedia('(pointer:coarse)').matches); }
     function enter() {
       if (on) return; on = true;
-      bar.classList.add('vf-bar'); box.appendChild(bar); box.classList.add('vf-on');
+      bar.classList.add('vf-bar'); bar.insertBefore(grip, bar.firstChild); box.appendChild(bar); box.classList.add('vf-on');
+      if (pos) setTimeout(function () { place(pos.x, pos.y); }, 60);
       setOpen(wide());   // escritorio: abierto; celular: plegado para no tapar la escena
       if (btn) btn.setAttribute('aria-label', 'Salir de pantalla completa');
       resize();
     }
     function leave() {
       if (!on) return; on = false;
+      if (grip.parentNode) grip.parentNode.removeChild(grip); clearPos();
       bar.classList.remove('vf-bar'); home.insertBefore(bar, after && after.parentNode === home ? after : null);
       box.classList.remove('vf-on'); setOpen(false);
       if (btn) btn.setAttribute('aria-label', 'Pantalla completa');
@@ -44,6 +51,46 @@
     function autoClose(e) { if (on && !wide() && e.target.closest('button,select')) setTimeout(function () { setOpen(false); }, 220); }
     bar.addEventListener('click', function (e) { if (e.target.closest('button')) autoClose(e); });
     bar.addEventListener('change', autoClose);
+
+    /* ---- Arrastrar el menú: mantener presionado sobre el menú y mover (mouse o dedo) ---- */
+    var pos = null, drag = null, moved = false;
+    function clearPos() { bar.style.left = bar.style.top = bar.style.right = bar.style.width = ''; }
+    function place(x, y) {
+      var bw = box.clientWidth, bh = box.clientHeight, w = bar.offsetWidth, h = bar.offsetHeight;
+      x = Math.max(4, Math.min(x, bw - w - 4)); y = Math.max(4, Math.min(y, bh - Math.min(h, bh - 8) - 4));
+      bar.style.right = 'auto'; bar.style.left = x + 'px'; bar.style.top = y + 'px';
+      pos = { x: x, y: y };
+    }
+    bar.addEventListener('pointerdown', function (e) {
+      if (!on || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target.closest('select,option,input')) return;   // el select abre su lista normalmente
+      var r = bar.getBoundingClientRect(), b = box.getBoundingClientRect();
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: r.left - b.left, y: r.top - b.top, w: r.width };
+      moved = false;
+      if (e.target.closest('.vf-grip')) { e.preventDefault(); start(); }
+    });
+    function start() {
+      if (moved) return; moved = true;
+      bar.style.width = drag.w + 'px'; bar.classList.add('vf-drag');
+      try { bar.setPointerCapture(drag.id); } catch (err) { }
+    }
+    window.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!moved && dx * dx + dy * dy < 36) return;   // 6 px: antes de eso cuenta como toque normal
+      start(); e.preventDefault();
+      place(drag.x + dx, drag.y + dy);
+    });
+    function end(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag = null; bar.classList.remove('vf-drag');
+      if (moved) setTimeout(function () { moved = false; }, 0);
+    }
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    // si se arrastró, el clic que llega al soltar no debe activar el botón
+    bar.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    window.addEventListener('resize', function () { if (on && pos) setTimeout(function () { place(pos.x, pos.y); }, 200); });
 
     function toggle() {
       if (fsEl() === box) { exitFs(); return; }
