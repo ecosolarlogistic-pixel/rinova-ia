@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261216">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261217">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -474,6 +474,13 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .vf-open .r3d-bar.vf-bar{display:flex}
 .vf-open .r3d-hint{opacity:0}
 .r3d-bar.vf-bar .r3d-exp{margin-left:0}
+.vf-grip{display:none}
+.r3d-bar.vf-bar{touch-action:none}
+.r3d-bar.vf-bar .vf-grip{display:flex;flex:1 0 100%;align-items:center;justify-content:center;gap:10px;margin:-4px -4px 0;padding:2px 4px 6px;cursor:grab;color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.r3d-bar.vf-bar .vf-grip i{width:38px;height:5px;border-radius:99px;background:rgba(11,15,23,.28);flex:none}
+.r3d-bar.vf-bar.vf-drag{cursor:grabbing;box-shadow:0 26px 50px -12px rgba(0,0,0,.65);opacity:.96}
+.r3d-bar.vf-bar.vf-drag *{cursor:grabbing}
+@media(max-width:640px){.r3d-bar.vf-bar .vf-grip span{display:none}}
 @media(max-width:640px){.r3d-bar.vf-bar{left:calc(12px + env(safe-area-inset-left,0px));max-height:calc(100% - 96px)}.vf-tog span{display:none}.vf-tog{padding:0;width:44px;justify-content:center}.vf-on .r3d-top{max-width:calc(100% - 140px)}}
 .out,#pvTabs,#aiOut{scroll-margin-top:calc(var(--top-off) + var(--bar-h) + 12px)}
 @media(max-width:640px){
@@ -1082,25 +1089,25 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261216"></script>
-<script src="assets/js/proyecto.js?v=20261216"></script>
-<script src="assets/js/planos.js?v=20261216"></script>
-<script src="assets/js/fachada.js?v=20261216"></script>
-<script src="assets/js/svg-multiformato.js?v=20261216"></script>
-<script src="assets/js/exportar-plano.js?v=20261216"></script>
-<script src="assets/js/estudio.js?v=20261216"></script>
-<script src="assets/js/visor-pantalla.js?v=20261216"></script>
-<script src="assets/js/render3d.js?v=20261216"></script>
-<script src="assets/js/fachada-ui.js?v=20261216"></script>
-<script src="assets/js/recorrido.js?v=20261216"></script>
-<script src="assets/js/recorrido-ui.js?v=20261216"></script>
-<script src="assets/js/espacios.js?v=20261216"></script>
-<script src="assets/js/lectura-plano.js?v=20261216"></script>
-<script src="assets/js/croquis.js?v=20261216"></script>
-<script src="assets/js/plataforma.js?v=20261216"></script>
+<script src="assets/js/facade.js?v=20261217"></script>
+<script src="assets/js/proyecto.js?v=20261217"></script>
+<script src="assets/js/planos.js?v=20261217"></script>
+<script src="assets/js/fachada.js?v=20261217"></script>
+<script src="assets/js/svg-multiformato.js?v=20261217"></script>
+<script src="assets/js/exportar-plano.js?v=20261217"></script>
+<script src="assets/js/estudio.js?v=20261217"></script>
+<script src="assets/js/visor-pantalla.js?v=20261217"></script>
+<script src="assets/js/render3d.js?v=20261217"></script>
+<script src="assets/js/fachada-ui.js?v=20261217"></script>
+<script src="assets/js/recorrido.js?v=20261217"></script>
+<script src="assets/js/recorrido-ui.js?v=20261217"></script>
+<script src="assets/js/espacios.js?v=20261217"></script>
+<script src="assets/js/lectura-plano.js?v=20261217"></script>
+<script src="assets/js/croquis.js?v=20261217"></script>
+<script src="assets/js/plataforma.js?v=20261217"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261216"></script>
-<script src="assets/js/nube.js?v=20261216"></script>
-<script src="pwa.js?v=20261216" defer></script>
+<script src="assets/js/sesion.js?v=20261217"></script>
+<script src="assets/js/nube.js?v=20261217"></script>
+<script src="pwa.js?v=20261217" defer></script>
 </body>
 </html>
