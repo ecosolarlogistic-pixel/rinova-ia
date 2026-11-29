@@ -198,19 +198,15 @@
   // Con «Mejorar fachada» activa, todas las vistas usan la fachada mejorada (misma que lámina R-01, render 3D y recorrido)
   function fxActive() { var FXP = window.RinovaFachada; return !!(FXP && p.fx && p.fx.on); }
   // Con una construcción leída en detalle desde la foto (p.fd), la propuesta «según tu fachada» es esa misma lectura
-  // Alzado vectorial fiel a la foto de referencia (lo prepara fachada-ui con RinovaVectorFoto)
-  function fdVec() { return p.fd && p.fd.vista !== 'dibujo' && window.RinovaFachadaVector ? window.RinovaFachadaVector(true) : null; }
-  // La fachada vectorial se traza en segundo plano: al terminar se redibujan visualización, láminas y presentación
-  document.addEventListener('rinova:fotolista', function () { if (fdActive()) renderAll(); });
   function fdActive() { var FD = window.RinovaFachadaDetalle; return !!(FD && FD.activo(p)); }
   function improvedSvg(r, id, hora) {
     var FXP = window.RinovaFachada, fx = FXP.normalize(p.fx, p);
-    if (fdActive()) { var vv = fdVec(); return window.RinovaFachadaDetalle.render(p.fd, { hora: hora || fx.hora, mejoras: fx.opts, id: id, foto: vv ? { vec: vv, aspect: vv.aspect } : null }).svg; }
+    if (fdActive()) return window.RinovaFachadaDetalle.render(p.fd, { hora: hora || fx.hora, mejoras: fx.opts, id: id }).svg;
     return FXP.svg(p, r, fx, { id: id, marks: false, hora: hora }).svg;
   }
   var FX_VARIANTS = [{ label: 'Día', v: 'dia' }, { label: 'Atardecer', v: 'tarde' }, { label: 'Noche', v: 'noche' }];
   function renderFacade(r) {
-    if (fxActive() && !p.line) {
+    if ((fxActive() || fdActive()) && !p.line) {
       $('#renderOut').innerHTML = improvedSvg(r, 'r');
       $('#sunChip').textContent = fdActive() ? 'Según tu foto · ' + window.RinovaFachadaDetalle.ESTILOS[p.fd.estilo].n : 'Fachada mejorada · ' + window.RinovaFachada.ESTILOS[p.fx.estilo].n;
       $('#sunChip').hidden = false;
@@ -231,7 +227,7 @@
   ];
   function renderVariants(r) {
     var vb = $('#variants');
-    if (fxActive()) {
+    if (fxActive() || fdActive()) {
       vb.style.gridTemplateColumns = 'repeat(3,1fr)';
       vb.innerHTML = FX_VARIANTS.map(function (v, i) { return '<button type="button" data-fxh="' + v.v + '" aria-pressed="' + (p.fx.hora === v.v) + '">' + improvedSvg(r, 'vf' + i, v.v) + '<small>' + v.label + '</small></button>'; }).join('');
       return;
@@ -289,9 +285,9 @@
   try { croquis = JSON.parse(localStorage.getItem(KEY + '.croquis') || 'null'); } catch (e) { }
   function layersOn() { var on = {}; $$('#layers input[data-layer]').forEach(function (c) { on[c.dataset.layer] = c.checked; }); return on; }
   function buildPlans(r) {
-    var FXP = window.RinovaFachada, fxOn = FXP && p.fx && p.fx.on;
+    var FXP = window.RinovaFachada, fxOn = FXP && ((p.fx && p.fx.on) || fdActive());
     plans = PL.build(p, r, { croquis: croquis, fachadaFoto: window.RinovaFachadaFoto ? window.RinovaFachadaFoto() : null, styleName: STYLE_NAME[p.style], unifilar: function () { return unifilarSvg(r); },
-      fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { var vv = fdVec(); return window.RinovaFachadaDetalle.svg(p.fd, { modo: vv ? 'color' : 'linea', id: 'shfd', foto: vv ? { vec: vv, aspect: vv.aspect } : null }).svg; } } : null,
+      fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { return window.RinovaFachadaDetalle.svg(p.fd, { modo: 'linea', id: 'shfd' }).svg; } } : null,
       geo: p.geo || null,
       fachada: fxOn ? { name: fdActive() ? 'según tu foto' : FXP.ESTILOS[FXP.normalize(p.fx, p).estilo].n, render: function () { return improvedSvg(r, 'shfx'); } } : null });
     r.planInfo = plans.info;
@@ -587,9 +583,9 @@
   /* ---------- Presentación ---------- */
   function openPresent() {
     var r = last || compute();
-    $('#presentPic').innerHTML = fxActive() ? improvedSvg(r, 'pp') : F.build({ floors: p.floors, bays: p.bays, style: p.style, mode: 'render', phi: false, lat: r.city.lat, month: p.month, hour: p.hour, palette: p.palette, width: 1000, height: 640, id: 'pp' });
+    $('#presentPic').innerHTML = fxActive() || fdActive() ? improvedSvg(r, 'pp') : F.build({ floors: p.floors, bays: p.bays, style: p.style, mode: 'render', phi: false, lat: r.city.lat, month: p.month, hour: p.hour, palette: p.palette, width: 1000, height: 640, id: 'pp' });
     $('#presentName').textContent = p.name;
-    var lead = (p.tipoPropio ? PR.tipoNombre(p) : { casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega', iglesia: 'Iglesia', hotel: 'Hotel' }[p.type]) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
+    var lead = (p.tipoPropio ? PR.tipoNombre(p) : { casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega', iglesia: 'Iglesia', hotel: 'Hotel' }[p.type]) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fdActive() ? window.RinovaFachadaDetalle.ESTILOS[p.fd.estilo].n.toLowerCase() + ' (según la fachada de referencia)' : fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
     $('#presentLead').textContent = lead;
     $('#presentFigs').innerHTML = [[nf0.format(r.area) + ' m²', 'Construcción'], [money(r.total, true), 'Presupuesto estimado'], [r.circ.length + ' circuitos', 'Instalación eléctrica'], [stateOf(r.worst) === 'bad' ? 'Revisar' : 'Aprobada', 'Estructura']]
       .map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + f[1] + '</span></div>'; }).join('');

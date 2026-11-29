@@ -132,7 +132,7 @@
     var f = fd(); $('#fdBody').hidden = !f; setBusy(busy ? $('#fdUpBtn span').textContent : null);
     if (!f) return;
     if (GEO) { $('#fdGeoBox').innerHTML = geoHtml(f); $('#fdGeoBtn').lastChild.textContent = proj().geo ? 'Cambiar ubicación' : 'Ubicar construcción'; if (proj().geo && !proj().geo.huellaKey && !hBusy) pedirHuella(false); }
-    var out = FD.svg(f, { modo: modo, cotas: $('#fdCotas').checked, id: 'fdv', foto: vecFoto() });
+    var out = FD.svg(f, { modo: modo, cotas: $('#fdCotas').checked, id: 'fdv' });
     $('#fdDraw').innerHTML = out.svg;
     $('#fdImg').src = foto ? foto.img : ''; $('#fdImg').alt = foto ? 'Foto de referencia: ' + foto.name : '';
     $('.fd-photo').hidden = !foto;
@@ -210,9 +210,8 @@
   function slug(s) { return String(s || 'proyecto').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'proyecto'; }
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
   // Alzado vectorial de la foto (si ya está listo); sin él se dibuja la lectura por cuerpos
-  function vecFoto() { var v = window.RinovaFachadaVector && window.RinovaFachadaVector(); return v && !(fd() && fd().vista === 'dibujo') ? { vec: v, aspect: v.aspect } : null; }
   document.addEventListener('rinova:fotolista', function () { if (fd()) render(); });
-  function svgText() { var f = fd(); return f ? FD.svg(f, { modo: modo, cotas: $('#fdCotas').checked, id: 'fdx', foto: vecFoto() }).svg : ''; }
+  function svgText() { var f = fd(); return f ? FD.svg(f, { modo: modo, cotas: $('#fdCotas').checked, id: 'fdx' }).svg : ''; }
   $('#fdSvg').addEventListener('click', function () { var t = svgText(); if (!t) return; download(new Blob([t], { type: 'image/svg+xml' }), 'rinovaia-' + slug(proj().name) + '-fachada-detallada.svg'); E.toast('SVG de la fachada detallada descargado'); });
   $('#fdPng').addEventListener('click', function () {
     var t = svgText(); if (!t) return; var img = new Image();

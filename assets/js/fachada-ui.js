@@ -3,7 +3,7 @@
    del Estudio (evento rinova:change). */
 (function () {
   'use strict';
-  var MF = window.RinovaModeloFoto, VF = window.RinovaVectorFoto || { listo: function () { return null; }, trazar: function () { return Promise.resolve(null); } };
+  var MF = window.RinovaModeloFoto;
   var E = window.RinovaEstudio, FX = window.RinovaFachada, R3 = window.RinovaRender3D, F = window.RinovaFacade;
   if (!E || !FX || !document.getElementById('pvTabs')) return;
   var $ = function (s, c) { return (c || document).querySelector(s); };
@@ -529,10 +529,9 @@
       return;
     }
     var out;
-    var fsrc = fdOn() ? fotoSrc() : null, ph = fsrc ? VF.listo(fsrc) : null;
-    $('#fxVista').hidden = true; $$('#fxVista button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === (p.fd && p.fd.vista === 'dibujo' ? 'dibujo' : 'foto')); });
-    if (fsrc && !ph) vectorizar(fsrc);
-    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa', foto: ph && p.fd.vista !== 'dibujo' ? { vec: ph, aspect: ph.aspect } : null }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
+    $('#fxVista').hidden = true;
+    // Siempre el alzado vectorial limpio (geometría arquitectónica), nunca la foto pegada ni calcada
+    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa' }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
     else out = FX.svg(p, r, f, { id: 'fxa' });
     $('#fxAfter').innerHTML = out.svg;
     $('#fxTagA').textContent = 'Propuesta · ' + FX.ESTILOS[f.estilo].n;
@@ -576,17 +575,9 @@
   });
 
   /* ---------- Foto recortada: piel fotográfica de la propuesta, del 3D y del recorrido ---------- */
-  // La foto es la referencia; propuesta, lámina, 3D y recorrido usan su alzado VECTORIAL (RinovaVectorFoto), nunca la foto pegada
+  // La foto es solo la referencia: propuesta, lámina, 3D y recorrido usan el alzado vectorial de la lectura
+  // (geometría arquitectónica limpia: cuerpos, remates, vanos, rosetón, contrafuertes), nunca la foto pegada ni calcada
   function fotoSrc() { return MF && MF.fuente ? MF.fuente() : null; }
-  var vecBusy = null;
-  function vectorizar(src) {
-    if (vecBusy === src) return; vecBusy = src;
-    var st = $('#fxStage'), ld = null;
-    if (st && !st.querySelector('.fx-up-load')) { ld = document.createElement('div'); ld.className = 'fx-up-load'; ld.textContent = 'Vectorizando tu fachada…'; st.appendChild(ld); }
-    VF.trazar(src).then(function (v) { vecBusy = null; if (ld) ld.remove(); if (v) fotoLista(); });
-  }
-  // pedir=true: si la foto aún no está vectorizada, la vectoriza en segundo plano (avisa con rinova:fotolista)
-  window.RinovaFachadaVector = function (pedir) { var s = fotoSrc(); if (!s) return null; var v = VF.listo(s); if (!v && pedir) vectorizar(s); return v; };
   function fotoLista() {
     if (view === 'fachada') renderFx();
     if (view === 'r3d' && ctl) ctl.update(specNow(), geoOpts());
@@ -618,8 +609,7 @@
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FD.svg(fd, { modo: 'color', textura: true, ppm: ppm, id: 'tx' }).svg);
     }
     spec.texCanvas = texCache.canvas; texCache.spec = spec; spec.texReady = !!texCache.ready;
-    var fsrc = fotoSrc(), vv = fsrc ? VF.listo(fsrc) : null; spec.foto = vv && vv.piel && !(proj().fd && proj().fd.vista === 'dibujo') ? vv.piel : null;
-    if (fsrc && !vv) vectorizar(fsrc);
+    spec.foto = null;
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;
   }
