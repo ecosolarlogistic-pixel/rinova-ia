@@ -3,6 +3,7 @@
 //   action "plano":    leer una planta (medidas por cotas, espacios con posición, puertas, nivel) o una fachada.
 //   action "fachada":  leer la foto o PDF de una fachada existente y proponer estilo, material y elementos.
 //   action "fachada_detallada": leer la foto de una construcción real y describir su fachada en cuerpos, remates y vanos.
+//   action "enlace_mapa": resolver un enlace corto de Google Maps (maps.app.goo.gl) a coordenadas, sin IA.
 //   action "analisis": redactar el dictamen de arquitecto a partir de los datos y cálculos del Estudio.
 //
 // Secretos requeridos:  ANTHROPIC_API_KEY
@@ -363,7 +364,7 @@ const ESQUEMA_FACHADA_DETALLADA = {
   additionalProperties: false,
   properties: {
     descripcion: { type: "string", description: "Una o dos frases: qué edificio es, estilo, materiales y composición" },
-    tipo: { type: "string", enum: ["iglesia", "hotel", "comercial", "deptos", "casa", "bodega"] },
+    tipo: { type: "string", enum: ["iglesia", "hotel", "comercial", "deptos", "casa", "bodega", "monumento"], description: "monumento: arco triunfal, puerta de ciudad, fuente, kiosco o columna" },
     estilo: { type: "string", enum: ["neogotico", "neoclasico", "colonial", "moderno", "artdeco"] },
     ancho_m: { type: "number", description: "Frente total visible de la fachada en metros, estimado con escalas conocidas (puertas ≈ 2.1–3 m, personas ≈ 1.7 m, pisos ≈ 3–4.5 m)" },
     colores: {
@@ -373,6 +374,7 @@ const ESQUEMA_FACHADA_DETALLADA = {
     },
     contrafuertes: { type: "boolean" }, pinaculos: { type: "boolean" }, cruz: { type: "boolean" },
     basamento: { type: "boolean" }, escalinata: { type: "boolean" }, balaustrada: { type: "boolean" },
+    friso: { type: "boolean", description: "Friso o entablamento con rosetas o relieves bajo la cornisa" }, jarrones: { type: "boolean", description: "Jarrones, perillones o remates decorativos sobre la cornisa" },
     cuerpos: {
       type: "array",
       description: "Cuerpos verticales de IZQUIERDA a DERECHA como si la fachada se viera de frente (de 1 a 12): torres, naves, alas, cuerpo central. Si la foto está en perspectiva, rectifica las proporciones.",
@@ -381,24 +383,43 @@ const ESQUEMA_FACHADA_DETALLADA = {
         properties: {
           ancho: { type: "number", description: "Fracción del frente total (todas suman 1)" },
           alto_cornisa_m: { type: "number", description: "Altura del muro hasta la cornisa, en metros" },
-          remate: { type: "string", enum: ["plano", "hastial", "aguja", "campanario", "cupula", "fronton", "piramide", "escalonado"] },
+          remate: { type: "string", enum: ["plano", "hastial", "aguja", "campanario", "cupula", "fronton", "piramide", "escalonado", "escultura"] },
           alto_remate_m: { type: "number", description: "Altura del remate sobre la cornisa (aguja, hastial, cúpula…), en metros; 1 si es plano" },
           niveles: { type: "integer", description: "Registros o pisos horizontales del cuerpo" },
           vanos_por_nivel: { type: "integer" },
           tipo_vano: { type: "string", enum: ["ojival", "medio_punto", "recto"] },
           roseton: { type: "boolean" }, portal: { type: "boolean", description: "true en el cuerpo de la portada o acceso principal (solo uno)" },
           reloj: { type: "boolean" }, torre: { type: "boolean" },
+          arco_pasante: { type: "boolean", description: "true si el cuerpo tiene un arco abierto de lado a lado (arco triunfal, pasaje)" },
+          alto_arco_m: { type: "number", description: "Altura libre del arco pasante en metros; 0 si no hay" },
+          tableros: { type: "boolean", description: "Paneles lisos enmarcados en lugar de ventanas" },
           acabado: { type: "string", enum: ["muro", "acento"] },
         },
-        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado"],
+        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado", "arco_pasante", "alto_arco_m", "tableros"],
       },
     },
     notas_para_planos: { type: "array", items: { type: "string" }, description: "De 2 a 6 notas cortas para desarrollar los planos (claros, estructura, materiales, alturas)" },
+    edificio_identificado: { type: "string", description: "Nombre del edificio si lo reconoces con seguridad (por la foto y la ubicación); cadena vacía si no" },
+    fondo_m: { type: "number", description: "Profundidad aproximada del edificio en metros (de la fachada a la parte posterior); 0 si no se puede estimar" },
   },
-  required: ["descripcion", "tipo", "estilo", "ancho_m", "colores", "contrafuertes", "pinaculos", "cruz", "basamento", "escalinata", "balaustrada", "cuerpos", "notas_para_planos"],
+  required: ["descripcion", "tipo", "estilo", "ancho_m", "edificio_identificado", "fondo_m", "colores", "contrafuertes", "pinaculos", "cruz", "basamento", "escalinata", "balaustrada", "friso", "jarrones", "cuerpos", "notas_para_planos"],
 };
 
-async function leerFachadaDetallada(archivo: { tipo: string; media_type: string; datos: string; nombre?: string }) {
+type Ubicacion = { lat?: number; lng?: number; lugar?: string; rumbo_fachada?: number | null; altitud_m?: number | null; huella?: { frente_m?: number; fondo_m?: number; altura_m?: number | null; niveles?: number | null; nombre?: string } | null };
+function textoUbicacion(u?: Ubicacion | null): string {
+  if (!u || typeof u.lat !== "number" || typeof u.lng !== "number" || Math.abs(u.lat) > 90 || Math.abs(u.lng) > 180) return "";
+  const t = [`Ubicación de la construcción: ${u.lat.toFixed(6)}, ${u.lng.toFixed(6)}${u.lugar ? ` (${String(u.lugar).slice(0, 200)})` : ""}.`];
+  if (typeof u.rumbo_fachada === "number") t.push(`La fachada principal mira hacia ${Math.round(u.rumbo_fachada)}° (0° = norte).`);
+  if (typeof u.altitud_m === "number") t.push(`Altitud ≈ ${Math.round(u.altitud_m)} msnm.`);
+  const h = u.huella;
+  if (h && typeof h.frente_m === "number" && h.frente_m > 0) {
+    t.push(`Huella del edificio en OpenStreetMap${h.nombre ? ` («${String(h.nombre).slice(0, 80)}»)` : ""}: frente ≈ ${h.frente_m} m y fondo ≈ ${h.fondo_m ?? "?"} m${typeof h.altura_m === "number" ? `, altura registrada ${h.altura_m} m` : ""}${typeof h.niveles === "number" ? `, ${h.niveles} niveles` : ""}. Úsala como escala: el ancho_m debe ser congruente con ese frente salvo que la foto muestre solo una parte del edificio.`);
+  }
+  t.push("Si con la foto y la ubicación reconoces el edificio, usa sus dimensiones documentadas (alturas de torres, frente, fondo) y escribe su nombre en edificio_identificado; si no estás seguro, déjalo vacío.");
+  return "\n" + t.join(" ");
+}
+
+async function leerFachadaDetallada(archivo: { tipo: string; media_type: string; datos: string; nombre?: string }, ubicacion?: Ubicacion | null) {
   if (!archivo?.datos || archivo.datos.length > 14_000_000) throw new Error("archivo_invalido");
   const msg = await client.beta.messages.create({
     model: MODEL,
@@ -414,9 +435,9 @@ async function leerFachadaDetallada(archivo: { tipo: string; media_type: string;
         {
           type: "text",
           text: `Esta es la foto de una construcción real (${archivo.nombre ?? "sin nombre"}). El cliente quiere una fachada principal detallada, inspirada en ella, para desarrollar los planos de su proyecto.
-Describe la fachada como un alzado de frente: divide en cuerpos verticales de izquierda a derecha (torres, naves, alas, cuerpo central), con su ancho relativo, altura de cornisa y tipo y altura del remate (aguja, campanario con cupulín, hastial, cúpula, frontón…). Por cuerpo indica niveles, vanos por nivel y su forma (ojival, medio punto o recto), si lleva rosetón, reloj o la portada principal.
+Describe la fachada como un alzado de frente: divide en cuerpos verticales de izquierda a derecha (torres, naves, alas, cuerpo central), con su ancho relativo, altura de cornisa y tipo y altura del remate (aguja, campanario con cupulín, hastial, cúpula, frontón…). Por cuerpo indica niveles, vanos por nivel y su forma (ojival, medio punto o recto), si lleva rosetón, reloj o la portada principal, si tiene un arco pasante (arco triunfal) y si sus paños son tableros lisos. En monumentos (arcos, puertas, fuentes) usa tipo «monumento» y remate «escultura» cuando lo corona una estatua.
 Estima medidas reales en metros con referencias visibles (puertas, personas, pisos, autos). Si la foto está en perspectiva, rectifica: los cuerpos se miden como si se vieran de frente.
-Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.`,
+Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.${textoUbicacion(ubicacion)}`,
         },
       ],
     }],
@@ -458,6 +479,35 @@ Aclara que es un anteproyecto y que el DRO y los corresponsables deben validarlo
   return { texto: texto(msg), modelo: msg.model };
 }
 
+// Enlaces cortos de Google Maps: el navegador no puede seguir la redirección (CORS); aquí solo se lee el destino.
+const HOSTS_MAPA = new Set(["maps.app.goo.gl", "goo.gl", "g.co"]);
+function coordsDe(u: string): { lat: number; lng: number } | null {
+  const m = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || u.match(/[?&](?:q|ll|query|center|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i);
+  if (!m) return null;
+  const lat = +m[1], lng = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+async function resolverEnlace(url: unknown) {
+  let u: URL;
+  try { u = new URL(String(url ?? "")); } catch { throw new Error("enlace_invalido"); }
+  if (u.protocol !== "https:" || !HOSTS_MAPA.has(u.hostname)) throw new Error("enlace_invalido");
+  let actual = u.toString();
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch(actual, { redirect: "manual" });
+    const loc = r.headers.get("location");
+    await r.body?.cancel();
+    if (!loc) break;
+    actual = new URL(loc, actual).toString();
+    const c = coordsDe(decodeURIComponent(actual));
+    if (c) return { ...c, url: actual };
+    const h = new URL(actual).hostname;
+    if (!/(^|\.)google\.[a-z.]+$/.test(h) && !HOSTS_MAPA.has(h)) break;
+  }
+  const c = coordsDe(decodeURIComponent(actual));
+  if (!c) throw new Error("enlace_sin_coordenadas");
+  return { ...c, url: actual };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
@@ -472,12 +522,15 @@ Deno.serve(async (req) => {
     if (body.action === "plano") return json(await leerPlano(body.archivo), 200, origin);
     if (body.action === "croquis") return json(await leerCroquis(body.archivo), 200, origin);
     if (body.action === "fachada") return json(await leerFachada(body.archivo), 200, origin);
-    if (body.action === "fachada_detallada") return json(await leerFachadaDetallada(body.archivo), 200, origin);
+    if (body.action === "fachada_detallada") return json(await leerFachadaDetallada(body.archivo, body.ubicacion), 200, origin);
+    if (body.action === "enlace_mapa") return json(await resolverEnlace(body.url), 200, origin);
     if (body.action === "analisis") return json(await analizar(body.datos), 200, origin);
     return json({ error: "Acción desconocida" }, 400, origin);
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     console.error("rinova-ia", m);
+    if (m === "enlace_invalido") return json({ error: "Solo se aceptan enlaces de Google Maps (maps.app.goo.gl)." }, 400, origin);
+    if (m === "enlace_sin_coordenadas") return json({ error: "El enlace no trae coordenadas. Ábrelo y copia las coordenadas del lugar." }, 422, origin);
     if (m === "archivo_invalido") return json({ error: "El archivo no es válido o es demasiado grande." }, 400, origin);
     if (m === "respuesta_incompleta") return json({ error: "El plano trae demasiados detalles para leerlo de una vez; sube cada planta por separado." }, 422, origin);
     if (m === "rechazo") return json({ error: "RINOVAIA AI no pudo procesar esta solicitud." }, 422, origin);

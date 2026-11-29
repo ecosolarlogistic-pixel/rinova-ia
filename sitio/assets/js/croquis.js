@@ -41,7 +41,8 @@
     readSketch: function (file) { return call('croquis', { archivo: file }, 150000); },
     readPlan: function (file) { return call('plano', { archivo: file }, 170000); },
     readFacade: function (file) { return call('fachada', { archivo: file }, 150000); },
-    readFacadeDetail: function (file) { return call('fachada_detallada', { archivo: file }, 170000); }
+    readFacadeDetail: function (file, ubicacion) { return call('fachada_detallada', ubicacion ? { archivo: file, ubicacion: ubicacion } : { archivo: file }, 170000); },
+    resolveMapLink: function (url) { return call('enlace_mapa', { url: url }, 20000); }
   };
 
   /* ---------- Carga del archivo ---------- */

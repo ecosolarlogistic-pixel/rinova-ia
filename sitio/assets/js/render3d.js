@@ -84,7 +84,7 @@
     sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     scene.add(sun, sun.target);
     var hemi = new T.HemisphereLight(0xdfe8f2, 0x6b6656, 0.9); scene.add(hemi);
-    var state = { spec: null, hora: 'tarde', spin: true, az: 0.62, el: 0.26, rad: 30, tAz: 0.62, tEl: 0.26, tRad: 30, target: new T.Vector3(0, 4, 0), rec: false, dirty: true, lat: 19.4, month: 6, visible: true };
+    var state = { rumbo: null, spec: null, hora: 'tarde', spin: true, az: 0.62, el: 0.26, rad: 30, tAz: 0.62, tEl: 0.26, tRad: 30, target: new T.Vector3(0, 4, 0), rec: false, dirty: true, lat: 19.4, month: 6, visible: true };
     var envRT = null, disposables = [];
 
     function track(x) { disposables.push(x); return x; }
@@ -94,8 +94,133 @@
     }
     function M(o) { return track(new T.MeshStandardMaterial(o)); }
 
+    /* Luz del sol según latitud, mes y hora; luminarias, cielo, reflejos y encuadre (común a los dos modelos) */
+    function lightSky(o) {
+      var W = o.W, D = o.D, H = o.H, LW = o.LW, LD = o.LD, ZF = o.ZF, X0 = o.X0, night = state.hora === 'noche', dusk = state.hora === 'tarde';
+      var mDark = M({ color: 0x262B33, roughness: 0.6 });
+      function bx(mat, w, h, d, x, y, z) { var m = new T.Mesh(track(new T.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); root.add(m); }
+      // ---- Luz
+      var hour = state.hora === 'dia' ? 12.5 : state.hora === 'tarde' ? 17.6 : 21;
+      var sp = global.RinovaFacade ? global.RinovaFacade.sun(state.lat, state.month, hour) : { elevation: 40, hourAngle: 0 };
+      var el = night ? 35 : Math.max(dusk ? 9 : 20, sp.elevation), az = night ? -0.5 : sp.hourAngle * Math.PI / 180;
+      // Con la geoubicación (rumbo de la fachada) el sol sale del azimut real respecto a la fachada (+z = hacia donde mira)
+      if (!night && state.rumbo != null && global.RinovaGeo) { var gs = global.RinovaGeo.sun(state.lat, Math.round((state.month - 0.5) * 30.4), hour); el = Math.max(dusk ? 9 : 14, gs.el); az = (gs.az - state.rumbo) * Math.PI / 180; }
+      var R = Math.max(W, D, H) * 2.2;
+      sun.position.set(-Math.sin(az) * Math.cos(el * Math.PI / 180) * R, Math.sin(el * Math.PI / 180) * R, Math.cos(az) * Math.cos(el * Math.PI / 180) * R * 0.85 + R * 0.15);
+      sun.target.position.set(0, 0, 0);
+      sun.color.set(night ? 0x8fa6d6 : dusk ? 0xffc48a : 0xfff4e2); sun.intensity = night ? 0.7 : dusk ? 2.4 : 2.6;
+      var ext = Math.max(LW, LD, H) * 0.85, cam = sun.shadow.camera; cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext; cam.near = 0.5; cam.far = R * 3; cam.updateProjectionMatrix();
+      hemi.color.set(night ? 0x4a5d84 : dusk ? 0xf6dcc4 : 0xdfe8f2); hemi.groundColor.set(night ? 0x1a1d24 : 0x6b6656); hemi.intensity = night ? 0.8 : dusk ? 1.05 : 0.85;
+      renderer.toneMappingExposure = night ? 1.35 : dusk ? 1.15 : 1.0;
+      if (night || dusk) {
+        // luminarias: bañadores al pie de fachada y luz interior
+        if (o.ilum) {
+          var nL = o.nL || Math.min(6, Math.max(2, Math.round(W / 3)));
+          for (var li = 0; li < nL; li++) {
+            var lxp = X0 + W * (li + 0.5) / nL, spot = new T.SpotLight(0xffc670, (night ? 18 : 6) * (o.spotK || 1), (H + 3) * (o.spotR || 1), 0.5, 0.6, 1.6);
+            spot.position.set(lxp, 0.2, ZF + 0.9); spot.target.position.set(lxp, H, ZF); root.add(spot, spot.target);
+            bx(mDark, 0.18, 0.12, 0.18, lxp, 0.08, ZF + 0.9, false);
+          }
+        }
+        if (night) { var inner = new T.PointLight(0xffc06a, 30, Math.max(W, D) * 1.4, 1.6); inner.position.set(0, H * 0.5, ZF + 2.5); root.add(inner); }
+      }
+      // Cielo y reflejos
+      var sky = track(skyTexture(T, state.hora));
+      scene.background = sky;
+      if (envRT) envRT.dispose();
+      envRT = pmrem.fromEquirectangular(sky); scene.environment = envRT.texture;
+      scene.fog = new T.Fog(night ? 0x0b0f17 : dusk ? 0xb8a89e : 0xc9d6e2, R * 2.4, R * 7);
+      state.target.set(0, o.ty != null ? o.ty : Math.min(H * 0.45, 8), 0);
+      state.fit = o.fit || Math.max(W * 1.25, H * 1.5, D * 1.1) + 14;
+      state.dirty = true;
+    }
+
+    /* ---------- Modelo desde la foto real (lectura detallada p.fd) ----------
+       Cada cuerpo de la fachada es un volumen con su alto de cornisa y su fondo (torres cuadradas, naves al fondo
+       del edificio) y su remate en 3D (aguja, campanario, hastial a dos aguas, cúpula, frontón, cuatro aguas).
+       Al frente va el alzado detallado como textura recortada a su silueta: el 3D se ve igual que la propuesta. */
+    function buildFd(s) {
+      var fd = s.fd, night = state.hora === 'noche';
+      var W = fd.ancho, X0 = -W / 2, cu = s.cuerpos, Hm = s.Hmax;
+      var D = s.fondo, ZF = D / 2, H = Math.max.apply(null, cu.map(function (c) { return c.apex; }));
+      var C = fd.colores, dk = function (h, k) { var c = new T.Color(h); if (night) c.multiplyScalar(k || 0.55); return c; };
+      var mMuro = M({ map: track(matTexture(T, { c: C.muro, c2: C.moldura, tex: 'sillar' })), color: dk('#ffffff'), roughness: 0.9 });
+      var mAcc = M({ map: track(matTexture(T, { c: C.acento, c2: C.moldura, tex: 'sillar' })), color: dk('#ffffff'), roughness: 0.9 });
+      var mMold = M({ color: dk(C.moldura), roughness: 0.8 });
+      var mRoof = M({ color: dk(C.cubierta), roughness: 0.7, metalness: 0.15, side: T.DoubleSide });
+      var mWin = night ? M({ color: 0x3a2a14, emissive: 0xF2B65C, emissiveIntensity: 0.8, roughness: 0.3 }) : M({ color: new T.Color(C.vitral), roughness: 0.25, metalness: 0.3 });
+      var mConc = M({ color: night ? 0x3a3f47 : 0xD6D1C6, roughness: 0.95 }), mGrass = M({ color: night ? 0x1a2a1e : 0x5d8a4c, roughness: 1 });
+      var mLeaf = [M({ color: night ? 0x14231a : 0x4C7444, roughness: 0.9, flatShading: true }), M({ color: night ? 0x1a2c20 : 0x5F8A52, roughness: 0.9, flatShading: true })], mTrunk = M({ color: 0x5A4632, roughness: 0.9 });
+      function mesh(g, m, x, y, z) { var o = new T.Mesh(track(g), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; root.add(o); return o; }
+      function box(m, w, h, d, x, y, z) { if (w > 0 && h > 0 && d > 0) return mesh(new T.BoxGeometry(w, h, d), m, x, y, z); }
+      // Terreno y plaza
+      var ground = new T.Mesh(track(new T.PlaneGeometry(1200, 1200)), M({ color: night ? 0x11151b : 0x8d9188, roughness: 1 }));
+      ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; root.add(ground);
+      var PL = Math.max(12, W * 0.35), LW = W + 24, LD = D + PL + 10;
+      box(mConc, LW, 0.08, PL, 0, 0.03, ZF + PL / 2);
+      box(mGrass, LW, 0.05, D + 10, 0, 0.01, ZF - (D + 10) / 2);
+      // Volúmenes por cuerpo
+      cu.forEach(function (c) {
+        var w = c.w, cx = X0 + c.x0 + w / 2, torre = c.torre || /aguja|campanario/.test(c.remate);
+        var d = torre ? Math.min(D, Math.max(w, 4)) : D, zc = ZF - d / 2, mat = c.mat === 'acento' ? mAcc : mMuro;
+        if (c.arco) { // arco pasante: machones, dintel sobre la clave y bóveda de cañón
+          var aw = w * c.arcoAncho, ah = Math.min(c.arcoAlto, c.top - 0.6), pw = (w - aw) / 2;
+          box(mat, pw, c.top, d, cx - aw / 2 - pw / 2, c.top / 2, zc); box(mat, pw, c.top, d, cx + aw / 2 + pw / 2, c.top / 2, zc);
+          box(mat, aw, c.top - ah, d, cx, ah + (c.top - ah) / 2, zc);
+          var vr = aw / 2, sp = ah - vr;
+          var vault = mesh(new T.CylinderGeometry(vr * 0.999, vr * 0.999, d + 0.02, 24, 1, true, -Math.PI / 2, Math.PI), M({ color: dk(C.moldura), roughness: 0.9, side: T.DoubleSide }), cx, sp, zc);
+          vault.rotation.x = Math.PI / 2;
+        } else box(mat, w, c.top, d, cx, c.top / 2, zc);
+        box(mMold, w + 0.3, 0.45, d + 0.3, cx, c.top - 0.2, zc); // cornisa
+        var rh = c.apex - c.top, y0 = c.top;
+        if (rh > 0.3) {
+          if (c.remate === 'aguja' || c.remate === 'piramide') { var cone = mesh(new T.ConeGeometry(Math.min(w, d) * 0.5 * (c.remate === 'aguja' ? 0.92 : 1.3), rh, 4), mRoof, cx, y0 + rh / 2, zc); cone.rotation.y = Math.PI / 4; }
+          else if (c.remate === 'campanario') { var bh = rh * 0.55; box(mat, w * 0.8, bh, d * 0.8, cx, y0 + bh / 2, zc); var cp = mesh(new T.ConeGeometry(w * 0.45, rh - bh, 8), mRoof, cx, y0 + bh + (rh - bh) / 2, zc); cp.rotation.y = Math.PI / 8; }
+          else if (c.remate === 'cupula') { var tb = rh * 0.3, zz = zc - Math.max(0, d / 2 - w * 0.5); mesh(new T.CylinderGeometry(w * 0.36, w * 0.36, tb, 24), mat, cx, y0 + tb / 2, zz); var dm = mesh(new T.SphereGeometry(w * 0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mRoof, cx, y0 + tb, zz); dm.scale.y = Math.max(0.6, (rh - tb) / (w * 0.36)); }
+          else if (c.remate === 'hastial' || c.remate === 'fronton') { // cubierta a dos aguas a lo largo del fondo
+            var sh = new T.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(0, rh); sh.lineTo(w / 2, 0); sh.lineTo(-w / 2, 0);
+            mesh(new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), mRoof, cx, y0, ZF - d);
+          }
+          else if (c.remate === 'escultura') { var ph = rh * 0.38, pw2 = Math.min(w * 0.42, rh * 0.9); box(mMold, pw2, ph, Math.min(d, pw2), cx, y0 + ph / 2, zc); var fig = mesh(new T.SphereGeometry(1, 16, 10), M({ color: night ? 0x1c1c1a : 0x3A3B37, roughness: 0.45, metalness: 0.6 }), cx, y0 + ph + (rh - ph) * 0.45, zc); fig.scale.set(pw2 * 0.5, (rh - ph) * 0.5, Math.min(d, pw2) * 0.3); }
+          else if (c.remate === 'escalonado') { for (var k = 0; k < 3; k++) box(mat, w * (1 - k * 0.25), rh / 3, d * 0.5, cx, y0 + rh / 3 * (k + 0.5), ZF - d * 0.25); }
+          else box(mMold, w, Math.min(rh, 1.2), 0.4, cx, y0 + Math.min(rh, 1.2) / 2, ZF - 0.2); // pretil
+        }
+        // Ventanas laterales en naves y alas largas (en las caras de los extremos del conjunto)
+        if (!torre && d > 12) {
+          var n = Math.floor((d - 6) / 6), wh = Math.min(c.top * 0.45, 9);
+          [c.i === 0 ? -1 : 0, c.i === cu.length - 1 ? 1 : 0].forEach(function (side) {
+            if (!side) return;
+            for (var j = 0; j < n; j++) box(mWin, 0.12, wh, 1.4, cx + side * (w / 2 + 0.04), c.top * 0.42, ZF - 6 - j * 6);
+          });
+        }
+        if (fd.contrafuertes && !torre && d > 12 && (c.i === 0 || c.i === cu.length - 1)) {
+          var sd = c.i === 0 ? -1 : 1;
+          for (var j2 = 0; j2 <= Math.floor((d - 4) / 6); j2++) box(mMold, 1.0, c.top * 0.8, 0.8, cx + sd * (w / 2 + 0.5), c.top * 0.4, ZF - 3 - j2 * 6);
+        }
+      });
+      // Fachada detallada al frente (textura con transparencia: misma silueta que el alzado)
+      var tex = track(new T.CanvasTexture(s.texCanvas)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+      var mFront = M({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.85, color: dk('#ffffff', 0.6), side: T.DoubleSide });
+      var front = new T.Mesh(track(new T.PlaneGeometry(W, Hm)), mFront); front.position.set(0, Hm / 2, ZF + 0.06); front.receiveShadow = true; root.add(front);
+      s.onTex = function () { tex.needsUpdate = true; state.dirty = true; };
+      // Escalinata, árboles y personas a escala
+      if (fd.escalinata) for (var st = 0; st < 3; st++) box(mConc, W * 0.5 - st * 0.6, 0.18, 1.2 - st * 0.35, 0, 0.09 + st * 0.18, ZF + 0.6 - st * 0.18);
+      function tree(x, z, k) {
+        box(mTrunk, 0.3 * k, 2.8 * k, 0.3 * k, x, 1.4 * k, z);
+        mesh(new T.IcosahedronGeometry(1.9 * k, 1), mLeaf[0], x, 4 * k, z); mesh(new T.IcosahedronGeometry(1.2 * k, 1), mLeaf[1], x + 0.7 * k, 4.9 * k, z - 0.3 * k);
+      }
+      var tk = Math.min(1.8, 1 + W / 80);
+      [-1, 1].forEach(function (sd) { tree(sd * (W / 2 + 5), ZF + PL * 0.55, tk); tree(sd * (W / 2 + 9), ZF + PL * 0.2, tk * 0.85); });
+      if (s.jardineras) [-1, 1].forEach(function (sd) { box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, sd * W * 0.32, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, sd * W * 0.32, 0.8, ZF + 2.2); });
+      var mP = M({ color: night ? 0x11151b : 0x2E3A4C, roughness: 0.8 });
+      [[-0.12, 4], [0.1, 6], [0.3, 3.2]].forEach(function (q) { box(mP, 0.45, 1.72, 0.3, q[0] * W, 0.86, ZF + q[1]); });
+      lightSky({ W: W, D: D, H: H, LW: LW, LD: LD, ZF: ZF + 1, X0: X0, ilum: s.ilum, nL: Math.min(10, Math.max(3, Math.round(W / 6))), spotK: 1 + H / 12, spotR: 1.4,
+        ty: Math.min(H * 0.4, 22), fit: Math.max(W * 1.15, H * 1.55, D * 0.9) + 16 });
+    }
+
     function build(s) {
       clear();
+      if (s.fd) { buildFd(s); return; }
       var night = state.hora === 'noche', dusk = state.hora === 'tarde';
       var W = s.W, D = s.D, H = s.H, X0 = -W / 2, ZF = D / 2;
       var p = s.p, flat = s.roof === 'plano', bodyTop = H + (flat ? s.parapet : 0);
@@ -351,38 +476,7 @@
       }
       flush();
 
-      // ---- Luz
-      var hour = state.hora === 'dia' ? 12.5 : state.hora === 'tarde' ? 17.6 : 21;
-      var sp = global.RinovaFacade ? global.RinovaFacade.sun(state.lat, state.month, hour) : { elevation: 40, hourAngle: 0 };
-      var el = night ? 35 : Math.max(dusk ? 9 : 20, sp.elevation), az = night ? -0.5 : sp.hourAngle * Math.PI / 180;
-      var R = Math.max(W, D, H) * 2.2;
-      sun.position.set(-Math.sin(az) * Math.cos(el * Math.PI / 180) * R, Math.sin(el * Math.PI / 180) * R, Math.cos(az) * Math.cos(el * Math.PI / 180) * R * 0.85 + R * 0.15);
-      sun.target.position.set(0, 0, 0);
-      sun.color.set(night ? 0x8fa6d6 : dusk ? 0xffc48a : 0xfff4e2); sun.intensity = night ? 0.7 : dusk ? 2.4 : 2.6;
-      var ext = Math.max(LW, LD, H) * 0.85, cam = sun.shadow.camera; cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext; cam.near = 0.5; cam.far = R * 3; cam.updateProjectionMatrix();
-      hemi.color.set(night ? 0x4a5d84 : dusk ? 0xf6dcc4 : 0xdfe8f2); hemi.groundColor.set(night ? 0x1a1d24 : 0x6b6656); hemi.intensity = night ? 0.8 : dusk ? 1.05 : 0.85;
-      renderer.toneMappingExposure = night ? 1.35 : dusk ? 1.15 : 1.0;
-      if (night || dusk) {
-        // luminarias: bañadores al pie de fachada y luz interior
-        if (s.fx.opts.iluminacion) {
-          var nL = Math.min(6, Math.max(2, Math.round(W / 3)));
-          for (var li = 0; li < nL; li++) {
-            var lxp = X0 + W * (li + 0.5) / nL, spot = new T.SpotLight(0xffc670, night ? 18 : 6, H + 3, 0.5, 0.6, 1.6);
-            spot.position.set(lxp, 0.2, ZF + 0.9); spot.target.position.set(lxp, H, ZF); root.add(spot, spot.target);
-            bx(mDark, 0.18, 0.12, 0.18, lxp, 0.08, ZF + 0.9, false);
-          }
-        }
-        if (night) { var inner = new T.PointLight(0xffc06a, 30, Math.max(W, D) * 1.4, 1.6); inner.position.set(0, H * 0.5, ZF + 2.5); root.add(inner); }
-      }
-      // Cielo y reflejos
-      var sky = track(skyTexture(T, state.hora));
-      scene.background = sky;
-      if (envRT) envRT.dispose();
-      envRT = pmrem.fromEquirectangular(sky); scene.environment = envRT.texture;
-      scene.fog = new T.Fog(night ? 0x0b0f17 : dusk ? 0xb8a89e : 0xc9d6e2, R * 2.4, R * 7);
-      state.target.set(0, Math.min(H * 0.45, 8), 0);
-      state.fit = Math.max(W * 1.25, H * 1.5, D * 1.1) + 14;
-      state.dirty = true;
+      lightSky({ W: W, D: D, H: H, LW: LW, LD: LD, ZF: ZF, X0: X0, ilum: s.fx.opts.iluminacion });
     }
 
     /* ---------- Cámara orbital ---------- */
@@ -475,7 +569,7 @@
     }
 
     return {
-      update: function (s, o) { if (o) { if (o.hora) state.hora = o.hora; if (o.lat != null) state.lat = o.lat; if (o.month) state.month = o.month; } var first = !state.spec; state.spec = s; build(s); if (first) { state.rad = state.tRad = state.fit; state.az = state.tAz = 0.62; } else state.tRad = Math.max(state.fit * 0.35, Math.min(state.fit * 2.6, state.tRad)); resize(); },
+      update: function (s, o) { if (o) { if (o.hora) state.hora = o.hora; if (o.lat != null) state.lat = o.lat; if (o.month) state.month = o.month; if ('rumbo' in o) state.rumbo = o.rumbo == null ? null : +o.rumbo; } var first = !state.spec; state.spec = s; build(s); if (first) { state.rad = state.tRad = state.fit; state.az = state.tAz = 0.62; } else state.tRad = Math.max(state.fit * 0.35, Math.min(state.fit * 2.6, state.tRad)); resize(); },
       setHora: function (h) { state.hora = h; if (state.spec) build(state.spec); },
       setView: setView,
       setSpin: function (b) { state.spin = b; idleT = 0; },

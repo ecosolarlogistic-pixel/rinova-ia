@@ -34,6 +34,7 @@
     if (!o.walls || typeof o.walls !== 'object') o.walls = {};
     if (!Array.isArray(o.walls.m)) o.walls.m = [];
     if (!Array.isArray(o.walls.x)) o.walls.x = [];
+    if (o.geo && !(isFinite(o.geo.lat) && isFinite(o.geo.lng) && Math.abs(o.geo.lat) <= 90 && Math.abs(o.geo.lng) <= 180)) delete o.geo;
     if (o.sk && !(o.sk.W > 0 && o.sk.D > 0 && Array.isArray(o.sk.levels) && o.sk.levels.length)) delete o.sk;
     o.energy = PR.energyOpts(o);
     return o;
@@ -59,6 +60,8 @@
   function compute() {
     normalize(p);
     var city = locOf(p), fin = FINISH[p.finish], T = PR.TIPOS[p.type];
+    // Geoubicación exacta: el sol, el render y la energía usan la latitud real; la normativa sigue la ciudad del catálogo
+    if (p.geo && isFinite(p.geo.lat) && isFinite(p.geo.lng)) city = Object.assign({}, city, { lat: p.geo.lat, lng: p.geo.lng, geo: p.geo });
     var W = p.front * 0.92, D = p.depth * 0.82;
     // El desplante se ajusta al programa: si sobra terreno, el fondo construido se reduce y el resto queda libre.
     var need = 0, flex = false;
@@ -189,12 +192,18 @@
   /* ---------- Render ---------- */
   // Con «Mejorar fachada» activa, todas las vistas usan la fachada mejorada (misma que lámina R-01, render 3D y recorrido)
   function fxActive() { var FXP = window.RinovaFachada; return !!(FXP && p.fx && p.fx.on); }
-  function improvedSvg(r, id, hora) { var FXP = window.RinovaFachada; return FXP.svg(p, r, FXP.normalize(p.fx, p), { id: id, marks: false, hora: hora }).svg; }
+  // Con una construcción leída en detalle desde la foto (p.fd), la propuesta «según tu fachada» es esa misma lectura
+  function fdActive() { var FD = window.RinovaFachadaDetalle; return !!(FD && FD.activo(p)); }
+  function improvedSvg(r, id, hora) {
+    var FXP = window.RinovaFachada, fx = FXP.normalize(p.fx, p);
+    if (fdActive()) return window.RinovaFachadaDetalle.render(p.fd, { hora: hora || fx.hora, mejoras: fx.opts, id: id }).svg;
+    return FXP.svg(p, r, fx, { id: id, marks: false, hora: hora }).svg;
+  }
   var FX_VARIANTS = [{ label: 'Día', v: 'dia' }, { label: 'Atardecer', v: 'tarde' }, { label: 'Noche', v: 'noche' }];
   function renderFacade(r) {
     if (fxActive() && !p.line) {
       $('#renderOut').innerHTML = improvedSvg(r, 'r');
-      $('#sunChip').textContent = 'Fachada mejorada · ' + window.RinovaFachada.ESTILOS[p.fx.estilo].n;
+      $('#sunChip').textContent = fdActive() ? 'Según tu foto · ' + window.RinovaFachadaDetalle.ESTILOS[p.fd.estilo].n : 'Fachada mejorada · ' + window.RinovaFachada.ESTILOS[p.fx.estilo].n;
       $('#sunChip').hidden = false;
       $('#phiChip').textContent = p.bays + ' crujías · ' + r.city.short;
       return;
@@ -274,7 +283,8 @@
     var FXP = window.RinovaFachada, fxOn = FXP && p.fx && p.fx.on;
     plans = PL.build(p, r, { croquis: croquis, fachadaFoto: window.RinovaFachadaFoto ? window.RinovaFachadaFoto() : null, styleName: STYLE_NAME[p.style], unifilar: function () { return unifilarSvg(r); },
       fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { return window.RinovaFachadaDetalle.svg(p.fd, { modo: 'linea', id: 'shfd' }).svg; } } : null,
-      fachada: fxOn ? { name: FXP.ESTILOS[FXP.normalize(p.fx, p).estilo].n, render: function () { return FXP.svg(p, r, p.fx, { id: 'shfx', marks: false }).svg; } } : null });
+      geo: p.geo || null,
+      fachada: fxOn ? { name: fdActive() ? 'según tu foto' : FXP.ESTILOS[FXP.normalize(p.fx, p).estilo].n, render: function () { return improvedSvg(r, 'shfx'); } } : null });
     r.planInfo = plans.info;
     var sel = $('#planSheet'), cur = sel.value;
     sel.innerHTML = plans.sheets.map(function (s) { return '<option value="' + s.code + '">' + s.code + ' · ' + esc(s.name) + '</option>'; }).join('');
@@ -396,7 +406,7 @@
     $('#lBaths').textContent = res ? (p.type === 'deptos' ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#lHalf').textContent = 'Medios baños';
     $('#lBeds').textContent = p.type === 'deptos' ? 'Rec. / depto' : 'Recámaras';
-    var locs = PR.loc(p.state, p.city); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ~' + locs.q + ' kPa · lat. ' + locs.lat.toFixed(2) + '°';
+    var locs = PR.loc(p.state, p.city), gl = p.geo && isFinite(p.geo.lat); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ~' + locs.q + ' kPa · lat. ' + (gl ? p.geo.lat.toFixed(4) + '° (exacta)' : locs.lat.toFixed(2) + '°');
   }
   function energyUI() {
     var e = PR.energyOpts(p);
@@ -655,7 +665,8 @@
   }
   function aiSummary(r) {
     return { proyecto: { nombre: p.name, tipo: PR.tipoNombre(p), estado: r.city.stateName, ciudad: r.city.short, latitud: r.city.lat, frente_m: p.front, fondo_m: p.depth, niveles: p.floors,
-      recamaras: p.beds, banos: p.baths, medios_banos: p.halfBaths, estacionamiento: p.parking, unidades_por_piso: p.units, distribucion: PR.DISTRIBUCION[p.layout], pisos: PR.PISOS[p.flooring].n, acabados: r.fin.name, estilo: STYLE_NAME[p.style] },
+      recamaras: p.beds, banos: p.baths, medios_banos: p.halfBaths, estacionamiento: p.parking, unidades_por_piso: p.units, distribucion: PR.DISTRIBUCION[p.layout], pisos: PR.PISOS[p.flooring].n, acabados: r.fin.name, estilo: STYLE_NAME[p.style],
+        ubicacion_exacta: p.geo ? { lat: p.geo.lat, lng: p.geo.lng, lugar: p.geo.lugar || '', fachada_mira_a_grados: p.geo.rumbo, altitud_m: p.geo.alt, clima_ultimo_anio: p.geo.clima ? { tipo: p.geo.clima.tipo, media_c: p.geo.clima.media, max_c: p.geo.clima.maxCalida, min_c: p.geo.clima.minFria, lluvia_mm: p.geo.clima.lluvia } : null, huella_mapa: p.geo.huella ? { frente_m: p.geo.huella.frente, fondo_m: p.geo.huella.fondo } : null } : null },
       resultados: { area_construida_m2: Math.round(r.area), desplante_m2: Math.round(r.footprint), costo_total_mxn: Math.round(r.total), costo_m2_mxn: Math.round(r.unit), zona_sismica: r.city.zone, coef_sismico: r.city.c, suelo_kpa: r.city.q,
         estructura: r.elements.map(function (e) { return e.name + ' ' + e.sec + ' uso ' + Math.round(e.u * 100) + '%'; }), espacios: r.planInfo },
       revision_por_reglas: { calificacion: r.analysis.score, hallazgos: r.analysis.sections.map(function (sc) { return { area: sc.title, puntos: sc.items.map(function (x) { return x.st + ': ' + x.t; }) }; }) } };
