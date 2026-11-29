@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261220">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261221">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -449,6 +449,8 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 @media(max-width:640px){.rv{aspect-ratio:4/5}}
 .rv canvas#rvCanvas{display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y;outline:none}
 .rv canvas#rvCanvas:active{cursor:grabbing}
+@media(max-width:600px){.rv .rv-map{width:96px;height:96px}}
+.rv canvas#rvCanvasFd{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline:none}.rv canvas#rvCanvasFd:active{cursor:grabbing}
 .rv.full,.rv:fullscreen{position:fixed;inset:0;z-index:90;border-radius:0;border:0;aspect-ratio:auto;width:100vw;height:100vh;height:100dvh}
 .rv.full canvas#rvCanvas,.rv:fullscreen canvas#rvCanvas{touch-action:none}
 .rv-top .chip{font-weight:700}
@@ -882,6 +884,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
                       <div class="fx-acts">
                         <label class="lay"><input type="checkbox" id="fxCompare"> Comparar con la original</label>
                         <div class="seg fx-hora" role="group" aria-label="Hora del render" id="fxHora"><button type="button" data-v="dia" aria-pressed="false">Día</button><button type="button" data-v="tarde" aria-pressed="true">Atardecer</button><button type="button" data-v="noche" aria-pressed="false">Noche</button></div>
+                        <div class="seg fx-vista" role="group" aria-label="Vista de la propuesta" id="fxVista" hidden><button type="button" data-v="foto" aria-pressed="true">Foto real</button><button type="button" data-v="dibujo" aria-pressed="false">Dibujo</button></div>
                         <button type="button" class="btn btn-ghost btn-sm" id="fxPng"><svg><use href="#i-down"/></svg>Imagen PNG</button>
                         <button type="button" class="btn btn-ink btn-sm" data-pv-go="r3d"><svg><use href="#i-cubo"/></svg>Ver en 3D 360°</button>
                       </div>
@@ -1199,29 +1202,30 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261220"></script>
-<script src="assets/js/proyecto.js?v=20261220"></script>
-<script src="assets/js/planos.js?v=20261220"></script>
-<script src="assets/js/fachada.js?v=20261220"></script>
-<script src="assets/js/svg-multiformato.js?v=20261220"></script>
-<script src="assets/js/exportar-plano.js?v=20261220"></script>
-<script src="assets/js/geoubicacion.js?v=20261220"></script>
-<script src="assets/js/estudio.js?v=20261220"></script>
-<script src="assets/js/visor-pantalla.js?v=20261220"></script>
-<script src="assets/js/render3d.js?v=20261220"></script>
-<script src="assets/js/fachada-ui.js?v=20261220"></script>
-<script src="assets/js/fachada-detalle.js?v=20261220"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261220"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261220"></script>
-<script src="assets/js/recorrido.js?v=20261220"></script>
-<script src="assets/js/recorrido-ui.js?v=20261220"></script>
-<script src="assets/js/espacios.js?v=20261220"></script>
-<script src="assets/js/lectura-plano.js?v=20261220"></script>
-<script src="assets/js/croquis.js?v=20261220"></script>
-<script src="assets/js/plataforma.js?v=20261220"></script>
+<script src="assets/js/facade.js?v=20261221"></script>
+<script src="assets/js/proyecto.js?v=20261221"></script>
+<script src="assets/js/planos.js?v=20261221"></script>
+<script src="assets/js/fachada.js?v=20261221"></script>
+<script src="assets/js/svg-multiformato.js?v=20261221"></script>
+<script src="assets/js/exportar-plano.js?v=20261221"></script>
+<script src="assets/js/geoubicacion.js?v=20261221"></script>
+<script src="assets/js/estudio.js?v=20261221"></script>
+<script src="assets/js/visor-pantalla.js?v=20261221"></script>
+<script src="assets/js/modelo-foto.js?v=20261221"></script>
+<script src="assets/js/render3d.js?v=20261221"></script>
+<script src="assets/js/fachada-ui.js?v=20261221"></script>
+<script src="assets/js/fachada-detalle.js?v=20261221"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261221"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261221"></script>
+<script src="assets/js/recorrido.js?v=20261221"></script>
+<script src="assets/js/recorrido-ui.js?v=20261221"></script>
+<script src="assets/js/espacios.js?v=20261221"></script>
+<script src="assets/js/lectura-plano.js?v=20261221"></script>
+<script src="assets/js/croquis.js?v=20261221"></script>
+<script src="assets/js/plataforma.js?v=20261221"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261220"></script>
-<script src="assets/js/nube.js?v=20261220"></script>
-<script src="pwa.js?v=20261220" defer></script>
+<script src="assets/js/sesion.js?v=20261221"></script>
+<script src="assets/js/nube.js?v=20261221"></script>
+<script src="pwa.js?v=20261221" defer></script>
 </body>
 </html>

@@ -527,7 +527,10 @@
       return;
     }
     var out;
-    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa' }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
+    var fsrc = fdOn() ? fotoSrc(true) : null, ph = fsrc ? MF.listo(fsrc) : null;
+    $('#fxVista').hidden = !fsrc; $$('#fxVista button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === (p.fd && p.fd.vista === 'dibujo' ? 'dibujo' : 'foto')); });
+    if (fsrc && !ph) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
+    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa', foto: ph && p.fd.vista !== 'dibujo' ? { href: ph.url, aspect: ph.aspect } : null }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
     else out = FX.svg(p, r, f, { id: 'fxa' });
     $('#fxAfter').innerHTML = out.svg;
     $('#fxTagA').textContent = 'Propuesta · ' + FX.ESTILOS[f.estilo].n;
@@ -558,7 +561,8 @@
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
   $('#fxPng').addEventListener('click', function () {
     var svgEl = $('#fxAfter svg'); if (!svgEl) return;
-    var src = new XMLSerializer().serializeToString(svgEl), img = new Image();
+    var src = new XMLSerializer().serializeToString(svgEl), img = new Image(), ph = MF && fotoSrc() ? MF.listo(fotoSrc()) : null;
+    if (ph && ph.url && src.indexOf(ph.url) > -1) src = src.split(ph.url).join(MF.dataUrl(ph)); // la foto viaja dentro de la imagen
     img.onload = function () {
       var c = document.createElement('canvas'); c.width = 2400; c.height = 1440; var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
       g.fillStyle = 'rgba(11,15,23,.8)'; g.fillRect(0, c.height - 96, c.width, 96); g.fillStyle = '#D4AF37'; g.fillRect(44, c.height - 34, 60, 4);
@@ -567,6 +571,20 @@
       c.toBlob(function (b) { download(b, 'rinovaia-' + slug(proj().name) + '-fachada.png'); E.toast('Imagen de la fachada descargada'); }, 'image/png');
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  });
+
+  /* ---------- Foto recortada: piel fotográfica de la propuesta, del 3D y del recorrido ---------- */
+  var MF = window.RinovaModeloFoto;
+  function fotoSrc(any) { var p = proj(); return MF && p.fd && (any || p.fd.vista !== 'dibujo') ? MF.fuente() : null; }
+  function fotoLista() {
+    if (view === 'fachada') renderFx();
+    if (view === 'r3d' && ctl) ctl.update(specNow(), geoOpts());
+    document.dispatchEvent(new CustomEvent('rinova:fotolista'));
+  }
+  $('#fxVista').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-v]'), p = proj(); if (!b || !p.fd) return;
+    p.fd.vista = b.dataset.v === 'dibujo' ? 'dibujo' : 'foto'; commit();
+    E.toast(p.fd.vista === 'foto' ? 'Propuesta, 3D y recorrido con la foto real de tu construcción' : 'Propuesta, 3D y recorrido con el alzado dibujado');
   });
 
   /* ---------- Render 3D ---------- */
@@ -589,6 +607,8 @@
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FD.svg(fd, { modo: 'color', textura: true, ppm: ppm, id: 'tx' }).svg);
     }
     spec.texCanvas = texCache.canvas; texCache.spec = spec;
+    var fsrc = fotoSrc(); spec.foto = fsrc ? MF.listo(fsrc) : null;
+    if (fsrc && !spec.foto) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;
   }
@@ -668,7 +688,7 @@
     commit();
   }
   window.RinovaFachadaUI = {
-    show: showPv, spec: specNow, linkFoto: linkFoto,
+    show: showPv, spec: specNow, linkFoto: linkFoto, geoOpts: geoOpts, fdOn: function () { return fdOn(); },
     hora: function () { return fx().hora; },
     // Colores que el recorrido virtual toma de la misma fachada que dibujan la propuesta y el 3D
     facade: function () { var s = specNow(); return { muro: s.M.c, cancel: s.C.c, porton: s.ref ? s.ref.puerta : null, puerta: s.doorC || null, spec: s }; }
