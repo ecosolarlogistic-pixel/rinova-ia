@@ -36,6 +36,9 @@
     if (!Array.isArray(o.walls.x)) o.walls.x = [];
     if (o.geo && !(isFinite(o.geo.lat) && isFinite(o.geo.lng) && Math.abs(o.geo.lat) <= 90 && Math.abs(o.geo.lng) <= 180)) delete o.geo;
     if (o.sk && !(o.sk.W > 0 && o.sk.D > 0 && Array.isArray(o.sk.levels) && o.sk.levels.length)) delete o.sk;
+    // Ficha técnica (datos reales del proyecto antes del primer boceto): suelo, alturas y referencias
+    if (o.ficha && typeof o.ficha !== 'object') delete o.ficha;
+    if (o.ficha) { ['suelo', 'alturaPB', 'entrepiso'].forEach(function (k) { var v = +o.ficha[k]; if (!(v > 0)) delete o.ficha[k]; }); }
     o.energy = PR.energyOpts(o);
     return o;
   }
@@ -62,6 +65,8 @@
     var city = locOf(p), fin = FINISH[p.finish], T = PR.TIPOS[p.type];
     // Geoubicación exacta: el sol, el render y la energía usan la latitud real; la normativa sigue la ciudad del catálogo
     if (p.geo && isFinite(p.geo.lat) && isFinite(p.geo.lng)) city = Object.assign({}, city, { lat: p.geo.lat, lng: p.geo.lng, geo: p.geo });
+    // Capacidad de carga del estudio de mecánica de suelos (ficha técnica): sustituye al valor típico de la ciudad
+    if (p.ficha && p.ficha.suelo > 0) city = Object.assign({}, city, { q: p.ficha.suelo, qFicha: true });
     var W = p.front * 0.92, D = p.depth * 0.82;
     // El desplante se ajusta al programa: si sobra terreno, el fondo construido se reduce y el resto queda libre.
     var need = 0, flex = false;
@@ -193,10 +198,14 @@
   // Con «Mejorar fachada» activa, todas las vistas usan la fachada mejorada (misma que lámina R-01, render 3D y recorrido)
   function fxActive() { var FXP = window.RinovaFachada; return !!(FXP && p.fx && p.fx.on); }
   // Con una construcción leída en detalle desde la foto (p.fd), la propuesta «según tu fachada» es esa misma lectura
+  // Alzado vectorial fiel a la foto de referencia (lo prepara fachada-ui con RinovaVectorFoto)
+  function fdVec() { return p.fd && p.fd.vista !== 'dibujo' && window.RinovaFachadaVector ? window.RinovaFachadaVector(true) : null; }
+  // La fachada vectorial se traza en segundo plano: al terminar se redibujan visualización, láminas y presentación
+  document.addEventListener('rinova:fotolista', function () { if (fdActive()) renderAll(); });
   function fdActive() { var FD = window.RinovaFachadaDetalle; return !!(FD && FD.activo(p)); }
   function improvedSvg(r, id, hora) {
     var FXP = window.RinovaFachada, fx = FXP.normalize(p.fx, p);
-    if (fdActive()) return window.RinovaFachadaDetalle.render(p.fd, { hora: hora || fx.hora, mejoras: fx.opts, id: id }).svg;
+    if (fdActive()) { var vv = fdVec(); return window.RinovaFachadaDetalle.render(p.fd, { hora: hora || fx.hora, mejoras: fx.opts, id: id, foto: vv ? { vec: vv, aspect: vv.aspect } : null }).svg; }
     return FXP.svg(p, r, fx, { id: id, marks: false, hora: hora }).svg;
   }
   var FX_VARIANTS = [{ label: 'Día', v: 'dia' }, { label: 'Atardecer', v: 'tarde' }, { label: 'Noche', v: 'noche' }];
@@ -247,7 +256,7 @@
     var crit = [
       ['Ubicación', r.city.name], ['Zona sísmica', r.city.zone], ['Coeficiente sísmico c', nf2.format(r.city.c)],
       ['Cortante basal', nf0.format(r.V) + ' kN'], ['Carga viva', nf1.format(r.CV) + ' kPa'],
-      ['Carga última Wu', nf2.format(r.Wu) + ' kPa'], ['Capacidad del suelo', r.city.q + ' kPa'], ['Concreto / acero', "f'c 250 · fy 4,200"]
+      ['Carga última Wu', nf2.format(r.Wu) + ' kPa'], ['Capacidad del suelo', r.city.q + ' kPa' + (r.city.qFicha ? ' (estudio de suelos)' : ' (estimada)')], ['Concreto / acero', "f'c 250 · fy 4,200"]
     ], rowsC = [];
     for (var ci = 0; ci < crit.length; ci += 2) rowsC.push('<tr>' + crit.slice(ci, ci + 2).map(function (x) { return '<td><small class="muted" style="display:block;font-size:12px">' + x[0] + '</small><b>' + esc(x[1]) + '</b></td>'; }).join('') + '</tr>');
     $('#critOut').innerHTML = rowsC.join('');
@@ -282,7 +291,7 @@
   function buildPlans(r) {
     var FXP = window.RinovaFachada, fxOn = FXP && p.fx && p.fx.on;
     plans = PL.build(p, r, { croquis: croquis, fachadaFoto: window.RinovaFachadaFoto ? window.RinovaFachadaFoto() : null, styleName: STYLE_NAME[p.style], unifilar: function () { return unifilarSvg(r); },
-      fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { return window.RinovaFachadaDetalle.svg(p.fd, { modo: 'linea', id: 'shfd' }).svg; } } : null,
+      fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { var vv = fdVec(); return window.RinovaFachadaDetalle.svg(p.fd, { modo: vv ? 'color' : 'linea', id: 'shfd', foto: vv ? { vec: vv, aspect: vv.aspect } : null }).svg; } } : null,
       geo: p.geo || null,
       fachada: fxOn ? { name: fdActive() ? 'según tu foto' : FXP.ESTILOS[FXP.normalize(p.fx, p).estilo].n, render: function () { return improvedSvg(r, 'shfx'); } } : null });
     r.planInfo = plans.info;
@@ -406,7 +415,7 @@
     $('#lBaths').textContent = res ? (p.type === 'deptos' ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#lHalf').textContent = 'Medios baños';
     $('#lBeds').textContent = p.type === 'deptos' ? 'Rec. / depto' : 'Recámaras';
-    var locs = PR.loc(p.state, p.city), gl = p.geo && isFinite(p.geo.lat); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ~' + locs.q + ' kPa · lat. ' + (gl ? p.geo.lat.toFixed(4) + '° (exacta)' : locs.lat.toFixed(2) + '°');
+    var locs = PR.loc(p.state, p.city), gl = p.geo && isFinite(p.geo.lat); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ' + (p.ficha && p.ficha.suelo > 0 ? p.ficha.suelo + ' kPa (estudio)' : '~' + locs.q + ' kPa') + ' · lat. ' + (gl ? p.geo.lat.toFixed(4) + '° (exacta)' : locs.lat.toFixed(2) + '°');
   }
   function energyUI() {
     var e = PR.energyOpts(p);
@@ -703,7 +712,10 @@
     getCroquis: function () { return croquis; },
     showSheet: function (code) { $('#planSheet').value = code; renderPlan(); },
     refresh: function () { renderAll(); },
-    setType: function (t) { if (PR.TIPOS[t]) { delete p.tipoPropio; setType(t); } }
+    setType: function (t) { if (PR.TIPOS[t]) { delete p.tipoPropio; setType(t); } },
+    sync: function () { syncForm(); },
+    // Ficha técnica: ¿ya se capturaron los datos reales del proyecto? (sin ella no se genera ningún boceto)
+    fichaOk: function () { return !!(p.ficha && p.ficha.ok); }
   };
 
   syncForm(); renderAll();

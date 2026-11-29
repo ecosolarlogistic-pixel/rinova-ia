@@ -3,6 +3,7 @@
    del Estudio (evento rinova:change). */
 (function () {
   'use strict';
+  var MF = window.RinovaModeloFoto, VF = window.RinovaVectorFoto || { listo: function () { return null; }, trazar: function () { return Promise.resolve(null); } };
   var E = window.RinovaEstudio, FX = window.RinovaFachada, R3 = window.RinovaRender3D, F = window.RinovaFacade;
   if (!E || !FX || !document.getElementById('pvTabs')) return;
   var $ = function (s, c) { return (c || document).querySelector(s); };
@@ -359,7 +360,7 @@
     return FX.normRef(R);
   }
   function handleUp(file, opts) {
-    if (!file) return; opts = opts || {};
+    if (!file) return Promise.resolve(); opts = opts || {};
     var isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name), isImg = /^image\//.test(file.type) || /\.(jpe?g|png|webp|heic)$/i.test(file.name);
     if (!isPdf && !isImg) { E.toast('Sube la fachada en JPG, PNG o PDF.'); return; }
     if (file.size > 25 * 1024 * 1024) { E.toast('El archivo pesa más de 25 MB. Prueba con uno más ligero.'); return; }
@@ -369,12 +370,13 @@
     var cp = isPdf ? readAs(file, 'readAsArrayBuffer').then(function (buf) { bufCopy = buf.slice(0); return pdfPage(buf); })
       : readAs(file, 'readAsDataURL').then(loadImg).then(function (img) { return toCanvas(img, 1800); });
     var exifP = window.RinovaGeo && !isPdf ? window.RinovaGeo.fromFile(file) : Promise.resolve(null);
-    cp.then(function (canvas) {
+    return cp.then(function (canvas) {
       var lec = readFacade(canvas);
       // Lectura detallada (torres, remates, cuerpos): si la construcción es monumental, la propuesta y el 3D salen de ella
       var p0 = proj(), fdLec = null; FD = FD || window.RinovaFachadaDetalle;
       if (FD) { try { fdLec = FD.fromCanvas(canvas, { tipo: p0.type === 'iglesia' || p0.type === 'hotel' ? p0.type : null }); } catch (e) { fdLec = null; } }
-      if (fdLec && FD.monumental(fdLec, p0.type)) { fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
+      // forzarFd (ficha técnica): toda fachada de referencia se desarrolla como alzado vectorial fiel a la foto, sea casa o monumento
+      if (fdLec && (opts.forzarFd || FD.monumental(fdLec, p0.type))) { fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
       if (p0.fd && fdLec && p0.fd === fdLec) p0.fd.desdeFx = true;
       var v = { name: file.name, tipo: isPdf ? 'PDF' : 'Imagen', img: toCanvas(canvas, 1400).toDataURL('image/jpeg', 0.82), thumb: toCanvas(canvas, 480).toDataURL('image/jpeg', 0.7), lectura: lec, at: Date.now(), by: 'lectura en el navegador' };
       saveFoto(v);
@@ -393,7 +395,7 @@
         if (g && proj().geo.huella) g.huella = { frente_m: proj().geo.huella.frente, fondo_m: proj().geo.huella.fondo, altura_m: proj().geo.huella.altura || null, niveles: proj().geo.huella.niveles || null, nombre: proj().geo.huella.nombre || '' };
         return window.RinovaIA.readFacadeDetail({ tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name }, g).then(function (j) {
           var r2 = FD.fromAI(j.lectura || j); if (!r2) return;
-          if (!FD.monumental(r2, r2.tipo)) { delete proj().fd; commit(); return; }
+          if (!opts.forzarFd && !FD.monumental(r2, r2.tipo)) { delete proj().fd; commit(); return; }
           r2.nombre = file.name; r2.on = true; r2.desdeFx = true; proj().fd = r2;
           foto.by = 'RINOVAIA AI'; saveFoto(foto);
           why = fdWhy(r2, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']);
@@ -527,10 +529,10 @@
       return;
     }
     var out;
-    var fsrc = fdOn() ? fotoSrc() : null, ph = fsrc ? MF.listo(fsrc) : null;
+    var fsrc = fdOn() ? fotoSrc() : null, ph = fsrc ? VF.listo(fsrc) : null;
     $('#fxVista').hidden = true; $$('#fxVista button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === (p.fd && p.fd.vista === 'dibujo' ? 'dibujo' : 'foto')); });
-    if (fsrc && !ph) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
-    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa', foto: ph && p.fd.vista !== 'dibujo' ? { href: ph.url, aspect: ph.aspect } : null }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
+    if (fsrc && !ph) vectorizar(fsrc);
+    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa', foto: ph && p.fd.vista !== 'dibujo' ? { vec: ph, aspect: ph.aspect } : null }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
     else out = FX.svg(p, r, f, { id: 'fxa' });
     $('#fxAfter').innerHTML = out.svg;
     $('#fxTagA').textContent = 'Propuesta · ' + FX.ESTILOS[f.estilo].n;
@@ -574,8 +576,17 @@
   });
 
   /* ---------- Foto recortada: piel fotográfica de la propuesta, del 3D y del recorrido ---------- */
-  var MF = window.RinovaModeloFoto;
-  function fotoSrc() { return null; } // la foto queda solo como referencia: propuesta, 3D y recorrido se dibujan en vectores
+  // La foto es la referencia; propuesta, lámina, 3D y recorrido usan su alzado VECTORIAL (RinovaVectorFoto), nunca la foto pegada
+  function fotoSrc() { return MF && MF.fuente ? MF.fuente() : null; }
+  var vecBusy = null;
+  function vectorizar(src) {
+    if (vecBusy === src) return; vecBusy = src;
+    var st = $('#fxStage'), ld = null;
+    if (st && !st.querySelector('.fx-up-load')) { ld = document.createElement('div'); ld.className = 'fx-up-load'; ld.textContent = 'Vectorizando tu fachada…'; st.appendChild(ld); }
+    VF.trazar(src).then(function (v) { vecBusy = null; if (ld) ld.remove(); if (v) fotoLista(); });
+  }
+  // pedir=true: si la foto aún no está vectorizada, la vectoriza en segundo plano (avisa con rinova:fotolista)
+  window.RinovaFachadaVector = function (pedir) { var s = fotoSrc(); if (!s) return null; var v = VF.listo(s); if (!v && pedir) vectorizar(s); return v; };
   function fotoLista() {
     if (view === 'fachada') renderFx();
     if (view === 'r3d' && ctl) ctl.update(specNow(), geoOpts());
@@ -607,8 +618,8 @@
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FD.svg(fd, { modo: 'color', textura: true, ppm: ppm, id: 'tx' }).svg);
     }
     spec.texCanvas = texCache.canvas; texCache.spec = spec; spec.texReady = !!texCache.ready;
-    var fsrc = fotoSrc(); spec.foto = fsrc ? MF.listo(fsrc) : null;
-    if (fsrc && !spec.foto) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
+    var fsrc = fotoSrc(), vv = fsrc ? VF.listo(fsrc) : null; spec.foto = vv && vv.piel && !(proj().fd && proj().fd.vista === 'dibujo') ? vv.piel : null;
+    if (fsrc && !vv) vectorizar(fsrc);
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;
   }
