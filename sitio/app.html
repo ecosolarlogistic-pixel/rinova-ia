@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261222">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261223">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -787,6 +787,12 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
           </form>
 
           <div>
+            <div class="card ficha-lock" id="fichaLock" hidden>
+              <span class="fl-ic" aria-hidden="true"><svg><use href="#i-plano"/></svg></span>
+              <div><small id="flKicker">Ficha técnica pendiente</small><h3 id="flTitle">Primero, los datos reales del proyecto</h3>
+              <p id="flText">Antes de generar cualquier imagen, RINOVAIA necesita el tipo, la ubicación, las medidas del terreno, los niveles, la fachada y los planos de referencia. Con eso calcula y dibuja el primer boceto.</p>
+              <button type="button" class="btn btn-gold" data-ficha><svg><use href="#i-ia"/></svg><span id="flBtn">Capturar ficha técnica</span></button></div>
+            </div>
             <div class="kpis">
               <div class="card kpi"><span>Área construida</span><b class="num" id="kArea">—</b><small id="kAreaS">—</small></div>
               <div class="card kpi"><span>Presupuesto</span><b class="num" id="kCost">—</b><small id="kCostS">—</small></div>
@@ -856,6 +862,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
                     <button type="button" class="r3d-full" id="rvFull" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
                   </div>
                   <div class="r3d-bar rv-bar">
+                    <div class="seg rv-levels rv-zona" role="group" aria-label="Exterior o interior" id="rvZona" hidden><button type="button" data-z="fuera" aria-pressed="true">Exterior</button><button type="button" data-z="dentro" aria-pressed="false">Interior</button></div>
                     <div class="seg rv-levels" role="group" aria-label="Planta" id="rvLevels"></div>
                     <label class="rv-go"><span class="sr">Ir al espacio</span><select class="input" id="rvRoom"></select></label>
                     <div class="seg fx-hora" role="group" aria-label="Hora" id="rvHora"><button type="button" data-v="dia" aria-pressed="false">Día</button><button type="button" data-v="tarde" aria-pressed="true">Atardecer</button><button type="button" data-v="noche" aria-pressed="false">Noche</button></div>
@@ -1144,6 +1151,84 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
 </div>
 
 <!-- Croquis -->
+<!-- Ficha técnica del proyecto: datos reales antes del primer boceto -->
+<dialog id="dlgFicha" class="fi-dlg" aria-labelledby="fiTitle">
+  <form method="dialog" id="fiForm" novalidate>
+    <div class="fi-head">
+      <small id="fiKicker">Proyecto nuevo · ficha técnica</small>
+      <h3 id="fiTitle">Datos del proyecto antes del primer boceto</h3>
+      <ol class="fi-steps" id="fiSteps" aria-label="Pasos">
+        <li data-s="0">Proyecto</li><li data-s="1">Ubicación</li><li data-s="2">Terreno y programa</li><li data-s="3">Fachada</li><li data-s="4">Planos</li><li data-s="5">Revisión</li>
+      </ol>
+    </div>
+    <div class="fi-body">
+      <!-- 0 · Proyecto -->
+      <section class="fi-step" data-s="0">
+        <p class="fi-lead">RINOVAIA no genera ninguna imagen hasta tener los datos reales: con ellos calcula estructura, instalaciones y presupuesto, y dibuja el primer boceto.</p>
+        <div class="field"><label for="fiName">Nombre del proyecto</label><input class="input" id="fiName" maxlength="60" required autocomplete="off" placeholder="Ej. Templo San José, Casa Valle Oriente"></div>
+        <div class="field"><label for="fiType">Tipo de inmueble</label><select class="input" id="fiType"></select></div>
+        <div class="field"><label for="fiFinish">Nivel de acabados</label><select class="input" id="fiFinish"><option value="eco">Económico</option><option value="med">Medio</option><option value="pre">Premium</option></select></div>
+      </section>
+      <!-- 1 · Ubicación -->
+      <section class="fi-step" data-s="1" hidden>
+        <div class="fi-g2">
+          <div class="field"><label for="fiState">Estado</label><select class="input" id="fiState"></select></div>
+          <div class="field"><label for="fiCity">Ciudad</label><select class="input" id="fiCity"></select></div>
+        </div>
+        <div class="fi-geo"><button type="button" class="btn btn-ghost btn-sm" id="fiGeo"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Geoubicación exacta</button><span class="hint" id="fiGeoTxt">Dirección, coordenadas, enlace de Maps, GPS de la foto o punto en el mapa: orienta el sol, el clima y mide el predio.</span></div>
+        <p class="hint" id="fiLoc"></p>
+        <div class="field"><label for="fiSuelo">Capacidad de carga del suelo (kPa)</label><input class="input num" id="fiSuelo" type="number" min="20" max="1500" step="5" inputmode="decimal"><small class="hint">Del estudio de mecánica de suelos. Si aún no lo tienes, déjalo vacío y se usa el valor típico de la zona (marcado como estimado).</small></div>
+      </section>
+      <!-- 2 · Terreno y programa -->
+      <section class="fi-step" data-s="2" hidden>
+        <div class="fi-g2">
+          <div class="field"><label for="fiFront">Frente del terreno (m)</label><input class="input num" id="fiFront" type="number" min="5" max="120" step="0.1" required inputmode="decimal"></div>
+          <div class="field"><label for="fiDepth">Fondo del terreno (m)</label><input class="input num" id="fiDepth" type="number" min="5" max="120" step="0.1" required inputmode="decimal"></div>
+        </div>
+        <div class="fi-g3">
+          <div class="field"><label for="fiFloors">Niveles</label><input class="input num" id="fiFloors" type="number" min="1" max="8" step="1" required inputmode="numeric"></div>
+          <div class="field"><label for="fiHpb">Altura planta baja (m)</label><input class="input num" id="fiHpb" type="number" min="2.4" max="30" step="0.05" inputmode="decimal"></div>
+          <div class="field"><label for="fiHent">Altura de entrepiso (m)</label><input class="input num" id="fiHent" type="number" min="2.4" max="12" step="0.05" inputmode="decimal"></div>
+        </div>
+        <div class="fi-g3" id="fiProg">
+          <div class="field" id="fiFBeds"><label for="fiBeds" id="fiLBeds">Recámaras</label><input class="input num" id="fiBeds" type="number" min="0" max="10" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="fiBaths" id="fiLBaths">Baños</label><input class="input num" id="fiBaths" type="number" min="0" max="10" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="fiHalf">Medios baños</label><input class="input num" id="fiHalf" type="number" min="0" max="6" step="1" inputmode="numeric"></div>
+          <div class="field"><label for="fiParking">Estacionamiento</label><input class="input num" id="fiParking" type="number" min="0" max="400" step="1" inputmode="numeric"></div>
+          <div class="field" id="fiFUnits"><label for="fiUnits" id="fiLUnits">Unidades por piso</label><input class="input num" id="fiUnits" type="number" min="0" max="40" step="1" inputmode="numeric"></div>
+        </div>
+        <p class="hint" id="fiArea"></p>
+      </section>
+      <!-- 3 · Fachada de referencia -->
+      <section class="fi-step" data-s="3" hidden>
+        <p class="fi-lead">Sube la foto de la fachada de referencia. RINOVAIA la convierte en un alzado <b>vectorial</b> que respeta su composición, proporciones y colores (no una plantilla), con cotas y exportable a DXF/SVG.</p>
+        <label class="fi-drop" id="fiFacDrop"><input type="file" id="fiFac" accept="image/*,.heic" class="sr"><span id="fiFacTxt"><b>Elegir foto de la fachada</b><small>JPG, PNG o WEBP · de frente y completa, con el cielo visible arriba</small></span><img id="fiFacImg" alt="" hidden></label>
+        <label class="fi-chk"><input type="checkbox" id="fiNoFac"> Aún no tengo fachada de referencia: proponer una nueva</label>
+        <div class="field" id="fiStyleF" hidden><label for="fiStyle">Estilo de la propuesta</label><select class="input" id="fiStyle"><option value="moderno">Contemporáneo</option><option value="mediterraneo">Mediterráneo</option><option value="renacentista">Clásico</option></select></div>
+      </section>
+      <!-- 4 · Planos de referencia -->
+      <section class="fi-step" data-s="4" hidden>
+        <p class="fi-lead">Sube los planos o croquis de referencia (uno por nivel, foto o PDF). Sus cotas mandan: el desplante, los muros, las puertas y el interior del recorrido salen de ellos.</p>
+        <label class="fi-drop" id="fiPlDrop"><input type="file" id="fiPl" accept="image/*,application/pdf,.pdf,.heic" multiple class="sr"><span id="fiPlTxt"><b>Elegir planos o croquis</b><small>Planta baja, planta alta… puedes elegir varios</small></span></label>
+        <ul class="fi-files" id="fiPlList"></ul>
+        <label class="fi-chk"><input type="checkbox" id="fiNoPl"> No tengo planos: RINOVAIA propone la distribución con el programa capturado</label>
+      </section>
+      <!-- 5 · Revisión -->
+      <section class="fi-step" data-s="5" hidden>
+        <p class="fi-lead">Revisa la ficha. Al generar se calculan estructura, instalaciones y presupuesto con estos datos y se dibuja el primer boceto.</p>
+        <dl class="fi-sum" id="fiSum"></dl>
+      </section>
+      <p class="fi-err" id="fiErr" role="alert"></p>
+    </div>
+    <div class="acts fi-acts">
+      <button type="button" class="btn btn-ghost left" id="fiCancel">Cerrar</button>
+      <button type="button" class="btn btn-ghost" id="fiPrev">Atrás</button>
+      <button type="button" class="btn btn-ink" id="fiNext">Siguiente</button>
+      <button type="button" class="btn btn-gold" id="fiGo" hidden><svg><use href="#i-ia"/></svg>Generar primer boceto</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgCroquis" class="cq-dlg" aria-labelledby="cqTitle">
   <div class="cq-in">
     <div class="cq-hd">
@@ -1202,30 +1287,33 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261222"></script>
-<script src="assets/js/proyecto.js?v=20261222"></script>
-<script src="assets/js/planos.js?v=20261222"></script>
-<script src="assets/js/fachada.js?v=20261222"></script>
-<script src="assets/js/svg-multiformato.js?v=20261222"></script>
-<script src="assets/js/exportar-plano.js?v=20261222"></script>
-<script src="assets/js/geoubicacion.js?v=20261222"></script>
-<script src="assets/js/estudio.js?v=20261222"></script>
-<script src="assets/js/visor-pantalla.js?v=20261222"></script>
-<script src="assets/js/modelo-foto.js?v=20261222"></script>
-<script src="assets/js/render3d.js?v=20261222"></script>
-<script src="assets/js/fachada-ui.js?v=20261222"></script>
-<script src="assets/js/fachada-detalle.js?v=20261222"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261222"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261222"></script>
-<script src="assets/js/recorrido.js?v=20261222"></script>
-<script src="assets/js/recorrido-ui.js?v=20261222"></script>
-<script src="assets/js/espacios.js?v=20261222"></script>
-<script src="assets/js/lectura-plano.js?v=20261222"></script>
-<script src="assets/js/croquis.js?v=20261222"></script>
-<script src="assets/js/plataforma.js?v=20261222"></script>
+<script src="assets/js/facade.js?v=20261223"></script>
+<script src="assets/js/proyecto.js?v=20261223"></script>
+<script src="assets/js/planos.js?v=20261223"></script>
+<script src="assets/js/fachada.js?v=20261223"></script>
+<script src="assets/js/svg-multiformato.js?v=20261223"></script>
+<script src="assets/js/exportar-plano.js?v=20261223"></script>
+<script src="assets/js/geoubicacion.js?v=20261223"></script>
+<script src="assets/js/estudio.js?v=20261223"></script>
+<script src="assets/js/visor-pantalla.js?v=20261223"></script>
+<script src="assets/js/modelo-foto.js?v=20261223"></script>
+<script src="assets/js/vendor/imagetracer-1.2.6.js?v=20261223"></script>
+<script src="assets/js/vector-foto.js?v=20261223"></script>
+<script src="assets/js/render3d.js?v=20261223"></script>
+<script src="assets/js/fachada-ui.js?v=20261223"></script>
+<script src="assets/js/fachada-detalle.js?v=20261223"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261223"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261223"></script>
+<script src="assets/js/recorrido.js?v=20261223"></script>
+<script src="assets/js/recorrido-ui.js?v=20261223"></script>
+<script src="assets/js/espacios.js?v=20261223"></script>
+<script src="assets/js/lectura-plano.js?v=20261223"></script>
+<script src="assets/js/croquis.js?v=20261223"></script>
+<script src="assets/js/ficha.js?v=20261223"></script>
+<script src="assets/js/plataforma.js?v=20261223"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261222"></script>
-<script src="assets/js/nube.js?v=20261222"></script>
-<script src="pwa.js?v=20261222" defer></script>
+<script src="assets/js/sesion.js?v=20261223"></script>
+<script src="assets/js/nube.js?v=20261223"></script>
+<script src="pwa.js?v=20261223" defer></script>
 </body>
 </html>

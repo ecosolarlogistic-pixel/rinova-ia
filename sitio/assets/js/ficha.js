@@ -1,0 +1,199 @@
+/* RINOVAIA — Ficha técnica del proyecto.
+   Ningún boceto, render, 3D, recorrido ni plano se genera hasta capturar los datos reales del proyecto:
+     1. Proyecto: nombre, tipo de inmueble y acabados.
+     2. Ubicación: estado, ciudad, geoubicación exacta y capacidad de carga del suelo (estudio de mecánica de suelos).
+     3. Terreno y programa: frente, fondo, niveles, alturas de planta baja y entrepiso, espacios.
+     4. Fachada de referencia (foto) → alzado vectorial fiel a la foto (RinovaVectorFoto).
+     5. Planos de referencia (fotos o PDF por nivel) → el lector de croquis toma sus cotas y espacios.
+     6. Revisión → «Generar primer boceto».
+   Vale para proyectos nuevos y existentes: un proyecto guardado sin ficha abre el asistente con sus datos ya
+   llenos y solo pide lo que falta. La ficha queda en p.ficha = { ok, v, fecha, suelo, alturaPB, entrepiso,
+   fachada: 'foto'|'previa'|'sin', planos: 'subidos'|'previos'|'sin', estilo }. */
+(function () {
+  'use strict';
+  var E = window.RinovaEstudio, PR = window.RinovaProyecto, PL = window.RinovaPlanos;
+  var dlg = document.getElementById('dlgFicha');
+  if (!E || !PR || !dlg || !E.fichaOk) return;
+  var $ = function (s, c) { return (c || document).querySelector(s); };
+  var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+  var esc = E.esc, step = 0, N = 6, facFile = null, plFiles = [], wasOk = null, opened = false;
+  function p() { return E.project(); }
+  function num(v) { v = parseFloat(String(v).replace(',', '.')); return isFinite(v) ? v : NaN; }
+  function fotoPrevia() { var f = window.RinovaFachadaFoto && window.RinovaFachadaFoto(); return f && (f.thumb || f.img) ? f : null; }
+  function planosPrevios() { var q = p(); return q.sk && q.sk.levels && q.sk.levels.length ? q.sk.levels.length : 0; }
+
+  /* ---------- Candado: sin ficha no hay boceto ---------- */
+  function gate() {
+    var ok = E.fichaOk(), v = $('.view[data-v="studio"]');
+    if (v) v.classList.toggle('ficha-pend', !ok);
+    $('#fichaLock').hidden = ok;
+    if (!ok) {
+      var nuevo = /^proyecto nuevo/i.test(p().name || '');
+      $('#flKicker').textContent = nuevo ? 'Proyecto nuevo · ficha técnica pendiente' : 'Proyecto existente · completa la ficha técnica';
+      $('#flTitle').textContent = nuevo ? 'Primero, los datos reales del proyecto' : 'Confirma los datos reales de «' + (p().name || 'tu proyecto') + '»';
+      $('#flBtn').textContent = nuevo ? 'Capturar ficha técnica' : 'Completar ficha técnica';
+    }
+    if (wasOk === true && !ok) setTimeout(function () { open(); }, 250); // se abrió otro proyecto sin ficha
+    wasOk = ok;
+  }
+  // Cualquier acceso a imágenes, 3D, recorrido, planos, exportar o presentar pide antes la ficha
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-ficha]'); if (t) { e.preventDefault(); open(); return; }
+    if (E.fichaOk()) return;
+    var b = e.target.closest('[data-pv-jump],[data-tab-jump],[data-present],[data-export],[data-print-set],#params .gen[type=submit],.tabs [role=tab]');
+    if (!b || !$('.view[data-v="studio"]').contains(b) && !b.hasAttribute('data-present')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); open();
+  }, true);
+
+  /* ---------- Asistente ---------- */
+  function fillCities(st, city) {
+    var e = PR.ESTADOS[st] || PR.ESTADOS[Object.keys(PR.ESTADOS)[0]];
+    $('#fiCity').innerHTML = e.cities.map(function (c) { return '<option value="' + c.id + '">' + esc(c.n) + '</option>'; }).join('');
+    $('#fiCity').value = city && e.cities.some(function (c) { return c.id === city; }) ? city : e.cities[0].id;
+  }
+  function baseType() { var v = $('#fiType').value; if (PR.TIPOS[v]) return v; var t = PR.tiposPropios().filter(function (x) { return x.id === v; })[0]; return t ? t.base : 'casa'; }
+  function locHint() {
+    var L = PR.loc($('#fiState').value, $('#fiCity').value), g = p().geo, s = num($('#fiSuelo').value);
+    $('#fiSuelo').placeholder = 'Típico de la zona: ' + L.q + ' kPa';
+    $('#fiLoc').textContent = 'Zona sísmica ' + L.zone.toLowerCase() + ' (coeficiente ' + L.c + ') · suelo ' + (s > 0 ? s + ' kPa (estudio)' : '~' + L.q + ' kPa (estimado)') + ' · lat. ' + (g && isFinite(g.lat) ? g.lat.toFixed(4) + '° exacta' : L.lat.toFixed(2) + '°');
+    $('#fiGeoTxt').textContent = g && isFinite(g.lat) ? 'Ubicación exacta: ' + (g.lugar || g.direccion || (g.lat.toFixed(5) + ', ' + g.lng.toFixed(5))).toString().split(',').slice(0, 3).join(',') + (g.huella ? ' · huella en mapa ' + g.huella.frente + ' × ' + g.huella.fondo + ' m' : '') : 'Dirección, coordenadas, enlace de Maps, GPS de la foto o punto en el mapa: orienta el sol, el clima y mide el predio.';
+  }
+  function progUI() {
+    var t = baseType(), T = PR.TIPOS[t], res = t === 'casa' || t === 'deptos';
+    $('#fiFBeds').hidden = !res; $('#fiLBeds').textContent = t === 'deptos' ? 'Rec. / depto' : 'Recámaras';
+    $('#fiLBaths').textContent = res ? (t === 'deptos' ? 'Baños / depto' : 'Baños') : 'Sanitarios';
+    $('#fiFUnits').hidden = !T.unitsLabel; if (T.unitsLabel) { $('#fiLUnits').textContent = T.unitsLabel; $('#fiUnits').max = T.unitsMax; }
+    var hs = PL.heights(Object.assign({}, p(), { type: t, floors: 2, ficha: null })).hs;
+    $('#fiHpb').placeholder = 'Típica: ' + hs[0] + ' m'; $('#fiHent').placeholder = 'Típica: ' + hs[1] + ' m';
+    var fr = num($('#fiFront').value), fo = num($('#fiDepth').value), nv = num($('#fiFloors').value);
+    $('#fiArea').textContent = fr > 0 && fo > 0 ? 'Terreno ' + E.nf1.format(fr * fo) + ' m²' + (nv > 0 ? ' · hasta ' + E.nf0.format(fr * fo * 0.75 * nv) + ' m² de construcción con desplante del 75 %' : '') : '';
+  }
+  function facUI() {
+    var prev = fotoPrevia(), img = $('#fiFacImg'), no = $('#fiNoFac').checked;
+    if (facFile) { img.src = URL.createObjectURL(facFile); img.hidden = false; $('#fiFacTxt').innerHTML = '<b>' + esc(facFile.name) + '</b><small>Se convertirá en alzado vectorial con cotas</small>'; }
+    else if (prev) { img.src = prev.thumb || prev.img; img.hidden = false; $('#fiFacTxt').innerHTML = '<b>Fachada actual: ' + esc(prev.name || 'foto') + '</b><small>Toca para cambiarla</small>'; }
+    else { img.hidden = true; $('#fiFacTxt').innerHTML = '<b>Elegir foto de la fachada</b><small>JPG, PNG o WEBP · de frente y completa, con el cielo visible arriba</small>'; }
+    $('#fiFacDrop').style.opacity = no ? 0.5 : ''; $('#fiStyleF').hidden = !no;
+  }
+  function plUI() {
+    var prev = planosPrevios(), no = $('#fiNoPl').checked;
+    $('#fiPlList').innerHTML = plFiles.length ? plFiles.map(function (f, i) { return '<li>' + (i + 1) + '. ' + esc(f.name) + '</li>'; }).join('') : prev ? '<li>Planos ya leídos en el proyecto: ' + prev + (prev === 1 ? ' nivel' : ' niveles') + '</li>' : '';
+    $('#fiPlDrop').style.opacity = no ? 0.5 : '';
+  }
+  function show(s) {
+    step = Math.max(0, Math.min(N - 1, s));
+    $$('.fi-step').forEach(function (el) { el.hidden = +el.dataset.s !== step; });
+    $$('#fiSteps li').forEach(function (li) { var k = +li.dataset.s; li.classList.toggle('on', k === step); li.classList.toggle('done', k < step); if (k === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    $('#fiPrev').hidden = step === 0; $('#fiNext').hidden = step === N - 1; $('#fiGo').hidden = step !== N - 1;
+    $('#fiErr').textContent = '';
+    if (step === N - 1) summary();
+    var f = $('.fi-step[data-s="' + step + '"] input:not([type=checkbox]):not([type=file]), .fi-step[data-s="' + step + '"] select'); if (f && !matchMedia('(pointer:coarse)').matches) setTimeout(function () { f.focus(); }, 30);
+  }
+  function valid(s) {
+    var err = '';
+    if (s === 0 && !$('#fiName').value.trim()) err = 'Escribe el nombre del proyecto.';
+    if (s === 1) { var su = $('#fiSuelo').value.trim(); if (su && !(num(su) >= 20 && num(su) <= 1500)) err = 'La capacidad del suelo debe estar entre 20 y 1,500 kPa.'; }
+    if (s === 2) {
+      var fr = num($('#fiFront').value), fo = num($('#fiDepth').value), nv = num($('#fiFloors').value), hp = $('#fiHpb').value.trim(), he = $('#fiHent').value.trim();
+      if (!(fr >= 8 && fr <= 120)) err = 'El frente del terreno debe estar entre 8 y 120 m.';
+      else if (!(fo >= 10 && fo <= 120)) err = 'El fondo del terreno debe estar entre 10 y 120 m.';
+      else if (!(nv >= 1 && nv <= 8 && nv === Math.round(nv))) err = 'Indica de 1 a 8 niveles.';
+      else if (hp && !(num(hp) >= 2.4 && num(hp) <= 30)) err = 'La altura de planta baja debe estar entre 2.40 y 30 m.';
+      else if (he && !(num(he) >= 2.4 && num(he) <= 12)) err = 'La altura de entrepiso debe estar entre 2.40 y 12 m.';
+    }
+    if (s === 3 && !facFile && !fotoPrevia() && !$('#fiNoFac').checked) err = 'Sube la foto de la fachada de referencia o marca que aún no la tienes.';
+    if (s === 4 && !plFiles.length && !planosPrevios() && !$('#fiNoPl').checked) err = 'Sube los planos o croquis de referencia o marca que no los tienes.';
+    $('#fiErr').textContent = err; return !err;
+  }
+  function summary() {
+    var L = PR.loc($('#fiState').value, $('#fiCity').value), su = num($('#fiSuelo').value), t = $('#fiType'), g = p().geo;
+    var hp = num($('#fiHpb').value), he = num($('#fiHent').value), nv = num($('#fiFloors').value);
+    var rows = [
+      ['Proyecto', esc($('#fiName').value.trim()) + ' · ' + esc(t.options[t.selectedIndex] ? t.options[t.selectedIndex].text : '') + ' · acabados ' + esc($('#fiFinish').options[$('#fiFinish').selectedIndex].text.toLowerCase())],
+      ['Ubicación', esc(L.name || L.short || '') + (g && isFinite(g.lat) ? ' · ' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) : ' · <span class="est">sin geoubicación exacta</span>')],
+      ['Sismo y suelo', 'Zona ' + esc(L.zone.toLowerCase()) + ' · ' + (su > 0 ? su + ' kPa (estudio de suelos)' : '<span class="est">~' + L.q + ' kPa estimado: confirma con mecánica de suelos</span>')],
+      ['Terreno', E.nf1.format(num($('#fiFront').value)) + ' × ' + E.nf1.format(num($('#fiDepth').value)) + ' m'],
+      ['Niveles y alturas', nv + (nv === 1 ? ' nivel' : ' niveles') + ' · PB ' + (hp > 0 ? hp + ' m' : '<span class="est">típica</span>') + (nv > 1 ? ' · entrepiso ' + (he > 0 ? he + ' m' : '<span class="est">típico</span>') : '')],
+      ['Fachada', facFile ? 'Foto: ' + esc(facFile.name) + ' → alzado vectorial' : $('#fiNoFac').checked ? 'Propuesta nueva · estilo ' + esc($('#fiStyle').options[$('#fiStyle').selectedIndex].text.toLowerCase()) : fotoPrevia() ? 'Foto actual del proyecto → alzado vectorial' : '—'],
+      ['Planos', plFiles.length ? plFiles.length + (plFiles.length === 1 ? ' archivo' : ' archivos') + ' · sus cotas mandan' : planosPrevios() ? 'Planos ya leídos (' + planosPrevios() + ' niveles)' : $('#fiNoPl').checked ? 'Distribución propuesta por RINOVAIA con el programa' : '—']
+    ];
+    $('#fiSum').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('');
+  }
+  function open() {
+    var q = p(), F = q.ficha || {};
+    facFile = null; plFiles = [];
+    $('#fiKicker').textContent = q.ficha && q.ficha.ok ? 'Ficha técnica · editar' : /^proyecto nuevo/i.test(q.name || '') ? 'Proyecto nuevo · ficha técnica' : 'Proyecto existente · completa la ficha técnica';
+    $('#fiName').value = /^proyecto nuevo$/i.test(q.name || '') ? '' : q.name || '';
+    $('#fiType').innerHTML = PR.tipoOptions(false);
+    if (q.tipoPropio && !$('#fiType').querySelector('option[value="' + q.tipoPropio.id + '"]')) { var o = document.createElement('option'); o.value = q.tipoPropio.id; o.textContent = q.tipoPropio.n; $('#fiType').appendChild(o); }
+    $('#fiType').value = q.tipoPropio ? q.tipoPropio.id : q.type;
+    $('#fiFinish').value = q.finish;
+    $('#fiState').innerHTML = $('#pState').innerHTML; $('#fiState').value = q.state; fillCities(q.state, q.city);
+    $('#fiSuelo').value = F.suelo || '';
+    $('#fiFront').value = q.front; $('#fiDepth').value = q.depth; $('#fiFloors').value = q.floors;
+    $('#fiHpb').value = F.alturaPB || ''; $('#fiHent').value = F.entrepiso || '';
+    $('#fiBeds').value = q.beds; $('#fiBaths').value = q.baths; $('#fiHalf').value = q.halfBaths; $('#fiParking').value = q.parking; $('#fiUnits').value = q.units;
+    $('#fiNoFac').checked = F.fachada === 'sin'; $('#fiStyle').value = F.estilo || q.style; $('#fiNoPl').checked = F.planos === 'sin';
+    $('#fiFac').value = ''; $('#fiPl').value = '';
+    locHint(); progUI(); facUI(); plUI();
+    show(0); opened = true;
+    if (!dlg.open) dlg.showModal();
+  }
+  function close() { if (dlg.open) dlg.close(); }
+
+  $('#fiNext').addEventListener('click', function () { if (valid(step)) show(step + 1); });
+  $('#fiPrev').addEventListener('click', function () { show(step - 1); });
+  $('#fiCancel').addEventListener('click', close);
+  $('#fiSteps').addEventListener('click', function (e) { var li = e.target.closest('li[data-s]'); if (!li) return; var k = +li.dataset.s; if (k < step) { show(k); return; } for (var i = step; i < k; i++) if (!valid(i)) { show(i); valid(i); return; } show(k); });
+  $('#fiForm').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); if (step < N - 1) $('#fiNext').click(); } });
+  $('#fiType').addEventListener('change', progUI);
+  ['#fiFront', '#fiDepth', '#fiFloors'].forEach(function (s) { $(s).addEventListener('input', progUI); });
+  $('#fiState').addEventListener('change', function () { fillCities($('#fiState').value); locHint(); });
+  $('#fiCity').addEventListener('change', locHint); $('#fiSuelo').addEventListener('input', locHint);
+  $('#fiGeo').addEventListener('click', function () { var b = $('#pGeoBtn'); if (b) b.click(); });
+  document.addEventListener('rinova:geo', function () { if (!dlg.open) return; var q = p(); $('#fiState').value = q.state; fillCities(q.state, q.city); locHint(); });
+  $('#fiFac').addEventListener('change', function (e) { var f = e.target.files[0]; if (!f) return; if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic)$/i.test(f.name)) { $('#fiErr').textContent = 'La fachada de referencia debe ser una foto (JPG, PNG o WEBP).'; return; } facFile = f; $('#fiNoFac').checked = false; $('#fiErr').textContent = ''; facUI(); });
+  $('#fiNoFac').addEventListener('change', function () { if (this.checked) facFile = null; facUI(); });
+  $('#fiPl').addEventListener('change', function (e) { plFiles = Array.prototype.slice.call(e.target.files || []).slice(0, 8); if (plFiles.length) $('#fiNoPl').checked = false; $('#fiErr').textContent = ''; plUI(); });
+  $('#fiNoPl').addEventListener('change', function () { if (this.checked) plFiles = []; plUI(); });
+
+  /* ---------- Generar: los datos de la ficha pasan al proyecto y se dibuja el primer boceto ---------- */
+  function setField(sel, v, ev) { var el = $(sel); if (!el || v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return; el.value = v; el.dispatchEvent(new Event(ev || 'input', { bubbles: true })); }
+  $('#fiGo').addEventListener('click', function () {
+    for (var i = 0; i < N - 1; i++) if (!valid(i)) { show(i); valid(i); return; }
+    // 1) proyecto, ubicación, terreno y programa: por el mismo formulario del Estudio (mismas reglas y límites)
+    setField('#pName', $('#fiName').value.trim().slice(0, 60));
+    setField('#pType', $('#fiType').value, 'change');
+    setField('#pFinish', $('#fiFinish').value, 'change');
+    if ($('#pState').value !== $('#fiState').value) setField('#pState', $('#fiState').value, 'change');
+    setField('#pCity', $('#fiCity').value, 'change');
+    setField('#pFront', num($('#fiFront').value)); setField('#pDepth', num($('#fiDepth').value)); setField('#pFloors', num($('#fiFloors').value));
+    [['#pBeds', '#fiBeds'], ['#pBaths', '#fiBaths'], ['#pHalf', '#fiHalf'], ['#pParking', '#fiParking'], ['#pUnits', '#fiUnits']].forEach(function (k) { if (!$(k[1]).closest('[hidden]')) setField(k[0], num($(k[1]).value)); });
+    var q = p(), noFac = $('#fiNoFac').checked;
+    if (noFac) { q.style = $('#fiStyle').value; }
+    q.ficha = { ok: true, v: 1, fecha: new Date().toISOString(), suelo: num($('#fiSuelo').value) > 0 ? num($('#fiSuelo').value) : null, alturaPB: num($('#fiHpb').value) > 0 ? num($('#fiHpb').value) : null, entrepiso: num($('#fiHent').value) > 0 ? num($('#fiHent').value) : null,
+      fachada: facFile ? 'foto' : noFac ? 'sin' : fotoPrevia() ? 'previa' : 'sin', planos: plFiles.length ? 'subidos' : planosPrevios() ? 'previos' : 'sin', estilo: noFac ? $('#fiStyle').value : null };
+    var fac = facFile, pls = plFiles.slice(); close(); E.sync(); gate();
+    E.showView('studio');
+    E.generate('Primer boceto generado con la ficha técnica: estructura, instalaciones y presupuesto con tus datos', function () {
+      // 2) fachada de referencia → alzado vectorial (casa o monumento) a la medida del frente construido
+      var chain = Promise.resolve();
+      if (fac && window.RinovaFachadaUp) chain = chain.then(function () { return window.RinovaFachadaUp(fac, { quiet: true, forzarFd: true }); }).then(function () {
+        var FD = window.RinovaFachadaDetalle, q2 = p(), r = E.result();
+        if (FD && q2.fd && r && r.W > 0 && Math.abs(q2.fd.ancho - r.W) / r.W > 0.1 && !(q2.geo && q2.geo.huella)) { q2.fd = Object.assign(FD.escalar(q2.fd, r.W), { nombre: q2.fd.nombre, on: true, desdeFx: q2.fd.desdeFx }); E.refresh(); }
+      });
+      else if (!fac && q.ficha.fachada === 'previa' && window.RinovaFachadaVector) chain = chain.then(function () { E.refresh(); });
+      // 3) planos de referencia → lector de croquis (sus cotas mandan sobre el desplante)
+      chain.then(function () {
+        if (!pls.length) return; var up = $('#upCroquis'); if (!up || !window.DataTransfer) return;
+        try { var dt = new DataTransfer(); pls.forEach(function (f) { dt.items.add(f); }); up.files = dt.files; up.dispatchEvent(new Event('change', { bubbles: true })); } catch (err) { E.toast('Sube los planos con «Subir croquis, planos o fachada».'); }
+      }).then(function () { E.selectTab('render'); });
+    });
+  });
+
+  document.addEventListener('rinova:change', gate);
+  gate();
+  // Al abrir: un proyecto sin ficha (nuevo o guardado antes de este cambio) pide sus datos antes de cualquier boceto
+  if (!E.fichaOk() && !/#(proyectos|presentar)$/.test(location.hash)) setTimeout(function () { if (!E.fichaOk() && !opened) open(); }, 700);
+  window.RinovaFicha = { open: open, gate: gate };
+})();
