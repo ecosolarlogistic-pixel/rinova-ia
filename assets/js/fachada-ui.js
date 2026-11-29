@@ -527,8 +527,8 @@
       return;
     }
     var out;
-    var fsrc = fdOn() ? fotoSrc(true) : null, ph = fsrc ? MF.listo(fsrc) : null;
-    $('#fxVista').hidden = !fsrc; $$('#fxVista button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === (p.fd && p.fd.vista === 'dibujo' ? 'dibujo' : 'foto')); });
+    var fsrc = fdOn() ? fotoSrc() : null, ph = fsrc ? MF.listo(fsrc) : null;
+    $('#fxVista').hidden = true; $$('#fxVista button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === (p.fd && p.fd.vista === 'dibujo' ? 'dibujo' : 'foto')); });
     if (fsrc && !ph) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
     if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa', foto: ph && p.fd.vista !== 'dibujo' ? { href: ph.url, aspect: ph.aspect } : null }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
     else out = FX.svg(p, r, f, { id: 'fxa' });
@@ -575,7 +575,7 @@
 
   /* ---------- Foto recortada: piel fotográfica de la propuesta, del 3D y del recorrido ---------- */
   var MF = window.RinovaModeloFoto;
-  function fotoSrc(any) { var p = proj(); return MF && p.fd && (any || p.fd.vista !== 'dibujo') ? MF.fuente() : null; }
+  function fotoSrc() { return null; } // la foto queda solo como referencia: propuesta, 3D y recorrido se dibujan en vectores
   function fotoLista() {
     if (view === 'fachada') renderFx();
     if (view === 'r3d' && ctl) ctl.update(specNow(), geoOpts());
@@ -603,10 +603,10 @@
       c.width = Math.round(fd.ancho * ppm); c.height = Math.round(Hmax * ppm);
       texCache = { key: key, canvas: c, ready: false };
       var img = new Image(), tc = texCache;
-      img.onload = function () { tc.canvas.getContext('2d').drawImage(img, 0, 0, tc.canvas.width, tc.canvas.height); tc.ready = true; if (tc.spec && tc.spec.onTex) tc.spec.onTex(); };
+      img.onload = function () { tc.canvas.getContext('2d').drawImage(img, 0, 0, tc.canvas.width, tc.canvas.height); tc.ready = true; if (tc.spec) { tc.spec.texReady = true; if (tc.spec.onTexReady) tc.spec.onTexReady(); else if (tc.spec.onTex) tc.spec.onTex(); } };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FD.svg(fd, { modo: 'color', textura: true, ppm: ppm, id: 'tx' }).svg);
     }
-    spec.texCanvas = texCache.canvas; texCache.spec = spec;
+    spec.texCanvas = texCache.canvas; texCache.spec = spec; spec.texReady = !!texCache.ready;
     var fsrc = fotoSrc(); spec.foto = fsrc ? MF.listo(fsrc) : null;
     if (fsrc && !spec.foto) MF.recorte(fsrc).then(function (r) { if (r) fotoLista(); });
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);

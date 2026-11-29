@@ -144,6 +144,7 @@
     function buildFd(s) {
       var info = global.RinovaModeloFoto.build({ T: T, root: root, M: M, track: track, hora: state.hora, matTexture: matTexture }, s);
       s.onTex = function () { if (s.onTexMat) s.onTexMat.needsUpdate = true; state.dirty = true; };
+      s.onTexReady = function () { if (state.spec === s || !state.spec) { build(s); state.dirty = true; } else s.onTex(); }; // con el alzado listo, se arma la piel vectorial completa
       state.info = info;
       lightSky({ W: info.W, D: info.D, H: info.H, LW: info.LW, LD: info.LD, ZF: info.ZF + 1, X0: info.X0, ilum: s.ilum, nL: Math.min(10, Math.max(3, Math.round(info.W / 6))), spotK: 1 + info.H / 12, spotR: 1.4,
         ty: Math.min(info.H * 0.4, 22), fit: Math.max(info.W * 1.15, info.H * 1.55, info.D * 0.9) + 16 });
