@@ -394,8 +394,11 @@ const ESQUEMA_FACHADA_DETALLADA = {
           alto_arco_m: { type: "number", description: "Altura libre del arco pasante en metros; 0 si no hay" },
           tableros: { type: "boolean", description: "Paneles lisos enmarcados en lugar de ventanas" },
           acabado: { type: "string", enum: ["muro", "acento"] },
+          acento_en: { type: "string", enum: ["cuerpo", "remate"], description: "Si el color de acento cubre todo el cuerpo o solo su remate (p. ej. hastial rosa sobre muro blanco)" },
+          luces_por_vano: { type: "integer", description: "Lancetas o luces dentro de cada ventanal (1 = ventana simple; 2 a 4 = ventanal gótico con parteluces y tracería en la cabeza)" },
+          gablete_sobre_vanos: { type: "boolean", description: "true si las ventanas llevan gablete (wimperga) triangular encima" },
         },
-        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado", "arco_pasante", "alto_arco_m", "tableros"],
+        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado", "arco_pasante", "alto_arco_m", "tableros", "acento_en", "luces_por_vano", "gablete_sobre_vanos"],
       },
     },
     notas_para_planos: { type: "array", items: { type: "string" }, description: "De 2 a 6 notas cortas para desarrollar los planos (claros, estructura, materiales, alturas)" },
@@ -436,7 +439,8 @@ async function leerFachadaDetallada(archivo: { tipo: string; media_type: string;
           type: "text",
           text: `Esta es la foto de una construcción real (${archivo.nombre ?? "sin nombre"}). El cliente quiere una fachada principal detallada, inspirada en ella, para desarrollar los planos de su proyecto.
 Describe la fachada como un alzado de frente: divide en cuerpos verticales de izquierda a derecha (torres, naves, alas, cuerpo central), con su ancho relativo, altura de cornisa y tipo y altura del remate (aguja, campanario con cupulín, hastial, cúpula, frontón…). Por cuerpo indica niveles, vanos por nivel y su forma (ojival, medio punto o recto), si lleva rosetón, reloj o la portada principal, si tiene un arco pasante (arco triunfal) y si sus paños son tableros lisos. En monumentos (arcos, puertas, fuentes) usa tipo «monumento» y remate «escultura» cuando lo corona una estatua.
-Estima medidas reales en metros con referencias visibles (puertas, personas, pisos, autos). Si la foto está en perspectiva, rectifica: los cuerpos se miden como si se vieran de frente.
+Un cuerpo por cada crujía o tramo que se distinga en la foto (cada hastial, cada torre, cada tramo entre contrafuertes): no agrupes varios tramos iguales en uno. Cuenta los vanos de cada nivel uno por uno; si un ventanal tiene varias lancetas bajo un mismo arco, es UN vano con luces_por_vano igual al número de lancetas. Indica si el color de acento cubre todo el cuerpo o solo su remate.
+Estima medidas reales en metros con referencias visibles (puertas, personas, pisos, autos). Si la foto está en perspectiva, rectifica: los cuerpos se miden como si se vieran de frente, y los anchos relativos se corrigen por el escorzo (los tramos lejanos se ven más angostos de lo que son).
 Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.${textoUbicacion(ubicacion)}`,
         },
       ],
