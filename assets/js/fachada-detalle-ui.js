@@ -18,6 +18,17 @@
     catch (e) { if (v && v.thumb) { try { v.img = v.thumb; localStorage.setItem(PKEY, JSON.stringify(v)); } catch (e2) { } } }
   }
   function proj() { return E.project(); }
+  var GEO = window.RinovaGeo, lastExif = null;
+  // Comparte la foto con «Mejorar fachada» para que la propuesta y el 3D salgan de esta lectura
+  function linkFx(v) { if (window.RinovaFachadaUI && window.RinovaFachadaUI.linkFoto) window.RinovaFachadaUI.linkFoto(v); }
+  // GPS de la foto: si el proyecto no tiene ubicación (o venía de otra foto), se ubica solo
+  function onExif(x) {
+    lastExif = x || null;
+    if (!x || !GEO || !GEO.valid(x) || !window.RinovaGeoUI) { render(); return; }
+    var g = proj().geo;
+    if (!g || g.fuente === 'foto') { window.RinovaGeoUI.usarFoto(x, true); E.toast('La foto trae GPS: la construcción quedó ubicada' + (x.camaraRumbo != null ? ' y orientada' : '') + '. Revisa en «Ubicación».'); }
+    render();
+  }
   function fd() { var p = proj(); return p.fd ? (p.fd = FD.normalize(p.fd)) : null; }
   function commit() { E.refresh(); render(); }
 
@@ -30,6 +41,7 @@
     if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic)$/i.test(file.name)) { E.toast('Sube la foto de la construcción en JPG, PNG o WEBP.'); return; }
     if (file.size > 25 * 1024 * 1024) { E.toast('La foto pesa más de 25 MB. Prueba con una más ligera.'); return; }
     busy = true; setBusy('Leyendo la construcción…');
+    if (GEO) GEO.fromFile(file).then(onExif);
     readAs(file).then(loadImg).then(function (img) {
       var big = toCanvas(img, 1800);
       var p = proj(), hint = { tipo: p.type === 'iglesia' || p.type === 'hotel' ? p.type : null };
@@ -38,12 +50,13 @@
       p.fd = lec;
       saveFoto({ name: file.name, img: toCanvas(img, 1400).toDataURL('image/jpeg', 0.82), thumb: toCanvas(img, 480).toDataURL('image/jpeg', 0.7), at: Date.now() });
       $('#fdEdit').open = false;
+      linkFx(foto);
       commit();
       E.toast('Fachada detallada generada desde la foto. Revisa medidas y elementos.');
       var ai = window.RinovaIA && window.RinovaIA.readFacadeDetail;
       if (!ai) return;
       setBusy('RINOVAIA AI está afinando la lectura…');
-      return ai({ tipo: 'imagen', media_type: 'image/jpeg', datos: foto.img.split(',')[1], nombre: file.name }).then(function (j) {
+      return ai({ tipo: 'imagen', media_type: 'image/jpeg', datos: foto.img.split(',')[1], nombre: file.name }, ubicacionIA()).then(function (j) {
         var r = FD.fromAI(j.lectura || j); if (!r) return;
         r.nombre = file.name; proj().fd = r; commit();
         E.toast('RINOVAIA AI leyó la construcción: ' + r.cuerpos.length + ' cuerpos, estilo ' + FD.ESTILOS[r.estilo].n.toLowerCase());
@@ -60,16 +73,71 @@
   $('#fdBox').addEventListener('dragover', function (e) { e.preventDefault(); });
   $('#fdBox').addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); });
 
+  /* ---------- Geoubicación: ubicar, revisar medidas con la huella del mapa, asoleamiento y clima ---------- */
+  function ubicacionIA() {
+    var p = proj(), g = GEO && GEO.paraIA(p.geo); if (!g) return null;
+    if (p.geo.huella) g.huella = { frente_m: p.geo.huella.frente, fondo_m: p.geo.huella.fondo, altura_m: p.geo.huella.altura || null, niveles: p.geo.huella.niveles || null, nombre: p.geo.huella.nombre || '' };
+    return g;
+  }
+  var hBusy = null;
+  function huellaKey(g) { return g.lat.toFixed(6) + ',' + g.lng.toFixed(6) + ',' + (g.rumbo == null ? '' : g.rumbo); }
+  function pedirHuella(force) {
+    var g = proj().geo; if (!GEO || !g) return;
+    var k = huellaKey(g); if (!force && (hBusy === k || (g.huellaKey === k))) return;
+    hBusy = k; render();
+    GEO.huella(g.lat, g.lng, g.rumbo).then(function (h) {
+      var q = proj().geo; if (!q || huellaKey(q) !== k) return;
+      q.huellaKey = k; q.huella = h || null; hBusy = null; E.refresh(); render();
+    }).catch(function () { hBusy = null; var q = proj().geo; if (q && huellaKey(q) === k) { q.huellaKey = k; q.huella = null; q.huellaError = true; } render(); });
+  }
+  function geoHtml(f) {
+    var p = proj(), g = p.geo, out = [];
+    if (!g) {
+      out.push('<p class="fd-geo-t"><b>Ubica la construcción</b> para revisar sus medidas con el mapa, calcular el sol sobre la fachada y el clima real' + (lastExif === null ? '' : lastExif && GEO.valid(lastExif) ? '' : '. <small class="muted">Esta foto no trae GPS (las de WhatsApp o internet lo pierden).</small>') + '</p>');
+      return out.join('');
+    }
+    out.push('<p class="fd-geo-t"><b>' + esc((g.lugar || 'Ubicación marcada').split(',').slice(0, 3).join(',')) + '</b><br><small class="muted">' + GEO.fmt(g) + (g.rumbo != null ? ' · fachada hacia el ' + GEO.dirName(g.rumbo).toLowerCase() + ' (' + g.rumbo + '°)' : ' · falta indicar hacia dónde mira la fachada') + '</small></p>');
+    // Medidas con la huella del mapa
+    var h = g.huella, key = huellaKey(g);
+    if (hBusy === key) out.push('<div class="fd-med"><p class="muted">Buscando la huella del edificio en el mapa…</p></div>');
+    else if (h) {
+      var dif = (f.ancho - h.frente) / h.frente, ok = Math.abs(dif) <= 0.08;
+      out.push('<div class="fd-med ' + (ok ? 'is-ok' : 'is-warn') + '"><p><b>Medidas con el mapa</b>' + (h.nombre ? ' · ' + esc(h.nombre) : '') + '<br>Huella: frente ' + E.nf1.format(h.frente) + ' m × fondo ' + E.nf1.format(h.fondo) + ' m (' + E.nf0.format(h.area) + ' m²)' + (h.altura ? ' · altura registrada ' + E.nf1.format(h.altura) + ' m' : '') + (h.niveles ? ' · ' + h.niveles + ' niveles' : '') + (h.porRumbo ? '' : ' <small>(frente = lado corto; indica el rumbo de la fachada para afinarlo)</small>') + '<br>' +
+        'Lectura de la foto: frente ' + E.nf1.format(f.ancho) + ' m → ' + (ok ? 'coincide (' + (dif >= 0 ? '+' : '') + Math.round(dif * 100) + ' %).' : 'difiere ' + (dif >= 0 ? '+' : '') + Math.round(dif * 100) + ' %.') + (h.exacta ? '' : ' <small>El marcador no cae dentro del edificio: se tomó el más cercano.</small>') + '</p>' +
+        (ok && f.fondo === h.fondo ? '' : '<button type="button" class="btn btn-gold btn-sm" id="fdFit">' + (ok ? 'Usar el fondo del mapa (' + E.nf1.format(h.fondo) + ' m)' : 'Ajustar a las medidas del mapa') + '</button>') + '</div>');
+    } else if (g.huellaKey === key) out.push('<div class="fd-med"><p class="muted">' + (g.huellaError ? 'No se pudo consultar el mapa en este momento.' : 'El mapa no tiene dibujado este edificio en ese punto.') + ' Mueve el marcador sobre la construcción o corrige el frente a mano.</p><button type="button" class="btn btn-ghost btn-sm" id="fdHuella">Buscar de nuevo</button></div>');
+    // Asoleamiento y clima
+    if (g.rumbo != null) {
+      var a = GEO.asoleamiento(g.lat, g.rumbo);
+      out.push('<div class="fd-sol"><div class="fd-sol-g">' + GEO.sunpath(g.lat, g.rumbo, { size: 220, id: 'fdsp' }) + '</div><div><p><b>Sol sobre la fachada</b> <small class="muted">(hora solar)</small></p><ul class="fd-sol-l">' +
+        a.dias.map(function (d) { return '<li><i style="background:' + d.c + '"></i>' + esc(d.n) + ': <b>' + E.nf1.format(d.horas) + ' h</b>' + (d.horas ? ' · ' + GEO.hhmm(d.desde) + '–' + GEO.hhmm(d.hasta) : '') + '</li>'; }).join('') + '</ul>' +
+        '<ul class="fd-sol-r">' + a.recs.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        (g.clima ? '<p class="fd-clima"><b>Clima ' + g.clima.anio + '</b>: ' + esc(g.clima.tipo.toLowerCase()) + ' · media ' + g.clima.media + ' °C · máx. ' + g.clima.maxCalida + ' °C · mín. ' + g.clima.minFria + ' °C · ' + g.clima.lluvia + ' mm/año' + (g.clima.alt != null ? ' · ' + g.clima.alt + ' msnm' : '') + '</p>' : '') + '</div></div>');
+    } else if (g.clima) out.push('<p class="fd-clima"><b>Clima ' + g.clima.anio + '</b>: ' + esc(g.clima.tipo.toLowerCase()) + ' · media ' + g.clima.media + ' °C · ' + g.clima.lluvia + ' mm/año</p>');
+    return out.join('');
+  }
+  $('#fdGeoBtn').addEventListener('click', function () { if (window.RinovaGeoUI) window.RinovaGeoUI.open({ foto: lastExif && GEO.valid(lastExif) ? lastExif : null, fotoSinGps: lastExif !== null && !(lastExif && GEO.valid(lastExif)) }); });
+  $('#fdGeoBox').addEventListener('click', function (e) {
+    if (e.target.id === 'fdHuella') pedirHuella(true);
+    if (e.target.id === 'fdFit') {
+      var h = proj().geo && proj().geo.huella, f = fd(); if (!h || !f) return;
+      var r = FD.escalar(f, h.frente); r.fondo = h.fondo; r.medidasMapa = true; proj().fd = r; commit();
+      E.toast('Lectura ajustada al mapa: frente ' + E.nf1.format(h.frente) + ' m, fondo ' + E.nf1.format(h.fondo) + ' m; alturas en la misma proporción.');
+    }
+  });
+  document.addEventListener('rinova:geo', function () { pedirHuella(false); render(); });
+
   /* ---------- Vista ---------- */
   function render() {
     var f = fd(); $('#fdBody').hidden = !f; setBusy(busy ? $('#fdUpBtn span').textContent : null);
     if (!f) return;
+    if (GEO) { $('#fdGeoBox').innerHTML = geoHtml(f); $('#fdGeoBtn').lastChild.textContent = proj().geo ? 'Cambiar ubicación' : 'Ubicar construcción'; if (proj().geo && !proj().geo.huellaKey && !hBusy) pedirHuella(false); }
     var out = FD.svg(f, { modo: modo, cotas: $('#fdCotas').checked, id: 'fdv' });
     $('#fdDraw').innerHTML = out.svg;
     $('#fdImg').src = foto ? foto.img : ''; $('#fdImg').alt = foto ? 'Foto de referencia: ' + foto.name : '';
     $('.fd-photo').hidden = !foto;
     $('#fdLegend').innerHTML = out.marks.map(function (m, i) { return '<li><span class="n">' + (i + 1) + '</span>' + esc(m) + '</li>'; }).join('');
-    $('#fdDesc').innerHTML = (f.descripcion ? esc(f.descripcion) + ' ' : '') + '<small class="muted">Lectura: ' + esc(f.by) + ' · ' + FD.ESTILOS[f.estilo].n + ' · frente ' + E.nf1.format(f.ancho) + ' m · altura ' + E.nf1.format(out.alto) + ' m.</small>' +
+    $('#fdDesc').innerHTML = (f.edificio ? '<b>' + esc(f.edificio) + '.</b> ' : '') + (f.descripcion ? esc(f.descripcion) + ' ' : '') + '<small class="muted">Lectura: ' + esc(f.by) + ' · ' + FD.ESTILOS[f.estilo].n + ' · frente ' + E.nf1.format(f.ancho) + ' m · altura ' + E.nf1.format(out.alto) + ' m.</small>' +
       (f.notas.length ? '<br><small>' + f.notas.map(esc).join(' · ') + '</small>' : '');
     $$('#fdModo button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === modo); });
     if (!$('#fdEdit').contains(document.activeElement)) edit(f);
@@ -82,9 +150,9 @@
   /* ---------- Corregir la lectura ---------- */
   function sel(id, val, obj, lab, attr) { return '<div class="field"><label for="' + id + '">' + lab + '</label><select class="input" id="' + id + '" ' + attr + '>' + Object.keys(obj).map(function (k) { return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(obj[k].n || obj[k]) + '</option>'; }).join('') + '</select></div>'; }
   function numf(id, val, lab, attr, step) { return '<div class="field"><label for="' + id + '">' + lab + '</label><input class="input num" type="number" id="' + id + '" value="' + (Math.round(val * 100) / 100) + '" step="' + (step || 0.1) + '" ' + attr + '></div>'; }
-  var TIPOS = { iglesia: 'Iglesia', hotel: 'Hotel', comercial: 'Centro comercial', deptos: 'Departamentos', casa: 'Casa', bodega: 'Bodega' };
+  var TIPOS = { iglesia: 'Iglesia', hotel: 'Hotel', monumento: 'Monumento / arco', comercial: 'Centro comercial', deptos: 'Departamentos', casa: 'Casa', bodega: 'Bodega' };
   var COL = [['muro', 'Muro'], ['acento', 'Acento'], ['moldura', 'Molduras y cantera'], ['cubierta', 'Cubiertas y agujas'], ['vitral', 'Vitrales'], ['puerta', 'Puertas']];
-  var CHK = [['contrafuertes', 'Contrafuertes'], ['pinaculos', 'Pináculos'], ['cruz', 'Cruces'], ['basamento', 'Basamento'], ['escalinata', 'Escalinata'], ['balaustrada', 'Balaustrada']];
+  var CHK = [['contrafuertes', 'Contrafuertes'], ['pinaculos', 'Pináculos'], ['cruz', 'Cruces'], ['basamento', 'Basamento'], ['escalinata', 'Escalinata'], ['balaustrada', 'Balaustrada'], ['friso', 'Friso con rosetas'], ['jarrones', 'Jarrones']];
   function edit(f) {
     $('#fdG').innerHTML = sel('fdTipo', f.tipo, TIPOS, 'Tipo de inmueble', 'data-g="tipo"') + sel('fdEst', f.estilo, FD.ESTILOS, 'Estilo', 'data-g="estilo"') +
       numf('fdAncho', f.ancho, 'Frente total (m)', 'data-g="ancho" min="6" max="200"', 0.5) +
@@ -97,7 +165,8 @@
         numf('fdR' + i + 'n', c.niveles, 'Niveles', a + 'niveles" min="1" max="30"', 1) + numf('fdR' + i + 'v', c.vanos, 'Vanos / nivel', a + 'vanos" min="0" max="12"', 1) +
         sel('fdR' + i + 't', c.vano, FD.VANOS, 'Vano', a + 'vano"') + sel('fdR' + i + 'r', c.remate, FD.REMATES, 'Remate', a + 'remate"') +
         numf('fdR' + i + 'ra', c.remateAlto, 'Alto remate (m)', a + 'remateAlto" min="0" max="120"', 0.5) +
-        '<div class="chks">' + [['portal', 'Portada'], ['roseton', 'Rosetón'], ['reloj', 'Reloj'], ['torre', 'Torre']].map(function (k) { return '<label class="chk"><input type="checkbox" ' + a + k[0] + '"' + (c[k[0]] ? ' checked' : '') + '> ' + k[1] + '</label>'; }).join('') +
+        (c.arco ? numf('fdR' + i + 'aa', c.arcoAlto, 'Alto del arco (m)', a + 'arcoAlto" min="2" max="100"', 0.5) : '') +
+        '<div class="chks">' + [['portal', 'Portada'], ['arco', 'Arco pasante'], ['tableros', 'Tableros'], ['roseton', 'Rosetón'], ['reloj', 'Reloj'], ['torre', 'Torre']].map(function (k) { return '<label class="chk"><input type="checkbox" ' + a + k[0] + '"' + (c[k[0]] ? ' checked' : '') + '> ' + k[1] + '</label>'; }).join('') +
         '<label class="chk"><input type="checkbox" ' + a + 'mat"' + (c.mat === 'acento' ? ' checked' : '') + '> Color de acento</label>' +
         '<span class="fd-row-acts"><button type="button" class="btn btn-text btn-sm" data-dup="' + i + '">Duplicar</button>' + (f.cuerpos.length > 1 ? '<button type="button" class="btn btn-text btn-sm" data-del="' + i + '">Quitar</button>' : '') + '</span></div></div>';
     }).join('') + '<div class="fd-row-acts"><button type="button" class="btn btn-ghost btn-sm" id="fdAdd">+ Agregar cuerpo</button></div>';
@@ -135,6 +204,7 @@
     E.refresh(); render();
     E.toast('Proyecto ajustado: ' + PR.TIPOS[o.type].n.toLowerCase() + ', frente ' + o.front + ' m, ' + o.floors + ' niveles. La fachada detallada es la lámina A-FD.');
     if (E.showSheet) { try { E.showSheet('A-FD'); } catch (e) { } }
+    linkFx(foto);
   });
   $('#fdDel').addEventListener('click', function () { delete proj().fd; saveFoto(null); E.refresh(); render(); E.toast('Fachada detallada retirada'); });
   function slug(s) { return String(s || 'proyecto').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'proyecto'; }
@@ -147,6 +217,7 @@
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t);
   });
 
-  window.RinovaFachadaDetalleUI = { handle: handle, render: render, foto: function () { return foto; } };
+  window.RinovaFachadaDetalleUI = { handle: handle, render: render, foto: function () { return foto; }, exif: onExif,
+    setFoto: function (v) { saveFoto({ name: v.name, img: v.img, thumb: v.thumb, at: Date.now() }); render(); } };
   render();
 })();

@@ -654,9 +654,31 @@
     return { hs: hs, total: hs.reduce(function (a, b) { return a + b; }, 0) + 1.0 };
   }
 
-  function fdSheet(d) {
-    var svg = d.render().replace('<svg ', '<svg x="30" y="20" width="' + (VW - 60) + '" height="' + (VH - TB - 40) + '" preserveAspectRatio="xMidYMid meet" ');
-    return svg;
+  function fdSheet(d, geo) {
+    var G = window.RinovaGeo, ok = geo && G && G.valid(geo), side = ok ? 230 : 0;
+    var svg = d.render().replace('<svg ', '<svg x="30" y="20" width="' + (VW - 60 - side) + '" height="' + (VH - TB - 40) + '" preserveAspectRatio="xMidYMid meet" ');
+    if (!ok) return svg;
+    // Ubicación, orientación y gráfica solar de la fachada (geoubicación del proyecto)
+    var x0 = VW - 30 - side + 10, o = ['<g font-family="Inter, Arial, sans-serif">'];
+    o.push('<rect x="' + x0 + '" y="30" width="' + (side - 20) + '" height="' + (VH - TB - 60) + '" rx="8" fill="#F7F8FA" stroke="' + SILVER + '"/>');
+    o.push('<text x="' + (x0 + 14) + '" y="54" font-size="11" font-weight="700" fill="' + INK + '">UBICACIÓN Y ASOLEAMIENTO</text>');
+    var lugar = String(geo.lugar || '').split(',').slice(0, 3).join(',');
+    o.push('<text x="' + (x0 + 14) + '" y="72" font-size="9.5" fill="' + MUTED + '">' + esc(clip(lugar, 40)) + '</text>');
+    o.push('<text x="' + (x0 + 14) + '" y="86" font-size="9.5" fill="' + MUTED + '">' + esc(G.fmt(geo)) + '</text>');
+    var sp = G.sunpath(geo.lat, geo.rumbo != null ? geo.rumbo : null, { size: side - 40, id: 'shsp' }).replace('<svg ', '<svg x="' + (x0 + 10) + '" y="96" ');
+    o.push(sp);
+    var y = 96 + side - 30;
+    if (geo.rumbo != null) {
+      var a = G.asoleamiento(geo.lat, geo.rumbo);
+      o.push('<text x="' + (x0 + 14) + '" y="' + y + '" font-size="10" font-weight="700" fill="' + INK + '">Fachada hacia el ' + G.dirName(geo.rumbo).toLowerCase() + ' (' + Math.round(geo.rumbo) + '°)</text>');
+      a.dias.forEach(function (dd, i) { o.push('<text x="' + (x0 + 14) + '" y="' + (y + 16 + i * 14) + '" font-size="9.5" fill="' + INK + '"><tspan fill="' + dd.c + '">■</tspan> ' + dd.n.split(' ')[0] + ': ' + n2(dd.horas) + ' h de sol' + (dd.horas ? ' (' + G.hhmm(dd.desde) + '–' + G.hhmm(dd.hasta) + ')' : '') + '</text>'); });
+      y += 62;
+    }
+    if (geo.clima) { o.push('<text x="' + (x0 + 14) + '" y="' + y + '" font-size="9.5" fill="' + INK + '">' + esc(geo.clima.tipo) + ' · ' + n2(geo.clima.media) + ' °C · ' + geo.clima.lluvia + ' mm/año</text>'); y += 14; }
+    if (geo.huella) { o.push('<text x="' + (x0 + 14) + '" y="' + y + '" font-size="9.5" fill="' + INK + '">Huella en mapa: ' + n2(geo.huella.frente) + ' × ' + n2(geo.huella.fondo) + ' m</text>'); y += 14; }
+    o.push('<text x="' + (x0 + 14) + '" y="' + (VH - TB - 42) + '" font-size="8.5" fill="' + MUTED + '">Hora solar. Mapas © OpenStreetMap.</text>');
+    o.push('</g>');
+    return svg + o.join('');
   }
   function fxSheet(fx) {
     var svg = fx.render().replace('<svg ', '<svg x="40" y="30" width="' + (VW - 80) + '" height="' + (VH - TB - 60) + '" preserveAspectRatio="xMidYMid meet" ');
@@ -763,7 +785,7 @@
     });
     var nA = 2 + levels.length;
     sheets.push({ code: 'A-' + String(nA).padStart(2, '0'), name: 'Fachada principal', kind: 'elev', render: function () { return frame(facadeSheet(ctx), meta('A-' + String(nA).padStart(2, '0'), 'Fachada principal', 'Alzado sur / a calle')); } });
-    if (opts.fachadaDetalle) sheets.push({ code: 'A-FD', name: 'Fachada principal detallada', kind: 'elev', render: function () { return frame(fdSheet(opts.fachadaDetalle), meta('A-FD', 'Fachada principal detallada', 'Desarrollada desde foto · ' + opts.fachadaDetalle.name)); } });
+    if (opts.fachadaDetalle) sheets.push({ code: 'A-FD', name: 'Fachada principal detallada', kind: 'elev', render: function () { return frame(fdSheet(opts.fachadaDetalle, opts.geo), meta('A-FD', 'Fachada principal detallada', 'Desarrollada desde foto · ' + opts.fachadaDetalle.name)); } });
     if (opts.fachadaFoto) sheets.push({ code: 'R-00', name: 'Fachada existente', kind: 'img', render: function () { return frame(photoSheet(opts.fachadaFoto), meta('R-00', 'Fachada existente', 'Base para la mejora de fachada')); } });
     if (opts.fachada) sheets.push({ code: 'R-01', name: 'Fachada mejorada', kind: 'render', render: function () { return frame(fxSheet(opts.fachada), meta('R-01', 'Fachada mejorada · render', 'Estilo ' + opts.fachada.name.toLowerCase())); } });
     sheets.push({ code: 'A-' + String(nA + 1).padStart(2, '0'), name: 'Corte longitudinal', kind: 'sect', render: function () { return frame(sectionSheet(ctx), meta('A-' + String(nA + 1).padStart(2, '0'), 'Corte longitudinal A-A\'', 'Niveles y alturas')); } });

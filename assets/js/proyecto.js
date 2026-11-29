@@ -448,6 +448,13 @@
     var cItems = [], tropic = L.lat < 23.44;
     cItems.push(it('ok', L.name + ', latitud ' + nf1.format(L.lat) + '° N. ' + (tropic ? 'Al estar al sur del Trópico de Cáncer, en verano el sol del mediodía pasa ligeramente al norte: proteger también la fachada norte con aleros.' : 'El sol recorre siempre el sur: la fachada sur recibe la mayor radiación en invierno.')));
     cItems.push(it('ok', 'Orientación recomendada: áreas sociales al sur o sureste, recámaras al oriente (sol de mañana), servicios y escaleras al poniente como colchón térmico.'));
+    // Con la geoubicación: asoleamiento real de la fachada principal y clima medido del último año
+    var GEO = window.RinovaGeo, gg = p.geo;
+    if (GEO && gg && gg.rumbo != null) {
+      var ao = GEO.asoleamiento(gg.lat, gg.rumbo);
+      cItems.push(it(ao.nivel === 'alto' ? 'warn' : 'ok', 'Fachada principal hacia el ' + GEO.dirName(gg.rumbo).toLowerCase() + ' (' + Math.round(gg.rumbo) + '°): ' + nf1.format(ao.dias[0].horas) + ' h de sol directo en junio, ' + nf1.format(ao.dias[1].horas) + ' h en equinoccios y ' + nf1.format(ao.dias[2].horas) + ' h en diciembre. ' + (ao.recs[0] || '')));
+    } else if (gg) cItems.push(it('ok', 'Ubicación exacta guardada (' + GEO.fmt(gg) + '). Indica hacia dónde mira la fachada para calcular su asoleamiento.'));
+    if (gg && gg.clima) { cItems.push(it('ok', 'Clima medido ' + gg.clima.anio + ': ' + gg.clima.tipo.toLowerCase() + ', media ' + nf1.format(gg.clima.media) + ' °C, máximas de ' + nf1.format(gg.clima.maxCalida) + ' °C, mínimas de ' + nf1.format(gg.clima.minFria) + ' °C y ' + gg.clima.lluvia + ' mm de lluvia' + (gg.clima.alt != null ? ', a ' + gg.clima.alt + ' msnm' : '') + '.')); (gg.clima.recs || []).slice(0, 2).forEach(function (t) { cItems.push(it('ok', t)); }); }
     if (L.wind >= 1.4) cItems.push(it('warn', 'Región con huracanes: cancelería con certificación de presión de viento, anclajes de cubierta y protecciones para ventanas.'));
     if (L.lat < 22 && (p.state === 'yuc' || p.state === 'qroo' || p.state === 'camp' || p.state === 'tab' || p.state === 'ver' || p.state === 'gro' || p.state === 'col')) cItems.push(it('ok', 'Clima cálido húmedo: priorizar ventilación cruzada, techos altos (≥ 3.0 m), aislamiento en losa de azotea y colores claros.'));
     if (p.state === 'son' || p.state === 'chih' || p.state === 'coah' || p.state === 'bc' || p.state === 'nl') cItems.push(it('ok', 'Clima extremoso seco: aislamiento térmico en muros y azotea, doble vidrio en fachadas oriente y poniente.'));
