@@ -7,7 +7,8 @@
   if (!E || !FX || !document.getElementById('pvTabs')) return;
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
-  var esc = E.esc;
+  var esc = E.esc, FD = null; // fachada-detalle.js se carga después: se toma al usarse
+  function fdOn() { FD = FD || window.RinovaFachadaDetalle; return !!(FD && FD.activo(proj())); }
   var view = 'laminas', why = [], ctl = null, ctlBusy = false, r3dFs = null;
 
   function proj() { return E.project(); }
@@ -58,6 +59,7 @@
   });
   /* Con una fachada subida, «Mejorar fachada» la conserva y le suma mejoras (no la cambia por un estilo prefijado). */
   function improveRef() {
+    if (fdOn()) { improveFd(); return; }
     var p = proj(), r = res(), f = fx(), R = Object.assign({}, f.ref), hot = r.city.lat < 21.5, extra = [];
     f.on = true; f.estilo = 'referencia';
     if (!f.opts.jardineras) { f.opts.jardineras = true; extra.push('Jardineras al pie de la fachada: suavizan el muro y separan la casa de la banqueta.'); }
@@ -79,6 +81,23 @@
     why = refWhy(f.ref).concat(extra.length ? extra : ['Tu fachada ya tiene los elementos que se proponen; se conserva tal cual.']);
     commit();
     E.toast(extra.length ? 'Tu fachada se mejoró con ' + extra.length + ' cambio' + (extra.length > 1 ? 's' : '') + ' sin perder su estilo' : 'Tu fachada ya tiene las mejoras propuestas');
+  }
+  /* Construcción con torres, remates y cuerpos (lectura detallada p.fd): se conserva su composición y se le suman
+     mejoras que no la alteran (iluminación, áreas verdes, accesibilidad, restauración de cantera). */
+  function fdWhy(fd, extra) {
+    var t = ['Propuesta según tu foto: ' + fd.cuerpos.length + ' cuerpos de izquierda a derecha, estilo ' + FD.ESTILOS[fd.estilo].n.toLowerCase() + ', frente ' + E.nf1.format(fd.ancho) + ' m' + (fd.edificio ? ' (' + fd.edificio + ')' : '') + '. Se conservan torres, remates, vanos y portada.'];
+    if (fd.descripcion) t.push(fd.descripcion);
+    return t.concat(extra || []);
+  }
+  function improveFd() {
+    var f = fx(), fd = proj().fd, extra = [];
+    f.on = true; f.estilo = 'referencia';
+    if (!f.opts.iluminacion) { f.opts.iluminacion = true; } extra.push('Iluminación arquitectónica cálida que baña la cantera y marca torres y portada de noche.');
+    if (!f.opts.jardineras) { f.opts.jardineras = true; } extra.push('Jardineras y áreas verdes al pie de la fachada para ordenar la plaza de acceso.');
+    if (fd.escalinata) extra.push('Rampa accesible junto a la escalinata (pendiente máxima 8 %) para personas en silla de ruedas.');
+    if (fd.basamento || /neogotico|colonial|neoclasico/.test(fd.estilo)) extra.push('Limpieza y consolidación de cantera, juntas y molduras; protección hidrófuga transpirable.');
+    why = fdWhy(fd, extra); commit();
+    E.toast('Propuesta según tu fachada: se conserva su composición y se suman ' + extra.length + ' mejoras');
   }
   $('#fxAuto').addEventListener('click', function () {
     if (fx().ref && foto) { improveRef(); return; }
@@ -349,17 +368,38 @@
     var bufCopy = null;
     var cp = isPdf ? readAs(file, 'readAsArrayBuffer').then(function (buf) { bufCopy = buf.slice(0); return pdfPage(buf); })
       : readAs(file, 'readAsDataURL').then(loadImg).then(function (img) { return toCanvas(img, 1800); });
+    var exifP = window.RinovaGeo && !isPdf ? window.RinovaGeo.fromFile(file) : Promise.resolve(null);
     cp.then(function (canvas) {
       var lec = readFacade(canvas);
+      // Lectura detallada (torres, remates, cuerpos): si la construcción es monumental, la propuesta y el 3D salen de ella
+      var p0 = proj(), fdLec = null; FD = FD || window.RinovaFachadaDetalle;
+      if (FD) { try { fdLec = FD.fromCanvas(canvas, { tipo: p0.type === 'iglesia' || p0.type === 'hotel' ? p0.type : null }); } catch (e) { fdLec = null; } }
+      if (fdLec && FD.monumental(fdLec, p0.type)) { fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
+      if (p0.fd && fdLec && p0.fd === fdLec) p0.fd.desdeFx = true;
       var v = { name: file.name, tipo: isPdf ? 'PDF' : 'Imagen', img: toCanvas(canvas, 1400).toDataURL('image/jpeg', 0.82), thumb: toCanvas(canvas, 480).toDataURL('image/jpeg', 0.7), lectura: lec, at: Date.now(), by: 'lectura en el navegador' };
       saveFoto(v);
       var sg = suggestFromPhoto(lec);
       proj().fx = sg.fx; why = sg.why;
+      if (fdOn()) { why = fdWhy(proj().fd, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']); if (window.RinovaFachadaDetalleUI) window.RinovaFachadaDetalleUI.setFoto(v); }
+      exifP.then(function (x) { if (window.RinovaFachadaDetalleUI) window.RinovaFachadaDetalleUI.exif(x); });
       $('#fxCompare').checked = true;
       commit();
       if (!opts.quiet) E.toast('Tu fachada se ajustó a la referencia. Compáralas lado a lado.');
       // Con RINOVAIA AI activa, se afina la lectura (estilo, niveles, elementos); si ya viene leída, se usa tal cual
       var ai = opts.ai ? function () { return Promise.resolve({ lectura: opts.ai }); } : window.RinovaIA && window.RinovaIA.readFacade;
+      // Construcción monumental: RINOVAIA AI hace la lectura detallada (con la ubicación si existe)
+      if (!opts.ai && fdOn() && window.RinovaIA && window.RinovaIA.readFacadeDetail) {
+        var g = window.RinovaGeo && window.RinovaGeo.paraIA(proj().geo);
+        if (g && proj().geo.huella) g.huella = { frente_m: proj().geo.huella.frente, fondo_m: proj().geo.huella.fondo, altura_m: proj().geo.huella.altura || null, niveles: proj().geo.huella.niveles || null, nombre: proj().geo.huella.nombre || '' };
+        return window.RinovaIA.readFacadeDetail({ tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name }, g).then(function (j) {
+          var r2 = FD.fromAI(j.lectura || j); if (!r2) return;
+          if (!FD.monumental(r2, r2.tipo)) { delete proj().fd; commit(); return; }
+          r2.nombre = file.name; r2.on = true; r2.desdeFx = true; proj().fd = r2;
+          foto.by = 'RINOVAIA AI'; saveFoto(foto);
+          why = fdWhy(r2, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']);
+          commit(); if (!opts.quiet) E.toast('RINOVAIA AI leyó la construcción: ' + r2.cuerpos.length + ' cuerpos, estilo ' + FD.ESTILOS[r2.estilo].n.toLowerCase());
+        }).catch(function () { /* sin IA: se queda la lectura del navegador */ });
+      }
       if (!ai) return;
       var payload = isPdf && bufCopy && file.size < 7 * 1024 * 1024 ? { tipo: 'pdf', media_type: 'application/pdf', datos: b64(bufCopy), nombre: file.name } : { tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name };
       return ai(payload).then(function (j) {
@@ -382,7 +422,7 @@
   function b64(buf) { var s = '', b = new Uint8Array(buf), i, ch = 0x8000; for (i = 0; i < b.length; i += ch) s += String.fromCharCode.apply(null, b.subarray(i, i + ch)); return btoa(s); }
   $('#fxUp').addEventListener('change', function (e) { handleUp(e.target.files[0]); e.target.value = ''; });
   window.RinovaFachadaUp = handleUp;
-  $('#fxFileDel').addEventListener('click', function () { saveFoto(null); why = []; commit(); E.toast('Fachada subida retirada'); });
+  $('#fxFileDel').addEventListener('click', function () { saveFoto(null); if (proj().fd && proj().fd.desdeFx) delete proj().fd; why = []; commit(); E.toast('Fachada subida retirada'); });
   // Arrastrar y soltar sobre el visor
   $('#fxStage').addEventListener('dragover', function (e) { e.preventDefault(); });
   $('#fxStage').addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) handleUp(e.dataTransfer.files[0]); });
@@ -457,10 +497,25 @@
   });
 
   /* ---------- Render de fachada ---------- */
+  var NOTE0 = ($('#fxNote') || {}).textContent || '';
+  // Presupuesto de mejora para una construcción existente leída en detalle (precios de referencia)
+  function fdCost(p, f) {
+    var fd = FD.normalize(p.fd), G = FD.geom(fd), area = G.reduce(function (t, c) { return t + c.w * c.top + c.w * (c.apex - c.top) * 0.5; }, 0), items = [];
+    items.push(['Limpieza y consolidación de cantera y aplanados (' + E.nf0.format(area) + ' m²)', area * 650]);
+    items.push(['Protección hidrófuga transpirable', area * 180]);
+    if (f.opts.iluminacion) { var nL = Math.max(4, Math.round(fd.ancho / 4)) + G.filter(function (c) { return c.torre; }).length * 4; items.push(['Iluminación arquitectónica (' + nL + ' bañadores LED)', nL * 9500]); }
+    if (f.opts.jardineras) items.push(['Jardineras y áreas verdes en la plaza de acceso', fd.ancho * 1800]);
+    if (fd.escalinata) items.push(['Rampa accesible junto a la escalinata', 68000]);
+    return { items: items, area: area, total: items.reduce(function (t, x) { return t + x[1]; }, 0) };
+  }
   function renderFx() {
     if (view !== 'fachada') return;
     var p = proj(), r = res(), f = fx(), on = f.on;
     syncFxForm(); fileInfo(); syncRef();
+    // Construcción leída en detalle: se ocultan los controles de casa (materiales, cancelería, balcones)
+    var fdm = fdOn(); $('#fxMats').hidden = fdm; if (fdm) $('#fxRef').hidden = true;
+    $$('#fxOpts input').forEach(function (c) { c.closest('.fx-opt').hidden = fdm && !/^(jardineras|iluminacion)$/.test(c.dataset.o); });
+    $('#fxNote').textContent = fdm ? 'La propuesta conserva la composición leída de tu foto (cuerpos, remates, vanos y portada) y le suma iluminación y áreas verdes. Para corregir medidas o elementos usa «Fachada detallada desde una foto real», abajo; elige otro estilo si prefieres una fachada nueva.' : NOTE0;
     $('#fxTagB').textContent = foto ? 'Fachada de referencia' : 'Fachada original';
     $('#fxCompare').parentNode.lastChild.textContent = foto ? ' Comparar con la referencia' : ' Comparar con la original';
     if (!on) {
@@ -471,7 +526,9 @@
       $('#fxWhy').innerHTML = '<li class="muted">Aún no hay mejoras aplicadas.</li>'; $('#fxCost').innerHTML = '<p class="muted" style="margin:0">—</p>';
       return;
     }
-    var out = FX.svg(p, r, f, { id: 'fxa' });
+    var out;
+    if (fdOn()) { var o2 = FD.render(p.fd, { hora: f.hora, mejoras: f.opts, id: 'fxa' }); out = { svg: o2.svg, marks: o2.marks.map(function (t) { return { t: t }; }), spec: null }; if (!why.length) why = fdWhy(p.fd); }
+    else out = FX.svg(p, r, f, { id: 'fxa' });
     $('#fxAfter').innerHTML = out.svg;
     $('#fxTagA').textContent = 'Propuesta · ' + FX.ESTILOS[f.estilo].n;
     $('#fxLegend').innerHTML = out.marks.map(function (m, i) { return '<li><span class="n">' + (i + 1) + '</span>' + esc(m.t) + '</li>'; }).join('');
@@ -480,8 +537,14 @@
     $('#fxPaneB').hidden = !cmp; $('#fxStage').classList.toggle('is-cmp', cmp);
     $('#fxBefore').innerHTML = cmp ? originalHtml(p, r, f) : '';
     // Mejoras y por qué
-    var list = why.length ? why : describe(out.spec);
+    var list = why.length ? why : out.spec ? describe(out.spec) : [];
     $('#fxWhy').innerHTML = list.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    if (fdOn()) {
+      var cf = fdCost(p, f);
+      $('#fxCost').innerHTML = '<div class="costbars">' + cf.items.map(function (x) { return '<div class="fx-ci"><span>' + esc(x[0]) + '</span><b>' + E.money(x[1]) + '</b></div>'; }).join('') + '</div>' +
+        '<div class="total" style="margin-top:12px;padding-top:12px"><span>Total mejora de fachada <small class="muted">· ' + E.nf0.format(cf.area) + ' m² de fachada</small></span><b class="num" style="font-size:24px">' + E.money(cf.total) + '</b></div>';
+      return;
+    }
     var c = FX.cost(p, r, f);
     $('#fxCost').innerHTML = '<div class="costbars">' + c.items.map(function (x) { return '<div class="fx-ci"><span>' + esc(x[0]) + '</span><b>' + E.money(x[1]) + '</b></div>'; }).join('') + '</div>' +
       '<div class="total" style="margin-top:12px;padding-top:12px"><span>Total fachada <small class="muted">· ' + E.nf0.format(c.area) + ' m² · ' + Math.round(c.wwr * 100) + ' % vidrio</small></span><b class="num" style="font-size:24px">' + E.money(c.total) + '</b></div>';
@@ -507,9 +570,32 @@
   });
 
   /* ---------- Render 3D ---------- */
-  function updateChip() { var f = fx(); $('#r3dChip').textContent = (f.on ? FX.ESTILOS[f.estilo].n : 'Fachada base') + ' · ' + FX.HORAS[f.hora] + ' · ' + proj().floors + ' niveles'; }
+  function updateChip() { var f = fx(), p = proj(); $('#r3dChip').textContent = fdOn() ? 'Según tu foto · ' + FD.ESTILOS[p.fd.estilo].n + ' · ' + FX.HORAS[f.hora] + ' · frente ' + E.nf1.format(p.fd.ancho) + ' m' : (f.on ? FX.ESTILOS[f.estilo].n : 'Fachada base') + ' · ' + FX.HORAS[f.hora] + ' · ' + p.floors + ' niveles'; }
+  /* Modelo 3D desde la lectura detallada: volúmenes por cuerpo y el alzado como textura del frente */
+  var texCache = { key: null, canvas: null, spec: null };
+  function fdSpec() {
+    var p = proj(), f = fx(), fd = FD.normalize(p.fd), G = FD.geom(fd);
+    var Hmax = Math.max.apply(null, G.map(function (c) { return c.apex; })) + (fd.cruz ? 2.2 : 0.6);
+    var fondo = fd.fondo || (p.geo && p.geo.huella && p.geo.huella.fondo) || (fd.tipo === 'iglesia' ? fd.ancho * 1.8 : fd.tipo === 'monumento' ? Math.max(3, fd.ancho * 0.22) : Math.max(12, fd.ancho * 0.7));
+    var spec = { fd: fd, cuerpos: G, Hmax: Hmax, fondo: Math.min(240, fondo), ilum: !!f.opts.iluminacion, jardineras: !!f.opts.jardineras, fx: f,
+      M: { c: fd.colores.muro }, C: { c: '#2B2F36' }, ref: null, doorC: fd.colores.puerta };
+    var key = JSON.stringify([fd.ancho, fd.cuerpos, fd.colores, fd.estilo, fd.contrafuertes, fd.pinaculos, fd.cruz, fd.basamento, fd.escalinata, fd.balaustrada]);
+    if (texCache.key !== key) {
+      var ppm = Math.max(6, Math.min(28, 4096 / Math.max(fd.ancho, Hmax))), c = document.createElement('canvas');
+      c.width = Math.round(fd.ancho * ppm); c.height = Math.round(Hmax * ppm);
+      texCache = { key: key, canvas: c, ready: false };
+      var img = new Image(), tc = texCache;
+      img.onload = function () { tc.canvas.getContext('2d').drawImage(img, 0, 0, tc.canvas.width, tc.canvas.height); tc.ready = true; if (tc.spec && tc.spec.onTex) tc.spec.onTex(); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FD.svg(fd, { modo: 'color', textura: true, ppm: ppm, id: 'tx' }).svg);
+    }
+    spec.texCanvas = texCache.canvas; texCache.spec = spec;
+    if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
+    return spec;
+  }
+  function geoOpts() { var p = proj(); return { hora: fx().hora, lat: res().city.lat, month: p.month, rumbo: p.geo && p.geo.rumbo != null ? p.geo.rumbo : null }; }
   function specNow() {
     var p = proj(), r = res(), f = fx();
+    if (fdOn()) return fdSpec();
     // Sin mejora aplicada, el 3D usa la fachada base equivalente al estilo del formulario
     var base = f.on ? f : Object.assign(FX.preset({ moderno: 'contemporaneo', mediterraneo: 'mediterraneo', renacentista: 'colonial' }[p.style] || 'contemporaneo'), { hora: f.hora, opts: {} });
     if (!f.on) { base.material = { concreto: 'concreto', marmol: 'travertino', travertino: 'travertino', terracota: 'ocre' }[p.palette] || 'concreto'; }
@@ -517,13 +603,13 @@
   }
   function open3d() {
     updateChip();
-    if (ctl) { ctl.update(specNow(), { hora: fx().hora, lat: res().city.lat, month: proj().month }); ctl.resize(); return; }
+    if (ctl) { ctl.update(specNow(), geoOpts()); ctl.resize(); return; }
     if (ctlBusy) return;
     if (!R3.webgl()) { $('#r3dLoad').textContent = 'Tu navegador no tiene WebGL activo, necesario para el render 3D.'; return; }
     ctlBusy = true; $('#r3dLoad').hidden = false; $('#r3dLoad').textContent = 'Generando modelo 3D…';
     R3.load().then(function () {
       ctl = R3.create($('#r3dCanvas'), { onInteract: function () { $('#r3dHint').classList.add('off'); } });
-      ctl.update(specNow(), { hora: fx().hora, lat: res().city.lat, month: proj().month });
+      ctl.update(specNow(), geoOpts());
       $('#r3dLoad').hidden = true; ctlBusy = false;
       if (!ctl.canRecord()) { $('#r3dVid').disabled = true; $('#r3dVid').title = 'Este navegador no permite grabar video'; }
     }).catch(function (err) { ctlBusy = false; $('#r3dLoad').textContent = err.message || 'No se pudo generar el render 3D.'; });
@@ -551,7 +637,7 @@
   var t3;
   document.addEventListener('rinova:change', function () {
     if (view === 'fachada') renderFx();
-    if (view === 'r3d' && ctl) { clearTimeout(t3); t3 = setTimeout(function () { updateChip(); ctl.update(specNow(), { hora: fx().hora, lat: res().city.lat, month: proj().month }); }, 180); }
+    if (view === 'r3d' && ctl) { clearTimeout(t3); t3 = setTimeout(function () { updateChip(); ctl.update(specNow(), geoOpts()); }, 180); }
   });
   try { var last = sessionStorage.getItem('rinova.pv'); if (last && last !== 'laminas') showPv(last); } catch (e) { }
   /* ---------- Encabezado fijo y accesos rápidos ---------- */
@@ -571,8 +657,18 @@
       setTimeout(function () { $('#pvTabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
     });
   });
+  // Foto subida en «Fachada detallada desde una foto real»: la propuesta y el 3D pasan a ser «según tu fachada»
+  function linkFoto(v) {
+    var p = proj(); if (!v || !p.fd) return;
+    saveFoto({ name: v.name, tipo: 'Imagen', img: v.img, thumb: v.thumb, at: Date.now(), by: p.fd.by || 'lectura en el navegador' });
+    var f = fx(); f.on = true; f.estilo = 'referencia';
+    if (!f.ref) f.ref = FX.normRef({ muro: p.fd.colores.muro, puerta: p.fd.colores.puerta, acento: p.fd.colores.acento });
+    f.opts.iluminacion = true; f.opts.jardineras = true; f.opts.celosia = false; f.opts.pergola = false;
+    why = fdWhy(p.fd, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']);
+    commit();
+  }
   window.RinovaFachadaUI = {
-    show: showPv, spec: specNow,
+    show: showPv, spec: specNow, linkFoto: linkFoto,
     hora: function () { return fx().hora; },
     // Colores que el recorrido virtual toma de la misma fachada que dibujan la propuesta y el 3D
     facade: function () { var s = specNow(); return { muro: s.M.c, cancel: s.C.c, porton: s.ref ? s.ref.puerta : null, puerta: s.doorC || null, spec: s }; }

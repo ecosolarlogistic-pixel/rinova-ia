@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261219">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261220">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -516,6 +516,52 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .fd-row .chks{grid-column:2/-1;display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
 .fd-row-acts{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:900px){.fd-view{grid-template-columns:1fr}.fd-photo{max-height:240px}.fd-row{grid-template-columns:24px repeat(3,minmax(0,1fr))}.fd-row .chks{grid-column:1/-1}}
+.fd-geo{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;display:grid;gap:10px}
+.fd-geo-h{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.fd-geo-h h5{margin:0;font:600 15px/1.3 var(--display)}
+.fd-geo-h .btn svg,.geo-row .btn svg{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.fd-geo-t{margin:0;font-size:14px;overflow-wrap:anywhere}
+.fd-med{border-radius:10px;padding:10px 12px;background:var(--mist);display:grid;gap:8px;justify-items:start;font-size:14px}
+.fd-med p{margin:0}
+.fd-med.is-ok{background:#EEF7EE;border:1px solid #CFE6CF}
+.fd-med.is-warn{background:#FFF7E6;border:1px solid #F1DDAF}
+.fd-sol{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start;font-size:14px}
+.fd-sol-g svg{width:100%;height:auto;max-width:220px;display:block}
+.fd-sol p{margin:0 0 6px}
+.fd-sol-l,.fd-sol-r{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:4px}
+.fd-sol-l i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.fd-sol-r li{padding-left:14px;position:relative;color:var(--ink-3)}
+.fd-sol-r li:before{content:'';position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.fd-clima{margin:0;font-size:13.5px}
+@media(max-width:640px){.fd-sol{grid-template-columns:1fr}.fd-sol-g svg{margin:0 auto}}
+.geo-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
+.geo-row .hint{margin:0;flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
+.gx-body{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;padding:18px 20px;overflow:auto}
+.gx-mapw{display:grid;gap:8px;min-width:0}
+.gx-maptools{display:flex;gap:8px;flex-wrap:wrap}
+.gx-maptools .seg button{padding:6px 12px;font-size:13px}
+.gx-map{position:relative;height:min(460px,52vh);min-height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#E9EDF2}
+.gx-maptxt{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;color:var(--muted);font-size:14px}
+.gx-tip{margin:0;font-size:13px;color:var(--muted)}
+.gx-side{display:grid;gap:12px;align-content:start;min-width:0}
+.gx-search{display:flex;gap:8px}
+.gx-search .input{flex:1;min-width:0}
+.gx-res{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:180px;overflow:auto}
+.gx-res button{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;font:13px/1.35 var(--sans);cursor:pointer;color:var(--ink)}
+.gx-res button:hover{border-color:var(--gold)}
+.gx-res .muted{font-size:13px}
+.gx-me{justify-self:start}
+.gx-me svg{margin-right:6px;vertical-align:-3px}
+.gx-rumbo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
+.gx-foto{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#FFFDF6;border:1px solid var(--gold-soft)}
+.gx-foto p{margin:0;font-size:13.5px}
+.gx-sum{display:grid;gap:6px;font-size:13.5px}
+.gx-sum p{margin:0;overflow-wrap:anywhere}
+.gx-chip{background:var(--mist);border-radius:8px;padding:6px 10px}
+.gx-acts{display:flex;gap:8px;flex-wrap:wrap}
+.gx-pin span{display:block;width:22px;height:22px;margin:2px 3px;border-radius:50% 50% 50% 0;background:var(--gold);border:3px solid #0B1F33;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+@media(max-width:820px){.gx-body{grid-template-columns:1fr;padding:14px}.gx-map{height:44vh}}
 .fx-file{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#FFFDF6}
 .fx-file img{width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--mist)}
 .fx-file b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -693,6 +739,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
               <div class="field"><label for="pCity">Ciudad</label><select class="input" id="pCity"></select></div>
             </div>
             <p class="hint" id="locHint"></p>
+            <div class="geo-row"><button type="button" class="btn btn-ghost btn-sm" id="pGeoBtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Ubicación exacta</button><span class="hint" id="pGeoTxt"></span></div>
             <div class="row">
               <div class="field"><label for="pFront">Frente (m)</label><input class="input num" id="pFront" type="number" min="8" max="120" step="0.5" value="18"></div>
               <div class="field"><label for="pDepth">Fondo (m)</label><input class="input num" id="pDepth" type="number" min="10" max="120" step="0.5" value="22"></div>
@@ -856,7 +903,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
                       </details>
                       <p class="note" style="margin:0" id="fxNote">RINOVAIA propone estilo, materiales y elementos según el tipo de inmueble, los niveles y el clima de la ciudad. Si subes una fachada de referencia (foto, render o PDF), tu proyecto toma sus colores, ventanas, balcón y acceso, y lo mismo se ve en el 3D y en el recorrido. Si algo se leyó mal, corrígelo abajo.</p>
                       <fieldset><legend>Estilo</legend><div class="fx-styles" id="fxStyles"></div></fieldset>
-                      <div class="row2">
+                      <div class="row2" id="fxMats">
                         <div class="field"><label for="fxMat">Material principal</label><select class="input" id="fxMat"></select></div>
                         <div class="field"><label for="fxAcc">Material de acento</label><select class="input" id="fxAcc"></select></div>
                         <div class="field"><label for="fxCan">Cancelería</label><select class="input" id="fxCan"></select></div>
@@ -885,6 +932,10 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
                         <button type="button" class="btn btn-ghost btn-sm" id="fdSvg"><svg><use href="#i-down"/></svg>SVG para CAD</button>
                         <button type="button" class="btn btn-gold btn-sm" id="fdApply"><svg><use href="#i-plano"/></svg>Desarrollar planos con esta fachada</button>
                         <button type="button" class="btn btn-text btn-sm" id="fdDel">Quitar</button>
+                      </div>
+                      <div class="fd-geo">
+                        <div class="fd-geo-h"><h5>Ubicación, medidas y sol</h5><button type="button" class="btn btn-ghost btn-sm" id="fdGeoBtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>Ubicar construcción</button></div>
+                        <div id="fdGeoBox" aria-live="polite"></div>
                       </div>
                       <p class="note fd-desc" id="fdDesc"></p>
                       <ol class="fx-legend" id="fdLegend" aria-label="Elementos de la fachada detallada"></ol>
@@ -1148,27 +1199,29 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261219"></script>
-<script src="assets/js/proyecto.js?v=20261219"></script>
-<script src="assets/js/planos.js?v=20261219"></script>
-<script src="assets/js/fachada.js?v=20261219"></script>
-<script src="assets/js/svg-multiformato.js?v=20261219"></script>
-<script src="assets/js/exportar-plano.js?v=20261219"></script>
-<script src="assets/js/estudio.js?v=20261219"></script>
-<script src="assets/js/visor-pantalla.js?v=20261219"></script>
-<script src="assets/js/render3d.js?v=20261219"></script>
-<script src="assets/js/fachada-ui.js?v=20261219"></script>
-<script src="assets/js/fachada-detalle.js?v=20261219"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261219"></script>
-<script src="assets/js/recorrido.js?v=20261219"></script>
-<script src="assets/js/recorrido-ui.js?v=20261219"></script>
-<script src="assets/js/espacios.js?v=20261219"></script>
-<script src="assets/js/lectura-plano.js?v=20261219"></script>
-<script src="assets/js/croquis.js?v=20261219"></script>
-<script src="assets/js/plataforma.js?v=20261219"></script>
+<script src="assets/js/facade.js?v=20261220"></script>
+<script src="assets/js/proyecto.js?v=20261220"></script>
+<script src="assets/js/planos.js?v=20261220"></script>
+<script src="assets/js/fachada.js?v=20261220"></script>
+<script src="assets/js/svg-multiformato.js?v=20261220"></script>
+<script src="assets/js/exportar-plano.js?v=20261220"></script>
+<script src="assets/js/geoubicacion.js?v=20261220"></script>
+<script src="assets/js/estudio.js?v=20261220"></script>
+<script src="assets/js/visor-pantalla.js?v=20261220"></script>
+<script src="assets/js/render3d.js?v=20261220"></script>
+<script src="assets/js/fachada-ui.js?v=20261220"></script>
+<script src="assets/js/fachada-detalle.js?v=20261220"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261220"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261220"></script>
+<script src="assets/js/recorrido.js?v=20261220"></script>
+<script src="assets/js/recorrido-ui.js?v=20261220"></script>
+<script src="assets/js/espacios.js?v=20261220"></script>
+<script src="assets/js/lectura-plano.js?v=20261220"></script>
+<script src="assets/js/croquis.js?v=20261220"></script>
+<script src="assets/js/plataforma.js?v=20261220"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261219"></script>
-<script src="assets/js/nube.js?v=20261219"></script>
-<script src="pwa.js?v=20261219" defer></script>
+<script src="assets/js/sesion.js?v=20261220"></script>
+<script src="assets/js/nube.js?v=20261220"></script>
+<script src="pwa.js?v=20261220" defer></script>
 </body>
 </html>
