@@ -86,6 +86,8 @@
     var hemi = new T.HemisphereLight(0xdfe8f2, 0x6b6656, 0.9); scene.add(hemi);
     var state = { rumbo: null, spec: null, hora: 'tarde', spin: true, az: 0.62, el: 0.26, rad: 30, tAz: 0.62, tEl: 0.26, tRad: 30, target: new T.Vector3(0, 4, 0), rec: false, dirty: true, lat: 19.4, month: 6, visible: true };
     var envRT = null, disposables = [];
+    // Recorrido a pie (opts.walk): primera persona alrededor del modelo de la foto, con puntos de interés y recorrido guiado
+    var walk = opts.walk ? { x: 0, z: 30, yaw: 0, pitch: 0.08, eye: 1.62, keys: {}, stick: { x: 0, y: 0 }, path: null, tour: null, info: null, placed: false, lookT: null, pitchT: null, cur: 0 } : null;
 
     function track(x) { disposables.push(x); return x; }
     function clear() {
@@ -140,84 +142,13 @@
        del edificio) y su remate en 3D (aguja, campanario, hastial a dos aguas, cúpula, frontón, cuatro aguas).
        Al frente va el alzado detallado como textura recortada a su silueta: el 3D se ve igual que la propuesta. */
     function buildFd(s) {
-      var fd = s.fd, night = state.hora === 'noche';
-      var W = fd.ancho, X0 = -W / 2, cu = s.cuerpos, Hm = s.Hmax;
-      var D = s.fondo, ZF = D / 2, H = Math.max.apply(null, cu.map(function (c) { return c.apex; }));
-      var C = fd.colores, dk = function (h, k) { var c = new T.Color(h); if (night) c.multiplyScalar(k || 0.55); return c; };
-      var mMuro = M({ map: track(matTexture(T, { c: C.muro, c2: C.moldura, tex: 'sillar' })), color: dk('#ffffff'), roughness: 0.9 });
-      var mAcc = M({ map: track(matTexture(T, { c: C.acento, c2: C.moldura, tex: 'sillar' })), color: dk('#ffffff'), roughness: 0.9 });
-      var mMold = M({ color: dk(C.moldura), roughness: 0.8 });
-      var mRoof = M({ color: dk(C.cubierta), roughness: 0.7, metalness: 0.15, side: T.DoubleSide });
-      var mWin = night ? M({ color: 0x3a2a14, emissive: 0xF2B65C, emissiveIntensity: 0.8, roughness: 0.3 }) : M({ color: new T.Color(C.vitral), roughness: 0.25, metalness: 0.3 });
-      var mConc = M({ color: night ? 0x3a3f47 : 0xD6D1C6, roughness: 0.95 }), mGrass = M({ color: night ? 0x1a2a1e : 0x5d8a4c, roughness: 1 });
-      var mLeaf = [M({ color: night ? 0x14231a : 0x4C7444, roughness: 0.9, flatShading: true }), M({ color: night ? 0x1a2c20 : 0x5F8A52, roughness: 0.9, flatShading: true })], mTrunk = M({ color: 0x5A4632, roughness: 0.9 });
-      function mesh(g, m, x, y, z) { var o = new T.Mesh(track(g), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; root.add(o); return o; }
-      function box(m, w, h, d, x, y, z) { if (w > 0 && h > 0 && d > 0) return mesh(new T.BoxGeometry(w, h, d), m, x, y, z); }
-      // Terreno y plaza
-      var ground = new T.Mesh(track(new T.PlaneGeometry(1200, 1200)), M({ color: night ? 0x11151b : 0x8d9188, roughness: 1 }));
-      ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; root.add(ground);
-      var PL = Math.max(12, W * 0.35), LW = W + 24, LD = D + PL + 10;
-      box(mConc, LW, 0.08, PL, 0, 0.03, ZF + PL / 2);
-      box(mGrass, LW, 0.05, D + 10, 0, 0.01, ZF - (D + 10) / 2);
-      // Volúmenes por cuerpo
-      cu.forEach(function (c) {
-        var w = c.w, cx = X0 + c.x0 + w / 2, torre = c.torre || /aguja|campanario/.test(c.remate);
-        var d = torre ? Math.min(D, Math.max(w, 4)) : D, zc = ZF - d / 2, mat = c.mat === 'acento' ? mAcc : mMuro;
-        if (c.arco) { // arco pasante: machones, dintel sobre la clave y bóveda de cañón
-          var aw = w * c.arcoAncho, ah = Math.min(c.arcoAlto, c.top - 0.6), pw = (w - aw) / 2;
-          box(mat, pw, c.top, d, cx - aw / 2 - pw / 2, c.top / 2, zc); box(mat, pw, c.top, d, cx + aw / 2 + pw / 2, c.top / 2, zc);
-          box(mat, aw, c.top - ah, d, cx, ah + (c.top - ah) / 2, zc);
-          var vr = aw / 2, sp = ah - vr;
-          var vault = mesh(new T.CylinderGeometry(vr * 0.999, vr * 0.999, d + 0.02, 24, 1, true, -Math.PI / 2, Math.PI), M({ color: dk(C.moldura), roughness: 0.9, side: T.DoubleSide }), cx, sp, zc);
-          vault.rotation.x = Math.PI / 2;
-        } else box(mat, w, c.top, d, cx, c.top / 2, zc);
-        box(mMold, w + 0.3, 0.45, d + 0.3, cx, c.top - 0.2, zc); // cornisa
-        var rh = c.apex - c.top, y0 = c.top;
-        if (rh > 0.3) {
-          if (c.remate === 'aguja' || c.remate === 'piramide') { var cone = mesh(new T.ConeGeometry(Math.min(w, d) * 0.5 * (c.remate === 'aguja' ? 0.92 : 1.3), rh, 4), mRoof, cx, y0 + rh / 2, zc); cone.rotation.y = Math.PI / 4; }
-          else if (c.remate === 'campanario') { var bh = rh * 0.55; box(mat, w * 0.8, bh, d * 0.8, cx, y0 + bh / 2, zc); var cp = mesh(new T.ConeGeometry(w * 0.45, rh - bh, 8), mRoof, cx, y0 + bh + (rh - bh) / 2, zc); cp.rotation.y = Math.PI / 8; }
-          else if (c.remate === 'cupula') { var tb = rh * 0.3, zz = zc - Math.max(0, d / 2 - w * 0.5); mesh(new T.CylinderGeometry(w * 0.36, w * 0.36, tb, 24), mat, cx, y0 + tb / 2, zz); var dm = mesh(new T.SphereGeometry(w * 0.36, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mRoof, cx, y0 + tb, zz); dm.scale.y = Math.max(0.6, (rh - tb) / (w * 0.36)); }
-          else if (c.remate === 'hastial' || c.remate === 'fronton') { // cubierta a dos aguas a lo largo del fondo
-            var sh = new T.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(0, rh); sh.lineTo(w / 2, 0); sh.lineTo(-w / 2, 0);
-            mesh(new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), mRoof, cx, y0, ZF - d);
-          }
-          else if (c.remate === 'escultura') { var ph = rh * 0.38, pw2 = Math.min(w * 0.42, rh * 0.9); box(mMold, pw2, ph, Math.min(d, pw2), cx, y0 + ph / 2, zc); var fig = mesh(new T.SphereGeometry(1, 16, 10), M({ color: night ? 0x1c1c1a : 0x3A3B37, roughness: 0.45, metalness: 0.6 }), cx, y0 + ph + (rh - ph) * 0.45, zc); fig.scale.set(pw2 * 0.5, (rh - ph) * 0.5, Math.min(d, pw2) * 0.3); }
-          else if (c.remate === 'escalonado') { for (var k = 0; k < 3; k++) box(mat, w * (1 - k * 0.25), rh / 3, d * 0.5, cx, y0 + rh / 3 * (k + 0.5), ZF - d * 0.25); }
-          else box(mMold, w, Math.min(rh, 1.2), 0.4, cx, y0 + Math.min(rh, 1.2) / 2, ZF - 0.2); // pretil
-        }
-        // Ventanas laterales en naves y alas largas (en las caras de los extremos del conjunto)
-        if (!torre && d > 12) {
-          var n = Math.floor((d - 6) / 6), wh = Math.min(c.top * 0.45, 9);
-          [c.i === 0 ? -1 : 0, c.i === cu.length - 1 ? 1 : 0].forEach(function (side) {
-            if (!side) return;
-            for (var j = 0; j < n; j++) box(mWin, 0.12, wh, 1.4, cx + side * (w / 2 + 0.04), c.top * 0.42, ZF - 6 - j * 6);
-          });
-        }
-        if (fd.contrafuertes && !torre && d > 12 && (c.i === 0 || c.i === cu.length - 1)) {
-          var sd = c.i === 0 ? -1 : 1;
-          for (var j2 = 0; j2 <= Math.floor((d - 4) / 6); j2++) box(mMold, 1.0, c.top * 0.8, 0.8, cx + sd * (w / 2 + 0.5), c.top * 0.4, ZF - 3 - j2 * 6);
-        }
-      });
-      // Fachada detallada al frente (textura con transparencia: misma silueta que el alzado)
-      var tex = track(new T.CanvasTexture(s.texCanvas)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-      var mFront = M({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.85, color: dk('#ffffff', 0.6), side: T.DoubleSide });
-      var front = new T.Mesh(track(new T.PlaneGeometry(W, Hm)), mFront); front.position.set(0, Hm / 2, ZF + 0.06); front.receiveShadow = true; root.add(front);
-      s.onTex = function () { tex.needsUpdate = true; state.dirty = true; };
-      // Escalinata, árboles y personas a escala
-      if (fd.escalinata) for (var st = 0; st < 3; st++) box(mConc, W * 0.5 - st * 0.6, 0.18, 1.2 - st * 0.35, 0, 0.09 + st * 0.18, ZF + 0.6 - st * 0.18);
-      function tree(x, z, k) {
-        box(mTrunk, 0.3 * k, 2.8 * k, 0.3 * k, x, 1.4 * k, z);
-        mesh(new T.IcosahedronGeometry(1.9 * k, 1), mLeaf[0], x, 4 * k, z); mesh(new T.IcosahedronGeometry(1.2 * k, 1), mLeaf[1], x + 0.7 * k, 4.9 * k, z - 0.3 * k);
-      }
-      var tk = Math.min(1.8, 1 + W / 80);
-      [-1, 1].forEach(function (sd) { tree(sd * (W / 2 + 5), ZF + PL * 0.55, tk); tree(sd * (W / 2 + 9), ZF + PL * 0.2, tk * 0.85); });
-      if (s.jardineras) [-1, 1].forEach(function (sd) { box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, sd * W * 0.32, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, sd * W * 0.32, 0.8, ZF + 2.2); });
-      var mP = M({ color: night ? 0x11151b : 0x2E3A4C, roughness: 0.8 });
-      [[-0.12, 4], [0.1, 6], [0.3, 3.2]].forEach(function (q) { box(mP, 0.45, 1.72, 0.3, q[0] * W, 0.86, ZF + q[1]); });
-      lightSky({ W: W, D: D, H: H, LW: LW, LD: LD, ZF: ZF + 1, X0: X0, ilum: s.ilum, nL: Math.min(10, Math.max(3, Math.round(W / 6))), spotK: 1 + H / 12, spotR: 1.4,
-        ty: Math.min(H * 0.4, 22), fit: Math.max(W * 1.15, H * 1.55, D * 0.9) + 16 });
+      var info = global.RinovaModeloFoto.build({ T: T, root: root, M: M, track: track, hora: state.hora, matTexture: matTexture }, s);
+      s.onTex = function () { if (s.onTexMat) s.onTexMat.needsUpdate = true; state.dirty = true; };
+      state.info = info;
+      lightSky({ W: info.W, D: info.D, H: info.H, LW: info.LW, LD: info.LD, ZF: info.ZF + 1, X0: info.X0, ilum: s.ilum, nL: Math.min(10, Math.max(3, Math.round(info.W / 6))), spotK: 1 + info.H / 12, spotR: 1.4,
+        ty: Math.min(info.H * 0.4, 22), fit: Math.max(info.W * 1.15, info.H * 1.55, info.D * 0.9) + 16 });
+      if (walk) walkReady(info);
     }
-
     function build(s) {
       clear();
       if (s.fd) { buildFd(s); return; }
@@ -490,18 +421,101 @@
     // Entrada: puntero y rueda
     var ptrs = new Map(), lastPinch = 0, idleT = 0;
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('pointerdown', function (e) { if (state.rec) return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); idleT = performance.now(); if (opts.onInteract) opts.onInteract(); });
+    canvas.addEventListener('pointerdown', function (e) { if (walk) { walkDown(e); return; } if (state.rec) return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); idleT = performance.now(); if (opts.onInteract) opts.onInteract(); });
     canvas.addEventListener('pointermove', function (e) {
+      if (walk) { walkMove(e); return; }
       if (!ptrs.has(e.pointerId) || state.rec) return;
       var pr = ptrs.get(e.pointerId), dx = e.clientX - pr.x, dy = e.clientY - pr.y; pr.x = e.clientX; pr.y = e.clientY;
       if (ptrs.size === 1) { state.tAz -= dx * 0.0085; state.tEl = Math.max(0.03, Math.min(1.35, state.tEl + dy * 0.006)); }
       else if (ptrs.size === 2) { var pts = Array.from(ptrs.values()), d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y); if (lastPinch) zoom(lastPinch / d); lastPinch = d; }
       idleT = performance.now(); state.dirty = true;
     });
-    function up(e) { ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinch = 0; }
+    function up(e) { if (walk) { walkUp(e); return; } ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinch = 0; }
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    canvas.addEventListener('wheel', function (e) { if (state.rec) return; e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); idleT = performance.now(); }, { passive: false });
-    canvas.addEventListener('dblclick', function () { setView('esquina'); });
+    canvas.addEventListener('wheel', function (e) { if (walk) { e.preventDefault(); camera.fov = Math.max(35, Math.min(85, camera.fov + e.deltaY * 0.03)); camera.updateProjectionMatrix(); state.dirty = true; return; } if (state.rec) return; e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); idleT = performance.now(); }, { passive: false });
+    canvas.addEventListener('dblclick', function () { if (!walk) setView('esquina'); });
+
+    /* ---------- Recorrido a pie ---------- */
+    function aimAt(p) { var dx = p.tx - p.x, dz = p.tz - p.z, dist = Math.hypot(dx, dz) || 1; return { yaw: Math.atan2(-dx, -dz), pitch: Math.max(-0.25, Math.min(0.75, Math.atan2(p.ty - walk.eye, dist))) }; }
+    function collideW(nx, nz) {
+      var rad = 0.35, cs = walk.info ? walk.info.colliders : [];
+      for (var it = 0; it < 2; it++) cs.forEach(function (b) {
+        var cx = Math.max(b.x0, Math.min(b.x1, nx)), cz = Math.max(b.z0, Math.min(b.z1, nz)), ex = nx - cx, ez = nz - cz, d = Math.sqrt(ex * ex + ez * ez);
+        if (d < rad) { if (d < 1e-4) { var dl = nx - b.x0, dr = b.x1 - nx, dt = nz - b.z0, db = b.z1 - nz, mn = Math.min(dl, dr, dt, db); if (mn === dl) nx = b.x0 - rad; else if (mn === dr) nx = b.x1 + rad; else if (mn === dt) nz = b.z0 - rad; else nz = b.z1 + rad; } else { nx = cx + ex / d * rad; nz = cz + ez / d * rad; } }
+      });
+      var B = walk.info ? walk.info.bounds : null; if (B) { nx = Math.max(B.x0, Math.min(B.x1, nx)); nz = Math.max(B.z0, Math.min(B.z1, nz)); }
+      return [nx, nz];
+    }
+    // Ruta alrededor del edificio: si la línea recta lo cruza, se rodea por sus esquinas (el lado más corto)
+    function routeW(ax, az, bx, bz) {
+      var I = walk.info, m = 4, R = { x0: I.X0 - m, x1: -I.X0 + m, z0: I.ZF - I.D - m, z1: I.ZF + m };
+      function hits(x1, z1, x2, z2) { for (var t = 0.02; t < 0.98; t += 0.02) { var x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (x > R.x0 + 0.5 && x < R.x1 - 0.5 && z > R.z0 + 0.5 && z < R.z1 - 0.5) return true; } return false; }
+      if (!hits(ax, az, bx, bz)) return [[bx, bz]];
+      var C = [[R.x0, R.z1], [R.x0, R.z0], [R.x1, R.z0], [R.x1, R.z1]];
+      function near(x, z) { var bi = 0, bd = 1e9; C.forEach(function (c, i) { var d = Math.hypot(c[0] - x, c[1] - z) + (hits(x, z, c[0], c[1]) ? 1e4 : 0); if (d < bd) { bd = d; bi = i; } }); return bi; }
+      var i0 = near(ax, az), i1 = near(bx, bz), best = null;
+      [1, -1].forEach(function (dir) {
+        var pts = [], i = i0, len = 0, px = ax, pz = az, guard = 0;
+        while (guard++ < 5) { pts.push(C[i]); len += Math.hypot(C[i][0] - px, C[i][1] - pz); px = C[i][0]; pz = C[i][1]; if (i === i1) break; i = (i + dir + 4) % 4; }
+        len += Math.hypot(bx - px, bz - pz); if (!best || len < best.len) best = { pts: pts, len: len };
+      });
+      return best.pts.concat([[bx, bz]]);
+    }
+    function walkTo(x, z, look) { if (!walk.info) return; var q = collideW(x, z), pts = routeW(walk.x, walk.z, q[0], q[1]), len = 0, px = walk.x, pz = walk.z; pts.forEach(function (p) { len += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; });
+      walk.path = { pts: pts, i: 0, look: look || null, v: Math.max(4.2, Math.min(32, len / 6)) }; state.dirty = true; } // llega en ~7 s aunque el edificio sea largo
+    function gotoPoi(i, go) {
+      var I = walk.info; if (!I) return; var p = I.pois[i]; if (!p) return; var a = aimAt(p); walk.cur = i;
+      if (go) walkTo(p.x, p.z, a); else { var q = collideW(p.x, p.z); walk.x = q[0]; walk.z = q[1]; walk.yaw = a.yaw; walk.pitch = a.pitch; walk.path = null; walk.lookT = walk.pitchT = null; }
+      state.dirty = true; if (opts.onPoi) opts.onPoi(p, i);
+    }
+    function walkReady(info) {
+      walk.info = info; scene.fog = new T.Fog(state.hora === 'noche' ? 0x0b0f17 : state.hora === 'tarde' ? 0xb8a89e : 0xc9d6e2, 120, 520);
+      if (!walk.placed) { walk.placed = true; gotoPoi(0, false); } else { var q = collideW(walk.x, walk.z); walk.x = q[0]; walk.z = q[1]; }
+    }
+    function angDiff(a, b) { return ((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI; }
+    function stepWalk(dt) {
+      var moved = false, k = walk.keys, sp = (k.ShiftLeft || k.ShiftRight ? 6.5 : 3.2) * dt;
+      var f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + walk.stick.y, sd = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + walk.stick.x;
+      if (k.ArrowLeft) { walk.yaw += 1.5 * dt; moved = true; } if (k.ArrowRight) { walk.yaw -= 1.5 * dt; moved = true; }
+      if (f || sd) {
+        walk.path = null; if (walk.tour) { walk.tour = null; if (opts.onTour) opts.onTour(false); }
+        var dx = -Math.sin(walk.yaw) * f + Math.cos(walk.yaw) * sd, dz = -Math.cos(walk.yaw) * f - Math.sin(walk.yaw) * sd, l = Math.sqrt(dx * dx + dz * dz) || 1, n = Math.min(1, l) / l;
+        var q = collideW(walk.x + dx * n * sp, walk.z + dz * n * sp); walk.x = q[0]; walk.z = q[1]; moved = true;
+      }
+      if (walk.path) {
+        var P = walk.path, tg = P.pts[P.i], ex = tg[0] - walk.x, ez = tg[1] - walk.z, d = Math.sqrt(ex * ex + ez * ez), v = (P.v || 4.2) * (walk.tour ? 1.2 : 1) * dt;
+        if (d < v + 0.05) { walk.x = tg[0]; walk.z = tg[1]; P.i++; if (P.i >= P.pts.length) { walk.path = null; if (P.look) { walk.lookT = P.look.yaw; walk.pitchT = P.look.pitch; } if (walk.tour) walk.tour.wait = 3.2; } }
+        else { var q2 = collideW(walk.x + ex / d * v, walk.z + ez / d * v); walk.x = q2[0]; walk.z = q2[1]; var want = Math.atan2(-ex, -ez); if (d > 0.6) walk.yaw += angDiff(want, walk.yaw) * Math.min(1, dt * 3); if (walk.pitch > 0.12) walk.pitch += (0.1 - walk.pitch) * Math.min(1, dt * 2); }
+        moved = true;
+      }
+      if (walk.lookT != null) { var dy = angDiff(walk.lookT, walk.yaw); walk.yaw += dy * Math.min(1, dt * 2.5); if (Math.abs(dy) < 0.01) walk.lookT = null; moved = true; }
+      if (walk.pitchT != null) { var dp = walk.pitchT - walk.pitch; walk.pitch += dp * Math.min(1, dt * 2.5); if (Math.abs(dp) < 0.005) walk.pitchT = null; moved = true; }
+      if (walk.tour && !walk.path && walk.lookT == null) { walk.tour.wait -= dt; walk.yaw += Math.sin(walk.tour.t += dt * 0.5) * dt * 0.12; moved = true; if (walk.tour.wait <= 0) nextTourW(); }
+      return moved;
+    }
+    function nextTourW() {
+      var T2 = walk.tour; if (!T2) return; var I = walk.info;
+      if (T2.i >= I.pois.length) { walk.tour = null; if (opts.onTour) opts.onTour(false); return; }
+      gotoPoi(T2.i++, true); T2.wait = 3.2; T2.t = 0;
+    }
+    var wdrag = null, wray = new T.Raycaster(), wndc = new T.Vector2();
+    function walkDown(e) { if (e.button > 0) return; canvas.setPointerCapture(e.pointerId); wdrag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; if (walk.tour) { walk.tour = null; if (opts.onTour) opts.onTour(false); } if (opts.onInteract) opts.onInteract(); }
+    function walkMove(e) {
+      if (!wdrag || wdrag.id !== e.pointerId) return;
+      var dx = e.clientX - wdrag.x, dy = e.clientY - wdrag.y; wdrag.x = e.clientX; wdrag.y = e.clientY; wdrag.moved += Math.abs(dx) + Math.abs(dy);
+      var k = (e.pointerType === 'touch' ? 0.006 : 0.0045) * (camera.fov / 70); walk.yaw += dx * k; walk.pitch = Math.max(-1.1, Math.min(1.1, walk.pitch + dy * k)); walk.lookT = walk.pitchT = null; state.dirty = true;
+    }
+    function walkUp(e) {
+      if (!wdrag || wdrag.id !== e.pointerId) return; var tap = wdrag.moved < 8 && performance.now() - wdrag.t < 450; wdrag = null; if (!tap) return;
+      var rc = canvas.getBoundingClientRect(); wndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1); wray.setFromCamera(wndc, camera);
+      var o = wray.ray.origin, d = wray.ray.direction; if (d.y > -0.01) return; var t = -o.y / d.y; if (t > 260) return; walkTo(o.x + d.x * t, o.z + d.z * t);
+    }
+    function wVisible() { var r = canvas.getBoundingClientRect(); return r.bottom > 60 && r.top < innerHeight - 60 && r.width > 0; }
+    if (walk) {
+      global.addEventListener('keydown', function (e) { var t = e.target; if (!state.visible || (t && /INPUT|SELECT|TEXTAREA/.test(t.tagName)) || !wVisible()) return; if (/^(KeyW|KeyA|KeyS|KeyD|Arrow\w+|ShiftLeft|ShiftRight)$/.test(e.code)) { walk.keys[e.code] = true; if (!/Shift/.test(e.code)) e.preventDefault(); if (walk.tour) { walk.tour = null; if (opts.onTour) opts.onTour(false); } } });
+      global.addEventListener('keyup', function (e) { walk.keys[e.code] = false; });
+      global.addEventListener('blur', function () { walk.keys = {}; });
+    }
     function zoom(k) { state.tRad = Math.max(state.fit * 0.35, Math.min(state.fit * 2.6, state.tRad * k)); state.dirty = true; }
 
     /* ---------- Bucle ---------- */
@@ -510,6 +524,11 @@
       raf = requestAnimationFrame(frame);
       var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
       if (!state.visible) return;
+      if (walk) {
+        var mv = walk.info ? stepWalk(dt) : false;
+        if (mv || state.dirty) { camera.position.set(walk.x, walk.eye, walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); renderer.render(scene, camera); state.dirty = false; if (opts.onMove) opts.onMove(walk.x, walk.z, walk.yaw); }
+        return;
+      }
       if (recHook) recHook(dt);
       else if (state.spin && !ptrs.size && t - idleT > 1500) { state.tAz += dt * 0.32; }
       var k = 1 - Math.pow(0.0015, dt);
@@ -520,7 +539,9 @@
     function resize() {
       var w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
       renderer.setSize(w, h, false); camera.aspect = w / h;
-      camera.fov = w / h < 0.9 ? 50 : 38; camera.updateProjectionMatrix(); state.dirty = true;
+      if (walk) { var hf = (w / h < 1 ? 86 : 80) * Math.PI / 180; camera.fov = Math.max(48, Math.min(92, 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI)); }
+      else camera.fov = w / h < 0.9 ? 50 : 38;
+      camera.updateProjectionMatrix(); state.dirty = true;
     }
     var ro = global.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(canvas); else global.addEventListener('resize', resize);
     var io = global.IntersectionObserver ? new IntersectionObserver(function (en) { state.visible = en[0].isIntersecting && !document.hidden; state.dirty = true; }) : null; if (io) io.observe(canvas);
@@ -576,6 +597,16 @@
       spinning: function () { return state.spin; },
       png: snapshot, record360: record360, canRecord: function () { return !!videoType(); },
       resize: resize,
+      // Recorrido a pie
+      pois: function () { return walk && walk.info ? walk.info.pois.map(function (p) { return p.n; }) : []; },
+      poi: function (i, go) { if (walk) gotoPoi(i, go); },
+      walkTo: function (x, z) { if (walk) walkTo(x, z); },
+      tour: function (on) { if (!walk || !walk.info) return; if (!on) { walk.tour = null; return; } walk.tour = { i: 0, wait: 0, t: 0 }; nextTourW(); },
+      setStick: function (x, y) { if (!walk) return; walk.stick.x = x; walk.stick.y = y; state.dirty = true; },
+      walkState: function () { return walk ? { x: walk.x, z: walk.z, yaw: walk.yaw, info: walk.info, cur: walk.cur } : null; },
+      jpg: function () { if (walk) { camera.position.set(walk.x, walk.eye, walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); } else place(); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.92); },
+      start: function () { state.visible = true; state.dirty = true; },
+      stop: function () { if (walk) walk.keys = {}; },
       destroy: function () { cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (io) io.disconnect(); clear(); renderer.dispose(); }
     };
   }
