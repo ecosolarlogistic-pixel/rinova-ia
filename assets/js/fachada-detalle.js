@@ -116,6 +116,9 @@
     var VW = opts.width || 1600, VH = opts.height || 1000, line = opts.modo === 'linea', id = opts.id || 'fd';
     var tex = !!opts.textura, esc0 = opts.escena || null, hora = esc0 ? esc0.hora || 'dia' : 'dia', cot = opts.cotas !== false && !tex && !esc0;
     var G = geom(fd), W = fd.ancho, Hmax = Math.max.apply(null, G.map(function (c) { return c.apex; })) + (fd.cruz ? 2.2 : 0.6);
+    // Propuesta fotorrealista: la construcción es la foto recortada (cielo transparente) y la escena se dibuja alrededor
+    var FOTO = opts.escena && opts.escena.foto && opts.escena.foto.href ? opts.escena.foto : null, HF = FOTO ? W * FOTO.aspect : 0;
+    if (FOTO) Hmax = Math.max(HF + 0.6, Math.min(Hmax, HF * 1.15));
     // textura: el lienzo mide exactamente el frente × la altura (opts.ppm píxeles por metro), sin fondo, para el 3D
     if (tex) { var ppm = opts.ppm || 16; VW = Math.round(W * ppm); VH = Math.round(Hmax * ppm); }
     var mL = tex ? 0 : cot ? 120 : esc0 ? VW * 0.13 : 40, mR = tex ? 0 : cot ? 230 : esc0 ? VW * 0.13 : 40, mT = tex ? 0 : cot ? 70 : 30, mB = tex ? 0 : cot ? 150 : esc0 ? VH * 0.12 : 50;
@@ -338,6 +341,12 @@
       if (fd.escalinata) for (var st = 0; st < 3; st++) o.push('<rect x="' + f(X(cx - w * 0.42 - (2 - st) * 0.35)) + '" y="' + f(Y(0.2 * (st + 1))) + '" width="' + f((w * 0.84 + (2 - st) * 0.7) * s) + '" height="' + f(0.2 * s) + '" fill="' + (line ? '#FFFFFF' : shade(fd.colores.moldura, -4)) + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>');
     }
 
+    if (FOTO) { // la foto sustituye al dibujo de los cuerpos, con el tono de la hora elegida
+      o.length = gIdx;
+      var MAT = hora === 'noche' ? '0.3 0 0 0 0.02  0 0.32 0 0 0.03  0 0 0.46 0 0.07  0 0 0 1 0' : hora === 'tarde' ? '1.04 0.06 0 0 0.02  0 0.95 0.03 0 0.01  0 0 0.8 0 0  0 0 0 1 0' : '1.03 0 0 0 0  0 1.03 0 0 0  0 0 1.03 0 0  0 0 0 1 0';
+      o.push('<defs><filter id="' + id + 'ft" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="' + MAT + '"/></filter></defs>');
+      o.push('<image href="' + esc(FOTO.href) + '" x="' + f(X(0)) + '" y="' + f(Y(HF)) + '" width="' + f(W * s) + '" height="' + f(HF * s) + '" preserveAspectRatio="none" filter="url(#' + id + 'ft)"/>');
+    }
     // 1b) Escena de la propuesta: plaza, árboles, personas a escala, jardineras e iluminación según la hora
     if (esc0) escena(esc0.mejoras || {});
     function escena(mj) {
@@ -581,7 +590,7 @@
     var f2 = Object.assign({}, fd, { colores: Object.assign({}, fd.colores) }), C = f2.colores;
     if (h === 'noche') { ['muro', 'acento', 'moldura', 'cubierta', 'puerta'].forEach(function (k) { C[k] = mix(C[k], '#0E1A2B', 0.5); }); C.vitral = '#E9A94B'; }
     if (h === 'tarde') { ['muro', 'acento', 'moldura'].forEach(function (k) { C[k] = mix(C[k], '#F2A65A', 0.16); }); }
-    return svg(f2, { modo: 'color', cotas: false, width: o.width || 1200, height: o.height || 720, id: o.id || 'fdr', escena: { hora: h, mejoras: o.mejoras || {} } });
+    return svg(f2, { modo: 'color', cotas: false, width: o.width || 1200, height: o.height || 720, id: o.id || 'fdr', escena: { hora: h, mejoras: o.mejoras || {}, foto: o.foto || null } });
   }
   // ¿La propuesta y el 3D deben seguir la lectura detallada? Sí cuando existe y la fachada está «según tu fachada».
   function activo(p) { return !!(p && p.fd && p.fd.on !== false && p.fx && p.fx.on && p.fx.estilo === 'referencia'); }
