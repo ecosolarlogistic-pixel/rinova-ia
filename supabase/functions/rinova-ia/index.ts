@@ -2,6 +2,7 @@
 //   action "croquis":  leer un croquis (foto o PDF) y devolver tipo de inmueble, medidas, niveles y programa.
 //   action "plano":    leer una planta (medidas por cotas, espacios con posición, puertas, nivel) o una fachada.
 //   action "fachada":  leer la foto o PDF de una fachada existente y proponer estilo, material y elementos.
+//   action "fachada_detallada": leer la foto de una construcción real y describir su fachada en cuerpos, remates y vanos.
 //   action "analisis": redactar el dictamen de arquitecto a partir de los datos y cálculos del Estudio.
 //
 // Secretos requeridos:  ANTHROPIC_API_KEY
@@ -45,7 +46,7 @@ const ESQUEMA_CROQUIS = {
   type: "object",
   additionalProperties: false,
   properties: {
-    tipo: { type: "string", enum: ["casa", "deptos", "comercial", "bodega"] },
+    tipo: { type: "string", enum: ["casa", "deptos", "comercial", "bodega", "iglesia", "hotel"] },
     frente_m: { type: "number", description: "Frente del terreno o de la construcción en metros; estimado si no hay cotas" },
     fondo_m: { type: "number" },
     niveles: { type: "integer" },
@@ -157,7 +158,7 @@ const ESQUEMA_PLANO = {
   additionalProperties: false,
   properties: {
     clase: { type: "string", enum: ["planta", "fachada", "corte", "otro"], description: "Qué muestra la imagen; planta si trae al menos una planta" },
-    tipo: { type: "string", enum: ["casa", "deptos", "comercial", "bodega"] },
+    tipo: { type: "string", enum: ["casa", "deptos", "comercial", "bodega", "iglesia", "hotel"] },
     unidad: { type: "string", enum: ["mm", "cm", "m", "pies", "sin_cotas"], description: "Unidad de las cotas escritas" },
     escala: { type: "string", description: "Escala escrita o gráfica (1:100, 1/4\" = 1'-0\"…) o vacío" },
     plantas: { type: "array", items: ESQUEMA_PLANTA, description: "Una entrada por cada planta dibujada en la imagen, en el orden en que aparecen" },
@@ -354,6 +355,76 @@ En "elementos" marca lo que tiene la referencia. En "mejoras" da de 3 a 6 frases
   return { lectura: JSON.parse(texto(msg)), modelo: msg.model };
 }
 
+// Fachada detallada desde la foto de una construcción real (iglesia, hotel, edificio histórico):
+// composición en cuerpos de izquierda a derecha, remates, vanos y medidas estimadas para desarrollar los planos.
+const HEX = { type: "string", description: "#RRGGBB" };
+const ESQUEMA_FACHADA_DETALLADA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    descripcion: { type: "string", description: "Una o dos frases: qué edificio es, estilo, materiales y composición" },
+    tipo: { type: "string", enum: ["iglesia", "hotel", "comercial", "deptos", "casa", "bodega"] },
+    estilo: { type: "string", enum: ["neogotico", "neoclasico", "colonial", "moderno", "artdeco"] },
+    ancho_m: { type: "number", description: "Frente total visible de la fachada en metros, estimado con escalas conocidas (puertas ≈ 2.1–3 m, personas ≈ 1.7 m, pisos ≈ 3–4.5 m)" },
+    colores: {
+      type: "object", additionalProperties: false,
+      properties: { muro_hex: HEX, acento_hex: HEX, moldura_hex: HEX, cubierta_hex: HEX, vitral_hex: HEX, puerta_hex: HEX },
+      required: ["muro_hex", "acento_hex", "moldura_hex", "cubierta_hex", "vitral_hex", "puerta_hex"],
+    },
+    contrafuertes: { type: "boolean" }, pinaculos: { type: "boolean" }, cruz: { type: "boolean" },
+    basamento: { type: "boolean" }, escalinata: { type: "boolean" }, balaustrada: { type: "boolean" },
+    cuerpos: {
+      type: "array",
+      description: "Cuerpos verticales de IZQUIERDA a DERECHA como si la fachada se viera de frente (de 1 a 12): torres, naves, alas, cuerpo central. Si la foto está en perspectiva, rectifica las proporciones.",
+      items: {
+        type: "object", additionalProperties: false,
+        properties: {
+          ancho: { type: "number", description: "Fracción del frente total (todas suman 1)" },
+          alto_cornisa_m: { type: "number", description: "Altura del muro hasta la cornisa, en metros" },
+          remate: { type: "string", enum: ["plano", "hastial", "aguja", "campanario", "cupula", "fronton", "piramide", "escalonado"] },
+          alto_remate_m: { type: "number", description: "Altura del remate sobre la cornisa (aguja, hastial, cúpula…), en metros; 1 si es plano" },
+          niveles: { type: "integer", description: "Registros o pisos horizontales del cuerpo" },
+          vanos_por_nivel: { type: "integer" },
+          tipo_vano: { type: "string", enum: ["ojival", "medio_punto", "recto"] },
+          roseton: { type: "boolean" }, portal: { type: "boolean", description: "true en el cuerpo de la portada o acceso principal (solo uno)" },
+          reloj: { type: "boolean" }, torre: { type: "boolean" },
+          acabado: { type: "string", enum: ["muro", "acento"] },
+        },
+        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado"],
+      },
+    },
+    notas_para_planos: { type: "array", items: { type: "string" }, description: "De 2 a 6 notas cortas para desarrollar los planos (claros, estructura, materiales, alturas)" },
+  },
+  required: ["descripcion", "tipo", "estilo", "ancho_m", "colores", "contrafuertes", "pinaculos", "cruz", "basamento", "escalinata", "balaustrada", "cuerpos", "notas_para_planos"],
+};
+
+async function leerFachadaDetallada(archivo: { tipo: string; media_type: string; datos: string; nombre?: string }) {
+  if (!archivo?.datos || archivo.datos.length > 14_000_000) throw new Error("archivo_invalido");
+  const msg = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 12000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: SISTEMA_ARQ,
+    output_config: { effort: "high", format: { type: "json_schema", schema: ESQUEMA_FACHADA_DETALLADA } },
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image", source: { type: "base64", media_type: archivo.media_type || "image/jpeg", data: archivo.datos } },
+        {
+          type: "text",
+          text: `Esta es la foto de una construcción real (${archivo.nombre ?? "sin nombre"}). El cliente quiere una fachada principal detallada, inspirada en ella, para desarrollar los planos de su proyecto.
+Describe la fachada como un alzado de frente: divide en cuerpos verticales de izquierda a derecha (torres, naves, alas, cuerpo central), con su ancho relativo, altura de cornisa y tipo y altura del remate (aguja, campanario con cupulín, hastial, cúpula, frontón…). Por cuerpo indica niveles, vanos por nivel y su forma (ojival, medio punto o recto), si lleva rosetón, reloj o la portada principal.
+Estima medidas reales en metros con referencias visibles (puertas, personas, pisos, autos). Si la foto está en perspectiva, rectifica: los cuerpos se miden como si se vieran de frente.
+Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.`,
+        },
+      ],
+    }],
+  } as never) as unknown as { content: Array<{ type: string; text?: string }>; stop_reason: string; model: string };
+  if (msg.stop_reason === "refusal") throw new Error("rechazo");
+  return { lectura: JSON.parse(texto(msg)), modelo: msg.model };
+}
+
 async function analizar(datos: unknown) {
   const msg = await client.beta.messages.create({
     model: MODEL,
@@ -401,6 +472,7 @@ Deno.serve(async (req) => {
     if (body.action === "plano") return json(await leerPlano(body.archivo), 200, origin);
     if (body.action === "croquis") return json(await leerCroquis(body.archivo), 200, origin);
     if (body.action === "fachada") return json(await leerFachada(body.archivo), 200, origin);
+    if (body.action === "fachada_detallada") return json(await leerFachadaDetallada(body.archivo), 200, origin);
     if (body.action === "analisis") return json(await analizar(body.datos), 200, origin);
     return json({ error: "Acción desconocida" }, 400, origin);
   } catch (e) {

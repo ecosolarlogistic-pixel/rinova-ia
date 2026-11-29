@@ -25,6 +25,7 @@
     PR.normalizeLoc(o);
     if (!PR.TIPOS[o.type]) o.type = o.use === 'com' ? 'comercial' : 'casa';
     o.use = PR.TIPOS[o.type].use;
+    if (o.tipoPropio && !(o.tipoPropio.id && o.tipoPropio.n)) delete o.tipoPropio;
     if (!PR.DISTRIBUCION[o.layout]) o.layout = 'abierto';
     if (!PR.PISOS[o.flooring]) o.flooring = 'porcelanato';
     if (!o.rooms || typeof o.rooms !== 'object' || Array.isArray(o.rooms)) o.rooms = {};
@@ -154,7 +155,7 @@
     // Costos
     var styleF = { renacentista: 1.12, mediterraneo: 1.05, moderno: 1 }[p.style];
     var heightF = 1 + Math.max(0, p.floors - 3) * 0.03;
-    var typeF = { casa: 1, deptos: 0.97, comercial: 1.06, bodega: 0.6 }[p.type];
+    var typeF = { casa: 1, deptos: 0.97, comercial: 1.06, bodega: 0.6, iglesia: 1.25, hotel: 1.12 }[p.type] || 1;
     var floorK = (PR.PISOS[p.flooring] || PR.PISOS.porcelanato).k;
     var unit = fin.unit * styleF * city.f * heightF * typeF * (1 + floorK * 0.01);
     var total = unit * area;
@@ -272,6 +273,7 @@
   function buildPlans(r) {
     var FXP = window.RinovaFachada, fxOn = FXP && p.fx && p.fx.on;
     plans = PL.build(p, r, { croquis: croquis, fachadaFoto: window.RinovaFachadaFoto ? window.RinovaFachadaFoto() : null, styleName: STYLE_NAME[p.style], unifilar: function () { return unifilarSvg(r); },
+      fachadaDetalle: p.fd && window.RinovaFachadaDetalle ? { name: (p.fd.nombre || 'construcción real'), render: function () { return window.RinovaFachadaDetalle.svg(p.fd, { modo: 'linea', id: 'shfd' }).svg; } } : null,
       fachada: fxOn ? { name: FXP.ESTILOS[FXP.normalize(p.fx, p).estilo].n, render: function () { return FXP.svg(p, r, p.fx, { id: 'shfx', marks: false }).svg; } } : null });
     r.planInfo = plans.info;
     var sel = $('#planSheet'), cur = sel.value;
@@ -356,7 +358,7 @@
   function syncForm() {
     $('#pName').value = p.name; $('#pFront').value = p.front; $('#pDepth').value = p.depth;
     $('#pFloors').value = p.floors; $('#pBays').value = p.bays; $('#pFinish').value = p.finish;
-    $('#pType').value = p.type; $('#pBeds').value = p.beds; $('#pBaths').value = p.baths; $('#pHalf').value = p.halfBaths;
+    typeSelect(); $('#pBeds').value = p.beds; $('#pBaths').value = p.baths; $('#pHalf').value = p.halfBaths;
     $('#pParking').value = p.parking; $('#pLayout').value = p.layout; $('#pFlooring').value = p.flooring; $('#pUnits').value = p.units;
     $('#pState').value = p.state; fillCities(); $('#pCity').value = p.city; $('#pPalette').value = p.palette;
     typeUI(); energyUI(); $('#pMonth').value = p.month; $('#pHour').value = p.hour;
@@ -368,6 +370,24 @@
   function fillCities() {
     var e = PR.ESTADOS[p.state];
     $('#pCity').innerHTML = e.cities.map(function (c) { return '<option value="' + c.id + '">' + esc(c.n) + '</option>'; }).join('');
+  }
+  /* Select de tipo: base, iglesia, hotel, tipos propios y «Otro / agregar tipo…» */
+  function typeSelect() {
+    var sel = $('#pType'); sel.innerHTML = PR.tipoOptions(true);
+    var id = p.tipoPropio && p.tipoPropio.id;
+    if (id && !sel.querySelector('option[value="' + id + '"]')) { // tipo propio guardado en el proyecto pero no en este navegador
+      var o = document.createElement('option'); o.value = id; o.textContent = p.tipoPropio.n; sel.insertBefore(o, sel.querySelector('option[value="__nuevo"]'));
+    }
+    sel.value = id || p.type;
+    var del = $('#pTypeDel'); if (del) del.hidden = !id;
+  }
+  function setType(t) {
+    p.type = t; p.use = PR.TIPOS[p.type].use;
+    if (p.type === 'bodega') { p.floors = Math.min(p.floors, 2); p.units = Math.min(Math.max(p.units, 2), 12); }
+    if (p.type === 'comercial') p.units = Math.max(p.units, 4);
+    if (p.type === 'deptos') { p.units = Math.min(Math.max(p.units, 2), 8); p.floors = Math.max(p.floors, 3); }
+    if (p.type === 'iglesia') { p.units = Math.min(p.units, 6); p.floors = Math.min(Math.max(p.floors, 2), 3); p.front = Math.max(p.front, 16); p.depth = Math.max(p.depth, 30); }
+    if (p.type === 'hotel') { p.units = Math.min(Math.max(p.units, 6), 40); p.floors = Math.max(p.floors, 3); }
   }
   function typeUI() {
     var T = PR.TIPOS[p.type], res = p.type === 'casa' || p.type === 'deptos';
@@ -409,22 +429,23 @@
   }
   function clamp(v, a, b, d) { v = parseFloat(v); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); }
   var bind = [
-    ['#pFront', 'input', function (e) { p.front = clamp(e.target.value, 8, 40, 18); }],
-    ['#pDepth', 'input', function (e) { p.depth = clamp(e.target.value, 10, 40, 22); }],
+    ['#pFront', 'input', function (e) { p.front = clamp(e.target.value, 8, 120, 18); }],
+    ['#pDepth', 'input', function (e) { p.depth = clamp(e.target.value, 10, 120, 22); }],
     ['#pFloors', 'input', function (e) { p.floors = +e.target.value; }],
     ['#pBays', 'input', function (e) { p.bays = +e.target.value; }],
     ['#pType', 'change', function (e) {
-      p.type = e.target.value; p.use = PR.TIPOS[p.type].use;
-      if (p.type === 'bodega') { p.floors = Math.min(p.floors, 2); p.units = Math.min(Math.max(p.units, 2), 12); }
-      if (p.type === 'comercial') p.units = Math.max(p.units, 4);
-      if (p.type === 'deptos') { p.units = Math.min(Math.max(p.units, 2), 8); p.floors = Math.max(p.floors, 3); }
+      var v = e.target.value;
+      if (v === '__nuevo') { typeSelect(); openNewType(); return false; }
+      var own = PR.tiposPropios().filter(function (t) { return t.id === v; })[0];
+      if (own) { p.tipoPropio = { id: own.id, n: own.n }; setType(own.base); }
+      else if (PR.TIPOS[v]) { delete p.tipoPropio; setType(v); }
       syncForm();
     }],
     ['#pBeds', 'input', function (e) { p.beds = clamp(e.target.value, 0, 10, 3) | 0; }],
     ['#pBaths', 'input', function (e) { p.baths = clamp(e.target.value, 0, 10, 2) | 0; }],
     ['#pHalf', 'input', function (e) { p.halfBaths = clamp(e.target.value, 0, 6, 1) | 0; }],
     ['#pParking', 'input', function (e) { p.parking = clamp(e.target.value, 0, 400, 2) | 0; energyUI(); }],
-    ['#pUnits', 'input', function (e) { p.units = clamp(e.target.value, 1, 24, 4) | 0; }],
+    ['#pUnits', 'input', function (e) { p.units = clamp(e.target.value, p.type === 'iglesia' ? 0 : 1, (PR.TIPOS[p.type].unitsMax || 24), 4) | 0; }],
     ['#pLayout', 'change', function (e) { p.layout = e.target.value; }],
     ['#pSolar', 'change', function (e) { p.energy = Object.assign({}, p.energy, { solar: e.target.checked }); energyUI(); }],
     ['#pCover', 'change', function (e) { p.energy = Object.assign({}, p.energy, { cover: +e.target.value }); }],
@@ -441,6 +462,22 @@
     ['#lineMode', 'change', function (e) { p.line = e.target.checked; }],
     ['#pName', 'input', function (e) { p.name = e.target.value.slice(0, 60) || 'Proyecto sin nombre'; }]
   ];
+  /* «Otro / agregar tipo…»: el usuario nombra un tipo nuevo y elige con qué tipo base se planea */
+  function openNewType() { $('#pTypeNew').hidden = false; $('#pTypeName').value = ''; setTimeout(function () { $('#pTypeName').focus(); }, 30); }
+  function addNewType() {
+    var n = $('#pTypeName').value.trim();
+    if (!n) { toast('Escribe el nombre del tipo de inmueble'); $('#pTypeName').focus(); return; }
+    var t = PR.agregarTipo(n, $('#pTypeBase').value); if (!t) return;
+    p.tipoPropio = { id: t.id, n: t.n }; setType(t.base);
+    $('#pTypeNew').hidden = true; syncForm(); changed(); toast('Tipo «' + t.n + '» agregado y aplicado al proyecto');
+  }
+  $('#pTypeAdd').addEventListener('click', addNewType);
+  $('#pTypeName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addNewType(); } });
+  $('#pTypeCancel').addEventListener('click', function () { $('#pTypeNew').hidden = true; });
+  $('#pTypeDel').addEventListener('click', function () {
+    if (!p.tipoPropio) return; var n = p.tipoPropio.n; PR.quitarTipo(p.tipoPropio.id); delete p.tipoPropio;
+    syncForm(); changed(); toast('«' + n + '» se quitó de la lista; el proyecto sigue como ' + PR.TIPOS[p.type].n.toLowerCase());
+  });
   bind.forEach(function (b) { $(b[0]).addEventListener(b[1], function (e) { b[2](e); changed(); }); });
   $('#segStyle').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; p.style = b.dataset.v; syncForm(); changed(); });
   $('#segCur').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; p.cur = b.dataset.v; syncForm(); renderAll(); });
@@ -533,7 +570,7 @@
     var r = last || compute();
     $('#presentPic').innerHTML = fxActive() ? improvedSvg(r, 'pp') : F.build({ floors: p.floors, bays: p.bays, style: p.style, mode: 'render', phi: false, lat: r.city.lat, month: p.month, hour: p.hour, palette: p.palette, width: 1000, height: 640, id: 'pp' });
     $('#presentName').textContent = p.name;
-    var lead = ({ casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega' }[p.type]) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
+    var lead = (p.tipoPropio ? PR.tipoNombre(p) : { casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega', iglesia: 'Iglesia', hotel: 'Hotel' }[p.type]) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
     $('#presentLead').textContent = lead;
     $('#presentFigs').innerHTML = [[nf0.format(r.area) + ' m²', 'Construcción'], [money(r.total, true), 'Presupuesto estimado'], [r.circ.length + ' circuitos', 'Instalación eléctrica'], [stateOf(r.worst) === 'bad' ? 'Revisar' : 'Aprobada', 'Estructura']]
       .map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + f[1] + '</span></div>'; }).join('');
@@ -617,7 +654,7 @@
     if (aiRes) { box.hidden = false; $('#aiStale').hidden = aiSig === sig(); $('#aiBody').innerHTML = md(aiRes.texto || ''); $('#aiMeta').textContent = aiRes.meta || ''; }
   }
   function aiSummary(r) {
-    return { proyecto: { nombre: p.name, tipo: PR.TIPOS[p.type].n, estado: r.city.stateName, ciudad: r.city.short, latitud: r.city.lat, frente_m: p.front, fondo_m: p.depth, niveles: p.floors,
+    return { proyecto: { nombre: p.name, tipo: PR.tipoNombre(p), estado: r.city.stateName, ciudad: r.city.short, latitud: r.city.lat, frente_m: p.front, fondo_m: p.depth, niveles: p.floors,
       recamaras: p.beds, banos: p.baths, medios_banos: p.halfBaths, estacionamiento: p.parking, unidades_por_piso: p.units, distribucion: PR.DISTRIBUCION[p.layout], pisos: PR.PISOS[p.flooring].n, acabados: r.fin.name, estilo: STYLE_NAME[p.style] },
       resultados: { area_construida_m2: Math.round(r.area), desplante_m2: Math.round(r.footprint), costo_total_mxn: Math.round(r.total), costo_m2_mxn: Math.round(r.unit), zona_sismica: r.city.zone, coef_sismico: r.city.c, suelo_kpa: r.city.q,
         estructura: r.elements.map(function (e) { return e.name + ' ' + e.sec + ' uso ' + Math.round(e.u * 100) + '%'; }), espacios: r.planInfo },
@@ -654,7 +691,8 @@
     setCroquis: function (c) { croquis = c; try { if (c) localStorage.setItem(KEY + '.croquis', JSON.stringify(c)); else localStorage.removeItem(KEY + '.croquis'); } catch (e) { } },
     getCroquis: function () { return croquis; },
     showSheet: function (code) { $('#planSheet').value = code; renderPlan(); },
-    refresh: function () { renderAll(); }
+    refresh: function () { renderAll(); },
+    setType: function (t) { if (PR.TIPOS[t]) { delete p.tipoPropio; setType(t); } }
   };
 
   syncForm(); renderAll();

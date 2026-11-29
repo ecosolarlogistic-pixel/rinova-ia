@@ -33,6 +33,8 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/fachada.js            mejora de fachada: estilos, materiales, elementos, alzado a color y costo
   assets/js/render3d.js           render 3D con giro 360°, captura y video (three.js en assets/js/vendor, MIT)
   assets/js/fachada-ui.js         vistas Mejorar fachada y Render 3D dentro de Planos
+  assets/js/fachada-detalle.js    fachada detallada desde la foto de una construcción real (lectura, alzado con cotas, ajuste del proyecto)
+  assets/js/fachada-detalle-ui.js panel «Fachada detallada desde una foto real» dentro de Mejorar fachada
   assets/js/recorrido.js          recorrido virtual del interior por planta: muros, puertas, ventanas, escalera y mobiliario PBR
   assets/js/recorrido-ui.js       vista Recorrido virtual dentro de Planos (fachada, planta, jardín, espacios, hora, recorrido guiado, foto)
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
