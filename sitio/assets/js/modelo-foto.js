@@ -111,17 +111,28 @@
     function med(v) { v.sort(function (x, y) { return x - y; }); return v[v.length >> 1]; }
     r.tono = R.length > 30 ? hex([med(R), med(G2), med(B)]) : r.muro; return r.tono;
   }
+  // Piel desde un lienzo vectorial (alzado SVG rasterizado): silueta por canal alfa, como la de la foto
+  function piel(cv, muro) {
+    if (cv._piel) return cv._piel;
+    var k = Math.min(1, 640 / cv.width), w = Math.max(2, Math.round(cv.width * k)), h = Math.max(2, Math.round(cv.height * k)), t = document.createElement('canvas'); t.width = w; t.height = h;
+    var g = t.getContext('2d'); g.drawImage(cv, 0, 0, w, h); var d = g.getImageData(0, 0, w, h).data, prof = new Float32Array(w);
+    for (var x = 0; x < w; x++) { var y = 0; while (y < h && d[(y * w + x) * 4 + 3] < 100) y++; prof[x] = (h - y) / h; }
+    cv._piel = { canvas: cv, cw: cv.width, ch: cv.height, aspect: cv.height / cv.width, prof: prof, muro: muro, tono: muro }; return cv._piel;
+  }
   /* ---------- Modelo 3D ----------
      ctx: { T, root, M (material), track, hora, matTexture } · s: especificación (fdSpec de Mejorar fachada) */
   function build(ctx, s) {
     var T = ctx.T, root = ctx.root, M = ctx.M, track = ctx.track, hora = ctx.hora || 'tarde', night = hora === 'noche', dusk = hora === 'tarde';
     var fd = s.fd, cu = s.cuerpos, W = fd.ancho, X0 = -W / 2, D = s.fondo, ZF = D / 2, ph = s.foto || null;
     var C = fd.colores, dk = function (h, k) { var c = new T.Color(h); if (night) c.multiplyScalar(k || 0.55); return c; };
-    var Hp = ph ? W * ph.aspect : s.Hmax;
+    // Piel vectorial: el alzado dibujado (SVG) del Render es la fuente de fachada, torres y costados; la foto queda solo como referencia
+    var vec = false;
+    if (!ph && s.texCanvas && s.texReady) { ph = piel(s.texCanvas, C.muro); vec = true; }
+    var Hp = ph ? (vec ? s.Hmax : W * ph.aspect) : s.Hmax;
     // Con foto, alturas de cornisa y remate salen de su silueta: el volumen queda dentro de la foto
     var G = cu.map(function (c) {
       var o = Object.assign({}, c);
-      if (ph) { var f0 = c.x0 / W, f1 = c.x1 / W, base = perfil(ph, f0 + (f1 - f0) * 0.08, f1 - (f1 - f0) * 0.08, 0.3) * Hp, pk = perfil(ph, f0, f1, 0.97) * Hp;
+      if (ph && !vec) { var f0 = c.x0 / W, f1 = c.x1 / W, base = perfil(ph, f0 + (f1 - f0) * 0.08, f1 - (f1 - f0) * 0.08, 0.3) * Hp, pk = perfil(ph, f0, f1, 0.97) * Hp;
         if (base > 2) { o.top = o.torre ? Math.min(base, pk * 0.62) : Math.min(base, c.top * 1.4 + 2); o.apex = Math.max(o.top + 0.5, pk); } }
       return o;
     });
@@ -144,6 +155,9 @@
     // La foto ya trae su luz: se ve casi tal cual de día (emisiva) y la escena la matiza al atardecer y de noche
     var EI = night ? 0.4 : dusk ? 0.42 : 0.62, TINT = night ? '#E9BE86' : dusk ? '#FFE2C4' : '#FFFFFF';
     function photoMat(canvas, alpha, rep) {
+      if (vec) { var tv = track(new T.CanvasTexture(canvas)); tv.colorSpace = T.SRGBColorSpace; tv.anisotropy = 8; if (rep) tv.wrapS = T.RepeatWrapping;
+        var ev = track(new T.CanvasTexture(canvas)); ev.colorSpace = T.SRGBColorSpace; if (rep) ev.wrapS = T.RepeatWrapping;
+        return M({ map: tv, emissiveMap: ev, emissive: new T.Color(night ? '#E9BE86' : '#FFFFFF'), emissiveIntensity: night ? 0.22 : dusk ? 0.16 : 0.2, color: dk('#ffffff', 0.6), roughness: 0.82, metalness: 0, alphaTest: alpha ? 0.4 : 0, side: T.DoubleSide }); }
       var t = track(new T.CanvasTexture(canvas)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = T.RepeatWrapping; }
       var e = track(new T.CanvasTexture(canvas)); e.colorSpace = T.SRGBColorSpace; e.anisotropy = 8; if (rep) { e.wrapS = T.RepeatWrapping; }
       return M({ map: t, emissiveMap: e, emissive: new T.Color(TINT), emissiveIntensity: EI, color: new T.Color(TINT).multiplyScalar(night ? 0.35 : 0.55), roughness: 0.95, metalness: 0, alphaTest: alpha ? 0.5 : 0, transparent: false, side: T.DoubleSide });
@@ -163,14 +177,15 @@
       var f0 = (donor.x0 + donor.w * 0.05) / W, f1 = Math.min(donor.x1 / W, f0 + bayW / W), yTop = 1 - donor.top / Hp;
       // Banda de ventanales más limpia (sin árboles, gente ni cielo) entre los cuerpos que no son torre
       var best = null;
-      G.filter(function (c) { return !c.torre && !/aguja|campanario/.test(c.remate); }).forEach(function (c) {
+      var cand = G.filter(function (c) { return !c.torre && !/aguja|campanario/.test(c.remate); }), sinRos = cand.filter(function (c) { return !c.roseton && !c.portal && !c.arco; });
+      (sinRos.length ? sinRos : cand).forEach(function (c) {
         var nv2 = Math.max(1, Math.min(6, c.vanos || Math.round(c.w / 5))), bw2 = Math.max(3.5, Math.min(c.w * 0.9, c.w / nv2)), yT = Math.max(0, 1 - c.top / Hp);
         for (var a = c.x0 + c.w * 0.04; a + bw2 <= c.x1 + 0.01; a += bw2 * 0.5) [0.62, 0.42].forEach(function (fr) {
           var cv = franja(ph, a / W, (a + bw2) / W, yT, yT + (1 - yT) * fr, null), sc = suciedad(cv) - fr * 0.08 - c.w / W * 0.05;
           if (!best || sc < best.sc) best = { sc: sc, x: a, w: bw2, yT: yT, fr: fr, c: c };
         });
       });
-      if (best && best.sc < 0.2) { bayW = best.w; donor = best.c; bayTex = franja(ph, best.x / W, (best.x + best.w) / W, best.yT, best.yT + (1 - best.yT) * best.fr, C.muro); bayFr = best.fr; }
+      if (best && (vec || best.sc < 0.2)) { bayW = best.w; donor = best.c; bayTex = franja(ph, best.x / W, (best.x + best.w) / W, best.yT, best.yT + (1 - best.yT) * best.fr, C.muro); bayFr = best.fr; }
     }
     var mBay = bayTex ? photoMat(bayTex, false, true) : null;
     // Volúmenes por cuerpo
@@ -178,6 +193,23 @@
       var w = c.w, cx = X0 + c.x0 + w / 2, torre = c.torre || /aguja|campanario/.test(c.remate);
       var d = torre ? Math.min(D, Math.max(w, 4)) : D, zc = ZF - d / 2, mat = c.mat === 'acento' ? mAcc : mMuro, top = c.top;
       colliders.push({ x0: cx - w / 2 - 0.2, x1: cx + w / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 });
+      if (vec && torre) {
+        box(mat, w * 0.96, top, d * 0.96, cx, top / 2, zc);
+        var yT0 = Math.max(0, 1 - top / Hp), tcv = franja(ph, c.x0 / W, c.x1 / W, yT0, 1, C.muro), mtv = photoMat(tcv, false);
+        plane(mtv, d, top, cx - w / 2, top / 2, zc, -Math.PI / 2); plane(mtv, d, top, cx + w / 2, top / 2, zc, Math.PI / 2); plane(mtv, w, top, cx, top / 2, ZF - d, Math.PI);
+        box(mMold, w + 0.4, 0.5, d + 0.4, cx, top + 0.1, zc);
+        var rh2 = c.apex - top;
+        if (rh2 > 0.3) {
+          if (c.remate === 'campanario') { var bh2 = rh2 * 0.45, bw = w * 0.78; box(mat, bw, bh2, bw, cx, top + bh2 / 2, zc);
+            [-1, 1].forEach(function (sd) { box(mWin, bw * 0.34, bh2 * 0.62, 0.1, cx, top + bh2 * 0.45, zc + sd * (bw / 2 + 0.02)); box(mWin, 0.1, bh2 * 0.62, bw * 0.34, cx + sd * (bw / 2 + 0.02), top + bh2 * 0.45, zc); });
+            box(mMold, bw + 0.3, 0.35, bw + 0.3, cx, top + bh2, zc);
+            var sp = mesh(new T.ConeGeometry(bw * 0.58, rh2 - bh2, 8), mRoof, cx, top + bh2 + (rh2 - bh2) / 2, zc); sp.rotation.y = Math.PI / 8; }
+          else { var sp2 = mesh(new T.ConeGeometry(Math.min(w, d) * 0.5, rh2, 8), mRoof, cx, top + rh2 / 2, zc); sp2.rotation.y = Math.PI / 8; }
+          if (fd.pinaculos) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { mesh(new T.ConeGeometry(0.35, Math.min(3.2, rh2 * 0.35), 6), mMold, cx + q[0] * (w / 2 - 0.3), top + 0.35 + Math.min(3.2, rh2 * 0.35) / 2, zc + q[1] * (d / 2 - 0.3)); });
+          if (fd.cruz) { box(mMold, 0.18, 1.6, 0.18, cx, c.apex + 0.8, zc); box(mMold, 0.9, 0.16, 0.16, cx, c.apex + 1.05, zc); }
+        }
+        return;
+      }
       if (ph && torre) {
         // Torre: fuste macizo y su franja de la foto (con aguja, campanario y pináculos) en las cuatro caras
         box(mat, w * 0.92, top * 0.98, d * 0.92, cx, top * 0.49, zc);
@@ -192,7 +224,7 @@
         colliders.pop(); colliders.push({ x0: cx - w / 2 - 0.2, x1: cx - aw / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 }, { x0: cx + aw / 2 - 0.2, x1: cx + w / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 });
         arcos.push({ cx: cx, aw: aw, ah: ah });
       } else box(mat, w, top, d, cx, top / 2, zc);
-      if (ph) box(mMold, w + 0.3, 0.45, d + 0.1, cx, top - 0.2, ZF - 0.15 - (d + 0.1) / 2); else box(mMold, w + 0.3, 0.45, d + 0.3, cx, top - 0.2, zc); // cornisa (con foto, detrás de la imagen: la cornisa real ya está en ella)
+      if (ph && !vec) box(mMold, w + 0.3, 0.45, d + 0.1, cx, top - 0.2, ZF - 0.15 - (d + 0.1) / 2); else box(mMold, w + 0.3, 0.45, d + 0.3, cx, top - 0.2, zc); // cornisa (con foto, detrás de la imagen: la cornisa real ya está en ella)
       if (mBay) { // costados (los que quedan ocultos dentro del vecino no se ven) y parte posterior con la crujía de la foto
         var rs = d / bayW, rb = w / bayW, hb = top * bayFr, yb2 = top - hb / 2; // zócalo de cantera abajo, crujía de la foto arriba
         plane(mBay, d, hb, cx - w / 2 - 0.03, yb2, zc, -Math.PI / 2, rs); plane(mBay, d, hb, cx + w / 2 + 0.03, yb2, zc, Math.PI / 2, rs);
@@ -210,7 +242,7 @@
           mesh(new T.ShapeGeometry(gs), mat, cx, y0, ZF - d - 0.02).rotation.y = Math.PI;
         }
         else if (c.remate === 'escalonado') { for (var k = 0; k < 3; k++) box(mat, w * (1 - k * 0.25), rh / 3, d * 0.5, cx, y0 + rh / 3 * (k + 0.5), ZF - d * 0.25); }
-        else if (!ph) box(mMold, w, Math.min(rh, 1.2), 0.4, cx, y0 + Math.min(rh, 1.2) / 2, ZF - 0.2); // pretil (con foto ya viene en la imagen)
+        else if (!ph || vec) box(mMold, w, Math.min(rh, 1.2), 0.4, cx, y0 + Math.min(rh, 1.2) / 2, ZF - 0.2); // pretil (con foto ya viene en la imagen)
       }
       // Sin foto: ventanas y contrafuertes en los costados de naves y alas largas
       if (!mBay && !torre && d > 12) {
@@ -232,8 +264,9 @@
       fg.fill(); fg.globalCompositeOperation = 'source-over'; mFront = photoMat(fc, true);
     } else if (ph) mFront = photoMat(ph.canvas, true);
     else { var tex = track(new T.CanvasTexture(s.texCanvas)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; mFront = M({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.85, color: dk('#ffffff', 0.6), side: T.DoubleSide }); s.onTexMat = tex; }
-    var front = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF + 0.06, true); front.receiveShadow = !ph;
-    if (ph && arcos.length) { var back = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF - D - 0.06, true); back.rotation.y = Math.PI; } // arco pasante: la otra cara es simétrica
+    var front = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF + 0.06, true); front.receiveShadow = !ph || vec;
+    if (vec && arcos.length) { var back2 = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF - D - 0.06, true); back2.rotation.y = Math.PI; }
+    if (ph && !vec && arcos.length) { var back = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF - D - 0.06, true); back.rotation.y = Math.PI; } // arco pasante: la otra cara es simétrica
     // Escalinata, árboles, bancas, luminarias y personas a escala
     if (fd.escalinata) for (var st2 = 0; st2 < 3; st2++) box(mConc, W * 0.5 - st2 * 0.6, 0.18, 1.2 - st2 * 0.35, 0, 0.09 + st2 * 0.18, ZF + 0.6 - st2 * 0.18);
     function tree(x, z, k) {
@@ -244,7 +277,7 @@
     var tk = Math.min(1.8, 1 + W / 80);
     [-1, 1].forEach(function (sd) { tree(sd * (W / 2 + 5), ZF + PL * 0.55, tk); tree(sd * (W / 2 + 9), ZF + PL * 0.2, tk * 0.85); tree(sd * (W / 2 + 7), ZF - D * 0.45, tk); });
     var mPost = M({ color: 0x23272E, roughness: 0.5, metalness: 0.6 }), mLamp = M({ color: 0xfff1d6, emissive: 0xffc670, emissiveIntensity: night ? 2.2 : dusk ? 0.8 : 0, roughness: 0.4 });
-    for (var lp = 0; lp < 4; lp++) { var lx = X0 + W * (lp + 0.5) / 4, lz = ZF + PL * 0.72; box(mPost, 0.12, 3.6, 0.12, lx, 1.8, lz); box(mLamp, 0.36, 0.5, 0.36, lx, 3.8, lz); }
+    for (var lp = 0; lp < 4; lp++) { var lx = (lp % 2 ? 1 : -1) * (W / 2 + 2.5), lz = ZF + PL * (lp < 2 ? 0.3 : 0.78); box(mPost, 0.12, 3.6, 0.12, lx, 1.8, lz); box(mLamp, 0.36, 0.5, 0.36, lx, 3.8, lz); }
     var mBench = M({ color: night ? 0x3b2e22 : 0x7A5A3E, roughness: 0.8 });
     [-1, 1].forEach(function (sd) { box(mBench, 2.2, 0.45, 0.6, sd * W * 0.22, 0.25, ZF + PL * 0.72 - 1.2); });
     if (s.jardineras) [-1, 1].forEach(function (sd) { var jx = sd * W * 0.32; box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, jx, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, jx, 0.8, ZF + 2.2); colliders.push({ x0: jx - W * 0.125, x1: jx + W * 0.125, z0: ZF + 1.5, z1: ZF + 2.9 }); });
