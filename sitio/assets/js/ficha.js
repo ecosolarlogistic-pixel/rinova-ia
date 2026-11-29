@@ -3,7 +3,7 @@
      1. Proyecto: nombre, tipo de inmueble y acabados.
      2. Ubicación: estado, ciudad, geoubicación exacta y capacidad de carga del suelo (estudio de mecánica de suelos).
      3. Terreno y programa: frente, fondo, niveles, alturas de planta baja y entrepiso, espacios.
-     4. Fachada de referencia (foto) → alzado vectorial fiel a la foto (RinovaVectorFoto).
+     4. Fachada de referencia (foto) → lectura de la fachada → alzado vectorial con geometría arquitectónica.
      5. Planos de referencia (fotos o PDF por nivel) → el lector de croquis toma sus cotas y espacios.
      6. Revisión → «Generar primer boceto».
    Vale para proyectos nuevos y existentes: un proyecto guardado sin ficha abre el asistente con sus datos ya
@@ -182,7 +182,6 @@
         var FD = window.RinovaFachadaDetalle, q2 = p(), r = E.result();
         if (FD && q2.fd && r && r.W > 0 && Math.abs(q2.fd.ancho - r.W) / r.W > 0.1 && !(q2.geo && q2.geo.huella)) { q2.fd = Object.assign(FD.escalar(q2.fd, r.W), { nombre: q2.fd.nombre, on: true, desdeFx: q2.fd.desdeFx }); E.refresh(); }
       });
-      else if (!fac && q.ficha.fachada === 'previa' && window.RinovaFachadaVector) chain = chain.then(function () { E.refresh(); });
       // 3) planos de referencia → lector de croquis (sus cotas mandan sobre el desplante)
       chain.then(function () {
         if (!pls.length) return; var up = $('#upCroquis'); if (!up || !window.DataTransfer) return;
