@@ -295,7 +295,10 @@
       { n: 'Costado derecho', x: -X0 + side, z: ZF - D * 0.5, tx: -X0, ty: H * 0.3, tz: ZF - D * 0.5 },
       { n: 'Esquina derecha', x: -X0 + Math.max(12, far * 0.45), z: ZF + Math.max(16, far * 0.7), tx: -X0 - W * 0.35, ty: H * 0.35, tz: ZF - D * 0.3 }
     ];
-    return { W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph,
+    // Acceso al interior: la puerta de la portada (un arco pasante no tiene interior; un monumento tampoco)
+    var puerta = !portal.arco && fd.tipo !== 'monumento' ? { x: pxc, z: ZF, w: Math.max(1.6, Math.min(portal.w * 0.45, 6)) } : null;
+    if (puerta) pois.splice(2, 0, { n: 'Acceso · puerta principal', x: pxc, z: ZF + 3.2, tx: pxc, ty: 2.2, tz: ZF, puerta: true });
+    return { W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta,
       bounds: { x0: X0 - 40, x1: -X0 + 40, z0: ZF - D - 40, z1: ZF + PL + 30 } };
   }
 

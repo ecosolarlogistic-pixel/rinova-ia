@@ -20,7 +20,7 @@
   }
   /* ---------- Construcción leída de una foto: recorrido a pie por fuera del mismo modelo del Render 3D ----------
      Torres, remates, naves y la foto real en el frente, las torres y los costados (RinovaModeloFoto). */
-  var fdc = null, fdBusy = false, fdOpen = false, fdFit = null, NOTE_RV = null;
+  var fdc = null, fdBusy = false, fdOpen = false, fdFit = null, NOTE_RV = null, fdIn = false, doorT = 0;
   function fdMode() { var FU = window.RinovaFachadaUI; return !!(FU && FU.fdOn && FU.fdOn() && window.RinovaModeloFoto); }
   function fdCanvas() {
     var c = $('#rvCanvasFd'); if (c) return c;
@@ -30,8 +30,30 @@
   }
   function fdLayout(on) {
     $('#rvCanvas').style.display = on ? 'none' : ''; var c = $('#rvCanvasFd'); if (c) c.style.display = on ? '' : 'none';
-    var note = $('#pv-rv > .note'); if (note) { if (NOTE_RV == null) NOTE_RV = note.textContent; note.textContent = on ? 'Recorrido a pie alrededor de tu construcción: es el mismo modelo del Render 3D, con la foto real en la fachada, en las cuatro caras de las torres y en los costados. Usa «Ir a un punto», el plano de ubicación o el recorrido guiado; arrastra para mirar y toca el piso para caminar.' : NOTE_RV; }
+    var note = $('#pv-rv > .note'); if (note) { if (NOTE_RV == null) NOTE_RV = note.textContent; note.textContent = on ? 'Recorrido a pie por fuera de tu construcción: el mismo modelo vectorial del Render 3D. Camina hasta la puerta principal (o elige «Interior») para entrar: el interior sale de tus planos, nivel por nivel. Arrastra para mirar y toca el piso para caminar.' : fdIn ? 'Interior desde tus planos: muros, puertas, escaleras y mobiliario de cada nivel. Sal por la puerta principal o elige «Exterior» para volver a la plaza.' : NOTE_RV; }
     if (on) { $('#rvLevels').style.display = 'none'; $('#rvStairs').innerHTML = ''; }
+    zonaUi();
+  }
+  // Exterior (plaza, modelo de la foto) y su interior (los planos): se entra por la puerta principal
+  function hayInterior() { var st = fdc && fdc.walkState(); return !!(st && st.info && st.info.puerta); }
+  function zonaUi() {
+    var z = $('#rvZona'); if (!z) return; var on = fdMode() && (fdOpen || fdIn);
+    z.hidden = !on || (fdOpen && !hayInterior());
+    $$('#rvZona button').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.z === 'dentro') === fdIn); });
+  }
+  function entrar() {
+    if (!fdMode() || fdIn) return; fdIn = true; fdOpen = false; if (fdc) fdc.stop(); setTour(false);
+    show();
+    E.toast('Entraste por la puerta principal: el interior sale de tus planos');
+  }
+  function salir() {
+    if (!fdIn) return; fdIn = false; if (ctl) ctl.stop(); setTour(false);
+    showFd();
+    setTimeout(function () { if (!fdc) return; var I = fdc.walkState().info; if (!I) return; var k = I.pois.map(function (q) { return !!q.puerta; }).indexOf(true); if (k >= 0) fdc.poi(k, false); $('#rvChip').textContent = 'Exterior · Acceso'; }, 60);
+  }
+  function cercaPuerta(x, z) {
+    var st = fdc && fdc.walkState(), I = st && st.info, P = I && I.puerta; if (!P || fdIn) return;
+    if (Math.abs(x - P.x) < P.w / 2 + 0.3 && z < P.z + 1.05 && z > P.z - 1 && performance.now() - doorT > 2500) { doorT = performance.now(); entrar(); }
   }
   function fdData() { var FU = window.RinovaFachadaUI, o = FU.geoOpts(); o.hora = hora; return [FU.spec(), o]; }
   function showFd() {
@@ -43,7 +65,7 @@
     window.RinovaRender3D.load().then(function () {
       fdc = window.RinovaRender3D.create(fdCanvas(), {
         walk: true, onInteract: function () { $('#rvHint').classList.add('off'); }, onTour: function (on) { setTour(on); },
-        onPoi: function (pt) { $('#rvChip').textContent = 'Exterior · ' + pt.n; }, onMove: function () { drawMapFd(); }
+        onPoi: function (pt) { $('#rvChip').textContent = 'Exterior · ' + pt.n; }, onMove: function (x, z) { drawMapFd(); cercaPuerta(x, z); }
       });
       var d = fdData(); fdc.update(d[0], d[1]); fdc.resize(); $('#rvLoad').hidden = true; fdUi();
       setTimeout(function () { $('#rvHint').classList.add('off'); }, 9000);
@@ -51,7 +73,8 @@
   }
   function fdUi() {
     var names = fdc.pois();
-    $('#rvRoom').innerHTML = '<option value="">Ir a un punto…</option>' + names.map(function (n, i) { return '<option value="' + i + '">' + esc(n) + '</option>'; }).join('');
+    $('#rvRoom').innerHTML = '<option value="">Ir a un punto…</option>' + names.map(function (n, i) { return '<option value="' + i + '">' + esc(n) + '</option>'; }).join('') + (hayInterior() ? '<option value="in">Entrar al interior (planos)</option>' : '');
+    zonaUi();
     $$('#rvHora button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === hora); });
     drawMapFd();
   }
@@ -70,11 +93,13 @@
     g.fillStyle = '#D4AF37'; g.strokeStyle = '#0B0F17'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.stroke();
   }
   function show() {
-    if (fdMode()) { showFd(); return; }
+    if (fdMode() && !fdIn) { showFd(); return; }
+    if (!fdMode()) fdIn = false;
     if (fdOpen || $('#rvCanvasFd')) { fdOpen = false; fdLayout(false); }
+    zonaUi();
     open = true;
     if (!RV.webgl()) { $('#rvLoad').textContent = 'Tu navegador no tiene WebGL activo; el recorrido virtual necesita aceleración gráfica.'; return; }
-    if (ctl) { if (stale || facSig() !== lastFac) rebuild(true); ctl.resize(); ctl.start(); return; }
+    if (ctl) { if (stale || facSig() !== lastFac) rebuild(true); ctl.resize(); ctl.start(); if (fdIn) adentro(); return; }
     if (busy) return; busy = true;
     $('#rvLoad').hidden = false; $('#rvLoad').textContent = 'Amueblando los espacios…';
     RV.load().then(function () {
@@ -89,6 +114,7 @@
       if (fh) { hora = fh; $$('#rvHora button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === hora); }); }
       ctl.setHora(hora);
       rebuild(false);
+      if (fdIn) adentro();
       $('#rvLoad').hidden = true;
       if (open) ctl.start();
       setTimeout(function () { $('#rvHint').classList.add('off'); }, 9000);
@@ -100,7 +126,7 @@
   // la fachada mejorada cambia el frente del recorrido: si cambió desde la última vez, se reconstruye
   var lastFac = '';
   function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length]); } catch (e) { return ''; } }
-  function hide() { open = false; fdOpen = false; if (fdc) fdc.stop(); if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
+  function hide() { open = false; fdOpen = false; fdIn = false; if (fdc) fdc.stop(); if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
   function rebuild(keep) {
     var d = data(); stale = false; nLevels = d.levels.length;
     var FU = window.RinovaFachadaUI;
@@ -118,8 +144,16 @@
     $('#rvRoom').innerHTML = '<option value="">Ir a un espacio…</option>' + rooms.map(function (R) { return '<option value="' + R.id + '">' + esc(R.label) + '</option>'; }).join('');
     mapBase = null; drawMap();
   }
+  // Recién entrado: de pie en el vestíbulo, mirando hacia dentro
+  // (en templos y salones grandes, el espacio principal: la nave; si no, el vestíbulo de acceso)
+  function adentro() {
+    if (ctl.state().level !== 0) ctl.level(0); var L = ctl.state().L; if (!L) return;
+    var big = L.rooms.filter(function (R) { return !R.ext && !/Escalera|Sanitario|Bodega|Baño/i.test(R.n); }).sort(function (a, b) { return b.area - a.area; })[0];
+    var R = big && (!L.start || big.area > L.start.area * 2.5) ? big : L.start; if (R) ctl.gotoRoom(R.id, false);
+  }
   function onRoom(R, L) {
-    $('#rvChip').textContent = lvName(L.index) + (R ? ' · ' + R.label : '');
+    if (fdIn && R && R.outer === 'front' && performance.now() - doorT > 2500) { doorT = performance.now(); salir(); return; }
+    $('#rvChip').textContent = (fdIn ? 'Interior · ' : '') + lvName(L.index) + (R ? ' · ' + R.label : '');
     if ($('#rvRoom').value && R && +$('#rvRoom').value !== R.id) $('#rvRoom').value = '';
   }
   function setTour(on) { var b = $('#rvTour'); b.setAttribute('aria-pressed', !!on); $('span', b).textContent = on ? 'Detener recorrido' : 'Recorrido guiado'; }
@@ -163,7 +197,8 @@
   /* ---------- Controles ---------- */
   $('#rvLevels').addEventListener('click', function (e) { var b = e.target.closest('button[data-l]'); if (b && ctl) { ctl.level(+b.dataset.l); setTour(false); } });
   $('#rvStairs').addEventListener('click', function (e) { var b = e.target.closest('button[data-dir]'); if (b && ctl) { ctl.climb(+b.dataset.dir); setTour(false); } });
-  $('#rvRoom').addEventListener('change', function (e) { if (fdOpen && fdc) { if (e.target.value !== '') { fdc.poi(+e.target.value, true); setTour(false); } return; } if (ctl && e.target.value !== '') { ctl.gotoRoom(+e.target.value, false); setTour(false); } });
+  $('#rvZona').addEventListener('click', function (e) { var b = e.target.closest('button[data-z]'); if (!b) return; if (b.dataset.z === 'dentro') entrar(); else salir(); });
+  $('#rvRoom').addEventListener('change', function (e) { if (fdOpen && fdc) { if (e.target.value === 'in') { entrar(); return; } if (e.target.value !== '') { fdc.poi(+e.target.value, true); setTour(false); } return; } if (ctl && e.target.value !== '') { ctl.gotoRoom(+e.target.value, false); setTour(false); } });
   $('#rvHora').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-v]'); if (!b) return; hora = b.dataset.v;
     $$('#rvHora button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); if (fdOpen && fdc) { fdc.setHora(hora); return; } if (ctl) ctl.setHora(hora);
@@ -193,10 +228,10 @@
   var tm;
   document.addEventListener('rinova:pv', function (e) { if (e.detail === 'rv') show(); else if (open) hide(); });
   var tmf;
-  function fdRefresh() { if (!open) return; if (fdMode()) { clearTimeout(tmf); tmf = setTimeout(function () { if (fdOpen && fdc) { var d = fdData(); fdc.update(d[0], d[1]); } else showFd(); }, 400); } else if (fdOpen) { hide(); show(); } }
+  function fdRefresh() { if (!open) return; if (fdIn && fdMode()) { if (ctl) { clearTimeout(tm); tm = setTimeout(function () { rebuild(true); }, 400); } return; } if (fdMode()) { clearTimeout(tmf); tmf = setTimeout(function () { if (fdOpen && fdc) { var d = fdData(); fdc.update(d[0], d[1]); } else showFd(); }, 400); } else if (fdOpen) { hide(); show(); } }
   document.addEventListener('rinova:fotolista', fdRefresh);
   document.addEventListener('rinova:change', function () { stale = true; if (fdOpen || fdMode()) { fdRefresh(); return; } if (open && ctl) { clearTimeout(tm); tm = setTimeout(function () { rebuild(true); }, 400); } });
   document.addEventListener('visibilitychange', function () { if (!ctl) return; if (document.hidden) ctl.stop(); else if (open) ctl.start(); });
   if (!$('#pv-rv').hidden) show();
-  window.RinovaRecorridoUI = { show: show, ctl: function () { return ctl; } };
+  window.RinovaRecorridoUI = { show: show, ctl: function () { return ctl; }, fd: function () { return fdc; }, entrar: entrar, salir: salir, dentro: function () { return fdIn; } };
 })();

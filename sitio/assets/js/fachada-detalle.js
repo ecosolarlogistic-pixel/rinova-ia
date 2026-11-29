@@ -117,8 +117,13 @@
     var tex = !!opts.textura, esc0 = opts.escena || null, hora = esc0 ? esc0.hora || 'dia' : 'dia', cot = opts.cotas !== false && !tex && !esc0;
     var G = geom(fd), W = fd.ancho, Hmax = Math.max.apply(null, G.map(function (c) { return c.apex; })) + (fd.cruz ? 2.2 : 0.6);
     // Propuesta fotorrealista: la construcción es la foto recortada (cielo transparente) y la escena se dibuja alrededor
-    var FOTO = opts.escena && opts.escena.foto && opts.escena.foto.href ? opts.escena.foto : null, HF = FOTO ? W * FOTO.aspect : 0;
-    if (FOTO) Hmax = Math.max(HF + 0.6, Math.min(Hmax, HF * 1.15));
+    // Alzado vectorial fiel a la foto (RinovaVectorFoto): sustituye a los cuerpos dibujados en la propuesta y en la lámina con cotas
+    var FOTO = opts.escena && opts.escena.foto && (opts.escena.foto.href || opts.escena.foto.vec) ? opts.escena.foto : opts.foto && opts.foto.vec ? opts.foto : null, HF = FOTO ? W * FOTO.aspect : 0;
+    if (FOTO && FOTO.vec) { // cotas y niveles a la altura real del vector: cuerpos escalados a su silueta
+      var ap0 = Math.max.apply(null, G.map(function (c) { return c.apex; })), kH = HF / ap0;
+      if (kH > 0.35 && kH < 3) G.forEach(function (c) { c.top *= kH; c.apex *= kH; if (c.arcoAlto) c.arcoAlto *= kH; });
+      Hmax = HF + 0.6;
+    } else if (FOTO) Hmax = Math.max(HF + 0.6, Math.min(Hmax, HF * 1.15));
     // textura: el lienzo mide exactamente el frente × la altura (opts.ppm píxeles por metro), sin fondo, para el 3D
     if (tex) { var ppm = opts.ppm || 16; VW = Math.round(W * ppm); VH = Math.round(Hmax * ppm); }
     var mL = tex ? 0 : cot ? 120 : esc0 ? VW * 0.13 : 40, mR = tex ? 0 : cot ? 230 : esc0 ? VW * 0.13 : 40, mT = tex ? 0 : cot ? 70 : 30, mB = tex ? 0 : cot ? 150 : esc0 ? VH * 0.12 : 50;
@@ -343,9 +348,12 @@
 
     if (FOTO) { // la foto sustituye al dibujo de los cuerpos, con el tono de la hora elegida
       o.length = gIdx;
+      if (FOTO.vec && global.RinovaVectorFoto) { o.push(global.RinovaVectorFoto.grupo(FOTO.vec, { x: X(0), y: Y(HF), w: W * s, h: HF * s, modo: line ? 'linea' : 'color', hora: hora, id: id })); }
+      else {
       var MAT = hora === 'noche' ? '0.3 0 0 0 0.02  0 0.32 0 0 0.03  0 0 0.46 0 0.07  0 0 0 1 0' : hora === 'tarde' ? '1.04 0.06 0 0 0.02  0 0.95 0.03 0 0.01  0 0 0.8 0 0  0 0 0 1 0' : '1.03 0 0 0 0  0 1.03 0 0 0  0 0 1.03 0 0  0 0 0 1 0';
       o.push('<defs><filter id="' + id + 'ft" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="' + MAT + '"/></filter></defs>');
       o.push('<image href="' + esc(FOTO.href) + '" x="' + f(X(0)) + '" y="' + f(Y(HF)) + '" width="' + f(W * s) + '" height="' + f(HF * s) + '" preserveAspectRatio="none" filter="url(#' + id + 'ft)"/>');
+      }
     }
     // 1b) Escena de la propuesta: plaza, árboles, personas a escala, jardineras e iluminación según la hora
     if (esc0) escena(esc0.mejoras || {});

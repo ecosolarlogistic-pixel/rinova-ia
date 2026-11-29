@@ -651,6 +651,9 @@
   function heights(p) {
     var hs = [], i;
     for (i = 0; i < p.floors; i++) hs.push(p.type === 'bodega' ? (i === 0 ? 9 : 3.5) : p.type === 'comercial' ? 4.5 : p.type === 'iglesia' ? (i === 0 ? 12 : 4.5) : p.type === 'hotel' ? (i === 0 ? 4.5 : 3.2) : i === 0 ? 3.2 : 3.0);
+    // Alturas reales de la ficha técnica (piso a piso): planta baja y entrepisos
+    var fi = p.ficha || {};
+    for (i = 0; i < hs.length; i++) { if (i === 0 && fi.alturaPB > 0) hs[i] = Math.max(2.4, Math.min(30, +fi.alturaPB)); else if (i > 0 && fi.entrepiso > 0) hs[i] = Math.max(2.4, Math.min(12, +fi.entrepiso)); }
     return { hs: hs, total: hs.reduce(function (a, b) { return a + b; }, 0) + 1.0 };
   }
 

@@ -36,7 +36,10 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/fachada-detalle.js    fachada detallada desde la foto de una construcción real (lectura, alzado con cotas, ajuste del proyecto)
   assets/js/fachada-detalle-ui.js panel «Fachada detallada desde una foto real» dentro de Mejorar fachada
   assets/js/recorrido.js          recorrido virtual del interior por planta: muros, puertas, ventanas, escalera y mobiliario PBR
-  assets/js/recorrido-ui.js       vista Recorrido virtual dentro de Planos (fachada, planta, jardín, espacios, hora, recorrido guiado, foto)
+  assets/js/recorrido-ui.js       vista Recorrido virtual: exterior (plaza, modelo de la foto) y, por la puerta principal, el interior de los planos
+  assets/js/ficha.js              ficha técnica obligatoria (ubicación, suelo, terreno, alturas, programa, fachada y planos) antes del primer boceto
+  assets/js/vector-foto.js        vectoriza la foto de la fachada (recorte, paleta CIELAB, trazado) → SVG fiel a la foto, exportable a DXF
+  assets/js/vendor/imagetracer-1.2.6.js  trazador de mapas de bits a SVG (imagetracerjs, dominio público / Unlicense)
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
   assets/js/xlsx-lite.js          generador de Excel (.xlsx) sin dependencias
   assets/js/plataforma.js         Obra, archivos de planos y RINOVAIA AI

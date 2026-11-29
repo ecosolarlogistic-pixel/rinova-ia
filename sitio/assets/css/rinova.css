@@ -230,3 +230,40 @@ dialog.ex-dlg{width:min(1040px,calc(100% - 24px));max-height:calc(100dvh - 24px)
 .tipo-del{justify-self:start;font-size:12.5px;padding:2px 0}
 .tipo-nuevo{display:grid;gap:10px;margin-top:4px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--paper)}
 .tipo-nuevo-acts{display:flex;gap:8px;flex-wrap:wrap}
+/* Ficha técnica del proyecto (datos reales antes del primer boceto) */
+dialog.fi-dlg{width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
+.fi-dlg form{padding:0;gap:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.fi-head{padding:22px 24px 14px;border-bottom:1px solid var(--line);background:var(--paper)}
+.fi-head small{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fi-head h3{margin:4px 0 12px}
+.fi-steps{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;counter-reset:fi}
+.fi-steps li{counter-increment:fi;font-size:12.5px;padding:5px 10px 5px 6px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;gap:6px}
+.fi-steps li::before{content:counter(fi);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--paper-2);font-size:11px;font-weight:700}
+.fi-steps li.on{border-color:var(--ink);color:var(--ink);font-weight:600}.fi-steps li.on::before{background:var(--ink);color:#fff}
+.fi-steps li.done::before{content:'✓';background:var(--gold);color:var(--ink)}
+.fi-body{padding:18px 24px;overflow:auto;display:grid;gap:14px}
+.fi-step{display:grid;gap:14px}.fi-step[hidden]{display:none}
+.fi-lead{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.fi-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fi-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fi-geo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fi-geo .hint{flex:1 1 220px;margin:0}
+.fi-drop{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:16px;border:1.5px dashed var(--line-2);border-radius:14px;background:var(--paper);cursor:pointer}
+.fi-drop:hover,.fi-drop:focus-within{border-color:var(--gold)}
+.fi-drop span{display:grid;gap:3px}.fi-drop small{color:var(--muted);font-size:12.5px}
+.fi-drop img{width:140px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.fi-chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.fi-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}.fi-files:empty{display:none}
+.fi-sum{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:6px 16px;margin:0;font-size:14px}
+.fi-sum dt{color:var(--muted)}.fi-sum dd{margin:0;font-weight:600}
+.fi-sum .est{font-weight:400;color:var(--warn,#B7791F)}
+.fi-err{margin:0;color:var(--bad);font-size:13.5px;min-height:1.2em}
+.fi-acts{padding:14px 24px;border-top:1px solid var(--line);margin:0;background:var(--card)}
+.fi-acts .left{margin-right:auto}
+.ficha-lock{display:flex;gap:18px;align-items:flex-start;padding:28px;border:1px solid var(--gold);background:linear-gradient(135deg,#fff 0%,#FBF6E6 100%)}
+.ficha-lock[hidden]{display:none}
+.ficha-lock .fl-ic{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--ink);color:var(--gold)}
+.ficha-lock .fl-ic svg{width:26px;height:26px}
+.ficha-lock small{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A6D12;font-weight:700}
+.ficha-lock h3{margin:4px 0 8px;font-size:22px}.ficha-lock p{margin:0 0 16px;color:var(--muted);line-height:1.55;max-width:62ch}
+.view.ficha-pend .kpis,.view.ficha-pend .out,.view.ficha-pend #variants{display:none}
+.view.ficha-pend .quick .btn{opacity:.55}
+@media (max-width:640px){.fi-g2,.fi-g3{grid-template-columns:1fr 1fr}.fi-head,.fi-body,.fi-acts{padding-left:16px;padding-right:16px}.fi-steps{gap:4px;flex-wrap:nowrap}.fi-steps li{font-size:0;padding:3px;flex:none}.fi-steps li.on{font-size:12px;padding-right:10px}.ficha-lock{flex-direction:column;padding:20px}.fi-drop{flex-direction:column;align-items:flex-start}}
