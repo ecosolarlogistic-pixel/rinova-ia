@@ -81,8 +81,39 @@
     casa: { n: 'Casa', use: 'res', unitsLabel: null },
     deptos: { n: 'Departamentos', use: 'res', unitsLabel: 'Departamentos por piso', unitsMax: 8 },
     comercial: { n: 'Centro comercial', use: 'com', unitsLabel: 'Locales por piso', unitsMax: 24 },
-    bodega: { n: 'Bodega', use: 'ind', unitsLabel: 'Andenes de carga', unitsMax: 12 }
+    bodega: { n: 'Bodega', use: 'ind', unitsLabel: 'Andenes de carga', unitsMax: 12 },
+    iglesia: { n: 'Iglesia', use: 'com', unitsLabel: 'Capillas laterales', unitsMax: 12 },
+    hotel: { n: 'Hotel', use: 'com', unitsLabel: 'Habitaciones por piso', unitsMax: 40 }
   };
+  /* Tipos propios que agrega el usuario («Otro / agregar tipo»): cada uno se planea como uno de los tipos base
+     (programa, estructura, instalaciones y costos) y en pantalla y láminas se muestra con su propio nombre.
+     El proyecto guarda p.type = tipo base y p.tipoPropio = { id, n }. La lista vive en el navegador. */
+  var TKEY = 'rinova.tiposPropios';
+  function tiposPropios() {
+    var L = [];
+    try { L = JSON.parse(localStorage.getItem(TKEY) || '[]'); } catch (e) { }
+    return (Array.isArray(L) ? L : []).filter(function (t) { return t && t.id && t.n && TIPOS[t.base]; });
+  }
+  function slugTipo(n) { return 'x-' + String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
+  function agregarTipo(n, base) {
+    n = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 40); if (!n || !TIPOS[base]) return null;
+    var L = tiposPropios(), id = slugTipo(n), t = L.filter(function (x) { return x.id === id; })[0];
+    if (t) { t.n = n; t.base = base; } else { t = { id: id, n: n, base: base }; L.push(t); }
+    try { localStorage.setItem(TKEY, JSON.stringify(L)); } catch (e) { }
+    return t;
+  }
+  function quitarTipo(id) { try { localStorage.setItem(TKEY, JSON.stringify(tiposPropios().filter(function (x) { return x.id !== id; }))); } catch (e) { } }
+  // Nombre del tipo de inmueble para mostrar (el propio si el usuario lo agregó)
+  function tipoNombre(p) { return p && p.tipoPropio && p.tipoPropio.n ? String(p.tipoPropio.n) : (TIPOS[p && p.type] || TIPOS.casa).n; }
+  // Opciones del select de tipo: base + iglesia/hotel + propios (+ «Otro / agregar tipo…» si se pide)
+  function tipoOptions(withAdd) {
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var h = Object.keys(TIPOS).map(function (k) { return '<option value="' + k + '">' + esc(TIPOS[k].n) + '</option>'; }).join('');
+    var L = tiposPropios();
+    if (L.length) h += '<optgroup label="Tus tipos">' + L.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.n) + '</option>'; }).join('') + '</optgroup>';
+    if (withAdd) h += '<option value="__nuevo">Otro / agregar tipo…</option>';
+    return h;
+  }
   var DISTRIBUCION = {
     abierto: 'Concepto abierto (sala, comedor y cocina integrados)',
     tradicional: 'Tradicional (espacios separados)',
@@ -293,6 +324,33 @@
         if (c === 1 || (F === 1 && c === 0)) L2.back.push(R('Administración', 14, 'ofi'));
         if (c === F - 1 && F > 1) L2.front.push(R('Food court', 1, 'com', { flex: true, w: 1.8 }));
       }
+    } else if (t === 'iglesia') {
+      // Templo: atrio y nártex al frente, nave con capillas laterales, presbiterio al fondo; coro alto y campanario arriba
+      var g0 = lv[0], caps = Math.max(0, Math.min(12, p.units | 0)), fp = Math.max(300, (p.front || 18) * (p.depth || 30) * 0.75), sc = function (a, k) { return Math.round(Math.max(a, fp * k)); };
+      g0.front.push(R('Nártex / vestíbulo', sc(30, 0.035), 'circ'), R('Nave principal', 1, 'com', { flex: true, w: 12 }));
+      for (i = 0; i < caps; i++) g0[i % 2 ? 'back' : 'front'].push(R('Capilla lateral ' + (i + 1), sc(12, 0.018), 'com', { id: 'capilla-' + (i + 1) }));
+      g0.back.push(R('Presbiterio y altar', 1, 'com', { flex: true, w: 2 }), R('Sacristía', sc(18, 0.016), 'ofi'), R('Capilla del Santísimo', sc(24, 0.025), 'com'), R('Oficina parroquial', sc(14, 0.01), 'ofi'),
+        R('Sanitarios', Math.max(1, baths) * 5 + half * 2.5, 'bano'), R('Bodega litúrgica', 8, 'serv'));
+      if (F > 1) g0.back.push(R('Escalera al coro', 9, 'circ'));
+      for (var q = 1; q < F; q++) {
+        if (q === 1) lv[q].front.push(R('Coro alto', 1, 'com', { flex: true, w: 1.5 }));
+        lv[q].back.push(R('Escalera', 9, 'circ'));
+        if (q === F - 1 && F > 2) lv[q].front.push(R('Campanario', 16, 'serv'));
+        else if (q > 1) lv[q].front.push(R('Cuarto de campanas', 12, 'serv'));
+        if (q === 1) lv[q].back.push(R('Sala de catequesis', 30, 'soc'));
+      }
+    } else if (t === 'hotel') {
+      // Hotel: lobby, restaurante y servicios en planta baja; habitaciones con baño en las plantas altas
+      var h0 = lv[0], hab = Math.max(1, Math.min(40, p.units | 0));
+      h0.front.push(R('Lobby y recepción', 1, 'soc', { flex: true, w: 1.6 }), R('Restaurante', 1, 'com', { flex: true, w: 1.4 }));
+      h0.back.push(R('Escalera y elevadores', 26, 'circ'), R('Cocina', 30, 'serv'), R('Administración', 18, 'ofi'), R('Sanitarios públicos', Math.max(1, baths) * 5 + half * 2.5, 'bano'),
+        R('Lavandería y blancos', 18, 'serv'), R('Cuarto de máquinas', 14, 'serv'));
+      if (park > 0) h0.front.push(R('Estacionamiento', 1, 'coch', { cars: park, flex: true }));
+      if (F === 1) for (i = 0; i < hab; i++) h0[i % 2 ? 'back' : 'front'].push(R('Habitación ' + (101 + i), 28, 'rec', { unit: true, id: 'hab-' + (101 + i) }));
+      for (var hv = 1; hv < F; hv++) {
+        lv[hv].back.push(R('Escalera y elevadores', 26, 'circ'), R('Pasillo', 1, 'circ', { flex: true, w: 0.6 + hab * 0.04 }), R('Cuarto de blancos', 6, 'serv'));
+        for (i = 0; i < hab; i++) lv[hv][i % 2 ? 'back' : 'front'].push(R('Habitación ' + ((hv + 1) * 100 + i + 1), 28, 'rec', { unit: true, id: 'hab-' + ((hv + 1) * 100 + i + 1) }));
+      }
     } else { // bodega
       var b0 = lv[0];
       b0.front.push(R('Nave de almacenamiento', 1, 'alm', { flex: true, w: 4 }));
@@ -315,6 +373,8 @@
     if (t === 'casa') return area > 250 ? 3 : area > 120 ? 2 : 1;
     if (t === 'deptos') { var u = Math.max(1, p.units) * Math.max(1, p.floors - 1); var big = deptoArea(p) > 120; return Math.ceil(u * (big ? 2 : 1) + u * 0.1); }
     if (t === 'comercial') return Math.ceil(area / 40);
+    if (t === 'iglesia') return Math.ceil(area / 60);
+    if (t === 'hotel') return Math.ceil(Math.max(1, p.units) * Math.max(1, p.floors - 1) * 0.5 + area / 400);
     return Math.max(2, Math.ceil(area / 150));
   }
 
@@ -356,6 +416,8 @@
       else if (p.floors >= 4) pItems.push(it('warn', 'Con 4 niveles el elevador no siempre es obligatorio, pero eleva el valor de venta y la accesibilidad.'));
     }
     if (p.type === 'comercial') pItems.push(it('ok', p.units + ' locales por piso con pasillo comercial y ancla en planta baja; la tienda ancla debe ubicarse al fondo para generar recorrido frente a los locales.'));
+    if (p.type === 'iglesia') pItems.push(it('ok', 'Templo con nave, presbiterio, sacristía y ' + Math.max(0, p.units | 0) + ' capillas laterales; prever salidas de emergencia según aforo (≈ 1 persona por m² de nave) y accesibilidad con rampa en el atrio.'));
+    if (p.type === 'hotel') pItems.push(it('ok', Math.max(1, p.units) * Math.max(1, p.floors - 1) + ' habitaciones de ~28 m² con baño; con más de 3 niveles se requiere elevador y escalera de emergencia protegida.'));
     if (p.type === 'bodega') {
       pItems.push(it(p.units >= Math.ceil(r.footprint / 600) ? 'ok' : 'warn', p.units + ' andenes para ' + nf0.format(r.footprint) + ' m² de nave. La práctica es un andén por cada 500–700 m².'));
       pItems.push(it(p.floors <= 2 ? 'ok' : 'warn', p.floors <= 2 ? 'Altura libre recomendada: 9–12 m para rack selectivo.' : 'Las bodegas de más de dos niveles complican la logística; considerar mezzanines en lugar de pisos completos.'));
@@ -437,6 +499,8 @@
     if (p.type === 'casa') m = 140 + a * 1.6;
     else if (p.type === 'deptos') m = Math.max(1, p.units) * Math.max(1, p.floors - 1) * 210 + 350;
     else if (p.type === 'comercial') m = a * 5.5;
+    else if (p.type === 'hotel') m = a * 4.2;
+    else if (p.type === 'iglesia') m = a * 1.1;
     else m = a * 2.2;
     if (r.city && r.city.lat < 23 && p.finish === 'pre') m *= 1.2; // clima cálido con aire acondicionado
     gardenItems(p).forEach(function (g) { if (g.k === 'alberca') m += 270; else if (g.k === 'chapoteadero') m += 90; else if (g.k === 'jacuzziExt') m += 150; else if (g.k === 'fuente' || g.k === 'espejo') m += 45; });
@@ -501,7 +565,7 @@
   function nf(v) { return (Math.round(v * 100) / 100).toLocaleString('es-MX', { maximumFractionDigits: 2 }); }
 
   window.RinovaProyecto = {
-    ESTADOS: ESTADOS, TIPOS: TIPOS, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
+    ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
     FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, deptoArea: deptoArea, minFor: minFor

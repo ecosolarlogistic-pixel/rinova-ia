@@ -189,6 +189,7 @@
   }
   var SHORT = { 'Rec. principal': 'Rec. 1', 'Medio baño': '½ B', 'Lavado': 'Lav.', 'Estancia · comedor · cocina': 'Estancia' };
   function unitRooms(p) {
+    if (p.type === 'hotel') return [{ n: 'Recámara', a: 19, k: 'rec', id: 'h-rec' }, { n: 'Baño', a: 5.5, k: 'bano', id: 'h-bano' }, { n: 'Clóset', a: 2.5, k: 'serv', id: 'h-closet' }];
     return PR.deptoRooms(p.beds, p.baths, p.halfBaths, p.layout, p).map(function (r) {
       var renamed = p.rooms && p.rooms[r.id] && p.rooms[r.id].n;
       var n = renamed ? r.n : SHORT[r.n] || r.n.replace(/^Recámara (\d+)$/, 'Rec. $1').replace(/^Baño principal$/, 'Baño');
@@ -551,7 +552,7 @@
     for (var h = -r.D * s; h < r.W * s; h += 10) o.push('<line x1="' + f(Math.max(bx, bx + h)) + '" y1="' + f(by + (h < 0 ? -h : 0)) + '" x2="' + f(Math.min(bx + r.W * s, bx + h + r.D * s)) + '" y2="' + f(by + Math.min(r.D * s, r.W * s - h)) + '"/>');
     o.push('</g>');
     if (r.energy && r.energy.layout) o.push(pvSvg(r.energy.layout, function (m) { return f(bx + m * s); }, function (m) { return f(by + m * s); }, s, 0.55));
-    o.push('<text x="' + f(bx + r.W * s / 2) + '" y="' + f(by + r.D * s / 2) + '" text-anchor="middle" font-size="14" font-weight="800" fill="' + INK + '">' + esc(PR.TIPOS[p.type].n.toUpperCase()) + '</text>');
+    o.push('<text x="' + f(bx + r.W * s / 2) + '" y="' + f(by + r.D * s / 2) + '" text-anchor="middle" font-size="14" font-weight="800" fill="' + INK + '">' + esc(PR.tipoNombre(p).toUpperCase()) + '</text>');
     o.push('<text x="' + f(bx + r.W * s / 2) + '" y="' + f(by + r.D * s / 2 + 18) + '" text-anchor="middle" font-size="11" fill="' + MUTED + '">' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' · desplante ' + n1(r.footprint) + ' m²</text>');
     if (yard) o.push(gardenSvg(yard, function (m) { return f(x0 + m * s); }, function (m) { return f(by - m * s); }, s));
     // estacionamiento en el remetimiento frontal
@@ -649,10 +650,14 @@
   }
   function heights(p) {
     var hs = [], i;
-    for (i = 0; i < p.floors; i++) hs.push(p.type === 'bodega' ? (i === 0 ? 9 : 3.5) : p.type === 'comercial' ? 4.5 : i === 0 ? 3.2 : 3.0);
+    for (i = 0; i < p.floors; i++) hs.push(p.type === 'bodega' ? (i === 0 ? 9 : 3.5) : p.type === 'comercial' ? 4.5 : p.type === 'iglesia' ? (i === 0 ? 12 : 4.5) : p.type === 'hotel' ? (i === 0 ? 4.5 : 3.2) : i === 0 ? 3.2 : 3.0);
     return { hs: hs, total: hs.reduce(function (a, b) { return a + b; }, 0) + 1.0 };
   }
 
+  function fdSheet(d) {
+    var svg = d.render().replace('<svg ', '<svg x="30" y="20" width="' + (VW - 60) + '" height="' + (VH - TB - 40) + '" preserveAspectRatio="xMidYMid meet" ');
+    return svg;
+  }
   function fxSheet(fx) {
     var svg = fx.render().replace('<svg ', '<svg x="40" y="30" width="' + (VW - 80) + '" height="' + (VH - TB - 60) + '" preserveAspectRatio="xMidYMid meet" ');
     return svg + '<text x="60" y="' + (VH - TB - 14) + '" font-size="11" fill="' + MUTED + '"><tspan font-weight="700" fill="' + INK + '">FACHADA MEJORADA</tspan>  ·  Render de anteproyecto, estilo ' + esc(fx.name.toLowerCase()) + '</text>';
@@ -754,10 +759,11 @@
     if (opts.croquis) sheets.push({ code: 'A-00', name: 'Croquis de referencia', kind: 'img', render: function () { return frame(sketchSheet(ctx), meta('A-00', 'Croquis de referencia', 'Base para el anteproyecto')); } });
     sheets.push({ code: 'A-01', name: 'Planta de conjunto', kind: 'site', render: function () { return frame(siteSheet(ctx), meta('A-01', 'Planta de conjunto', 'Terreno ' + n1(p.front * p.depth) + ' m²')); } });
     levels.forEach(function (lv, i) {
-      sheets.push({ code: 'A-' + String(2 + i).padStart(2, '0'), name: 'Arquitectónica · ' + lvName(i), kind: 'plan', level: i, render: function (layers) { var c = 'A-' + String(2 + i).padStart(2, '0'); return frame(planSheet(ctx, i, layers || { arq: true, cot: true }), meta(c, 'Planta arquitectónica · ' + lvName(i), PR.TIPOS[p.type].n + ' · ' + n1(r.footprint) + ' m² por planta')); } });
+      sheets.push({ code: 'A-' + String(2 + i).padStart(2, '0'), name: 'Arquitectónica · ' + lvName(i), kind: 'plan', level: i, render: function (layers) { var c = 'A-' + String(2 + i).padStart(2, '0'); return frame(planSheet(ctx, i, layers || { arq: true, cot: true }), meta(c, 'Planta arquitectónica · ' + lvName(i), PR.tipoNombre(p) + ' · ' + n1(r.footprint) + ' m² por planta')); } });
     });
     var nA = 2 + levels.length;
     sheets.push({ code: 'A-' + String(nA).padStart(2, '0'), name: 'Fachada principal', kind: 'elev', render: function () { return frame(facadeSheet(ctx), meta('A-' + String(nA).padStart(2, '0'), 'Fachada principal', 'Alzado sur / a calle')); } });
+    if (opts.fachadaDetalle) sheets.push({ code: 'A-FD', name: 'Fachada principal detallada', kind: 'elev', render: function () { return frame(fdSheet(opts.fachadaDetalle), meta('A-FD', 'Fachada principal detallada', 'Desarrollada desde foto · ' + opts.fachadaDetalle.name)); } });
     if (opts.fachadaFoto) sheets.push({ code: 'R-00', name: 'Fachada existente', kind: 'img', render: function () { return frame(photoSheet(opts.fachadaFoto), meta('R-00', 'Fachada existente', 'Base para la mejora de fachada')); } });
     if (opts.fachada) sheets.push({ code: 'R-01', name: 'Fachada mejorada', kind: 'render', render: function () { return frame(fxSheet(opts.fachada), meta('R-01', 'Fachada mejorada · render', 'Estilo ' + opts.fachada.name.toLowerCase())); } });
     sheets.push({ code: 'A-' + String(nA + 1).padStart(2, '0'), name: 'Corte longitudinal', kind: 'sect', render: function () { return frame(sectionSheet(ctx), meta('A-' + String(nA + 1).padStart(2, '0'), 'Corte longitudinal A-A\'', 'Niveles y alturas')); } });

@@ -181,7 +181,7 @@
   var A = {
     resumen: function (p, r) {
       var f = obraFigures(obraState(), r);
-      return '<b>' + esc(p.name) + '</b>: ' + (p.use === 'com' ? 'edificio comercial' : 'residencia') + ' de ' + p.floors + ' niveles, estilo ' + E.styleName[p.style] + ' en ' + esc(r.city.name) + '.' +
+      return '<b>' + esc(p.name) + '</b>: ' + (window.RinovaProyecto && window.RinovaProyecto.tipoNombre ? window.RinovaProyecto.tipoNombre(p).toLowerCase() : p.use === 'com' ? 'edificio comercial' : 'residencia') + ' de ' + p.floors + ' niveles, estilo ' + E.styleName[p.style] + ' en ' + esc(r.city.name) + '.' +
         '<ul><li>' + E.nf0.format(r.area) + ' m² construidos · ' + E.money(r.unit) + ' por m²</li><li>Presupuesto estimado: ' + E.money(r.total) + '</li>' +
         '<li>Estructura: uso máximo ' + E.pct(r.worst) + ' (' + (E.stateOf(r.worst) === 'bad' ? 'no cumple' : E.stateOf(r.worst) === 'warn' ? 'al límite' : 'cumple') + ')</li>' +
         '<li>Obra: ' + Math.round(f.phys * 100) + ' % de avance físico, semana ' + f.week + '</li></ul>';

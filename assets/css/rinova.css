@@ -225,3 +225,8 @@ dialog.ex-dlg{width:min(1040px,calc(100% - 24px));max-height:calc(100dvh - 24px)
   .ex-ft .btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){.ex-load span,.ex-log li::before{animation:none}}
+
+/* Tipo de inmueble propio («Otro / agregar tipo») */
+.tipo-del{justify-self:start;font-size:12.5px;padding:2px 0}
+.tipo-nuevo{display:grid;gap:10px;margin-top:4px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--paper)}
+.tipo-nuevo-acts{display:flex;gap:8px;flex-wrap:wrap}

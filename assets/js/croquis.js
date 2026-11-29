@@ -40,7 +40,8 @@
     analyze: function (datos) { return call('analisis', { datos: datos }).then(function (j) { return { texto: j.texto, meta: 'Dictamen de RINOVAIA AI' + (j.modelo ? ' · ' + j.modelo : '') }; }); },
     readSketch: function (file) { return call('croquis', { archivo: file }, 150000); },
     readPlan: function (file) { return call('plano', { archivo: file }, 170000); },
-    readFacade: function (file) { return call('fachada', { archivo: file }, 150000); }
+    readFacade: function (file) { return call('fachada', { archivo: file }, 150000); },
+    readFacadeDetail: function (file) { return call('fachada_detallada', { archivo: file }, 170000); }
   };
 
   /* ---------- Carga del archivo ---------- */
