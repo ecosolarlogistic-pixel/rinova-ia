@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261218">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261219">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -495,6 +495,27 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 }
 .fx-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .fx-top .btn{min-width:240px}
+.fd{margin-top:16px;display:grid;gap:14px}
+.fd-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.fd-head>div{flex:1 1 320px;min-width:0}
+.fd-head h4{margin:0}
+.fd-view{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:stretch}
+.fd-photo{position:relative;margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--mist);min-height:180px}
+.fd-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.fd-photo figcaption{position:absolute;top:10px;left:10px}
+.fd-draw{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff;aspect-ratio:8/5}
+.fd-draw svg{display:block;width:100%;height:100%}
+.fd-acts{flex-wrap:wrap}
+.fd-modo{grid-template-columns:repeat(2,1fr);min-width:150px}
+.fd-modo button{padding:6px 12px}
+.fd-desc{margin:0}
+.fd-rows{display:grid;gap:8px;margin-top:10px}
+.fd-row{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr));gap:6px;align-items:end;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.fd-row>b{align-self:center;text-align:center;color:var(--gold-ink)}
+.fd-row .field label{font-size:11px}
+.fd-row .chks{grid-column:2/-1;display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
+.fd-row-acts{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:900px){.fd-view{grid-template-columns:1fr}.fd-photo{max-height:240px}.fd-row{grid-template-columns:24px repeat(3,minmax(0,1fr))}.fd-row .chks{grid-column:1/-1}}
 .fx-file{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#FFFDF6}
 .fx-file img{width:64px;height:48px;object-fit:cover;border-radius:8px;background:var(--mist)}
 .fx-file b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -658,7 +679,14 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
               <div class="cq-cur" id="cqCurrent" hidden><span>Croquis: <b id="cqCurName"></b></span><button type="button" class="btn-text" id="cqRemove">Quitar</button></div>
             </div>
             <div class="field"><label for="pType">Tipo de inmueble</label>
-              <select class="input" id="pType"><option value="casa">Casa</option><option value="deptos">Departamentos</option><option value="comercial">Centro comercial</option><option value="bodega">Bodega</option></select>
+              <select class="input" id="pType"><option value="casa">Casa</option><option value="deptos">Departamentos</option><option value="comercial">Centro comercial</option><option value="bodega">Bodega</option><option value="iglesia">Iglesia</option><option value="hotel">Hotel</option><option value="__nuevo">Otro / agregar tipo…</option></select>
+              <button type="button" class="btn-text tipo-del" id="pTypeDel" hidden>Quitar este tipo de la lista</button>
+              <div class="tipo-nuevo" id="pTypeNew" hidden>
+                <div class="field"><label for="pTypeName">Nombre del tipo</label><input class="input" id="pTypeName" maxlength="40" placeholder="Ej. Escuela, Hospital, Capilla, Oficinas" autocomplete="off"></div>
+                <div class="field"><label for="pTypeBase">Se planea como</label><select class="input" id="pTypeBase"><option value="comercial">Centro comercial (locales y áreas públicas)</option><option value="hotel">Hotel (cuartos por piso)</option><option value="iglesia">Iglesia (nave y espacios de reunión)</option><option value="deptos">Departamentos (unidades por piso)</option><option value="casa">Casa (vivienda)</option><option value="bodega">Bodega (nave industrial)</option></select></div>
+                <p class="hint" style="margin:0">El nuevo tipo usa el programa, la estructura y los costos del tipo base, y aparece con su nombre en el proyecto y en las láminas.</p>
+                <div class="tipo-nuevo-acts"><button type="button" class="btn btn-gold btn-sm" id="pTypeAdd">Agregar tipo</button><button type="button" class="btn btn-ghost btn-sm" id="pTypeCancel">Cancelar</button></div>
+              </div>
             </div>
             <div class="row">
               <div class="field"><label for="pState">Estado</label><select class="input" id="pState"></select></div>
@@ -666,8 +694,8 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
             </div>
             <p class="hint" id="locHint"></p>
             <div class="row">
-              <div class="field"><label for="pFront">Frente (m)</label><input class="input num" id="pFront" type="number" min="8" max="40" step="0.5" value="18"></div>
-              <div class="field"><label for="pDepth">Fondo (m)</label><input class="input num" id="pDepth" type="number" min="10" max="40" step="0.5" value="22"></div>
+              <div class="field"><label for="pFront">Frente (m)</label><input class="input num" id="pFront" type="number" min="8" max="120" step="0.5" value="18"></div>
+              <div class="field"><label for="pDepth">Fondo (m)</label><input class="input num" id="pDepth" type="number" min="10" max="120" step="0.5" value="22"></div>
             </div>
             <div class="range"><div class="lb"><label for="pFloors">Número de pisos</label><output id="oFloors">3</output></div><input type="range" id="pFloors" min="1" max="8" value="3"></div>
             <div class="row3">
@@ -677,7 +705,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
             </div>
             <div class="row">
               <div class="field"><label for="pParking" title="Cajones de estacionamiento">Estacionamiento</label><input class="input num" id="pParking" type="number" min="0" max="400" step="1" inputmode="numeric"></div>
-              <div class="field" id="fUnits" hidden><label for="pUnits" id="lUnits">Unidades por piso</label><input class="input num" id="pUnits" type="number" min="1" max="24" step="1" inputmode="numeric"></div>
+              <div class="field" id="fUnits" hidden><label for="pUnits" id="lUnits">Unidades por piso</label><input class="input num" id="pUnits" type="number" min="0" max="40" step="1" inputmode="numeric"></div>
             </div>
             <div class="field" id="fLayout"><label for="pLayout">Distribución</label>
               <select class="input" id="pLayout"><option value="abierto">Concepto abierto</option><option value="tradicional">Tradicional (espacios separados)</option><option value="rec-pb">Con recámara en planta baja</option><option value="planta-libre">Planta libre</option></select>
@@ -836,6 +864,37 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
                       <fieldset><legend>Elementos</legend><div class="fx-opts" id="fxOpts"></div></fieldset>
                     </form>
                   </div>
+                  <section class="panel fd" id="fdBox" aria-labelledby="fdTitle">
+                    <div class="fd-head">
+                      <div>
+                        <h4 id="fdTitle">Fachada detallada desde una foto real</h4>
+                        <p class="note" style="margin:4px 0 0">Sube la foto de una construcción existente (iglesia, hotel, edificio histórico…). RINOVAIA lee sus torres, cuerpos, remates, vanos, rosetón y portada, y dibuja el alzado detallado con cotas, ejes y niveles para desarrollar los planos.</p>
+                      </div>
+                      <label class="btn btn-gold" for="fdUp" id="fdUpBtn"><svg><use href="#i-up"/></svg><span>Subir foto de construcción</span></label>
+                      <input type="file" id="fdUp" accept="image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp" class="sr">
+                    </div>
+                    <div id="fdBody" hidden>
+                      <div class="fd-view">
+                        <figure class="fd-photo"><img id="fdImg" alt=""><figcaption class="chip">Foto de referencia</figcaption></figure>
+                        <div class="fd-draw" id="fdDraw"></div>
+                      </div>
+                      <div class="fx-acts fd-acts">
+                        <div class="seg fd-modo" role="group" aria-label="Tipo de dibujo" id="fdModo"><button type="button" data-v="color" aria-pressed="true">Color</button><button type="button" data-v="linea" aria-pressed="false">Línea</button></div>
+                        <label class="lay"><input type="checkbox" id="fdCotas" checked> Cotas y niveles</label>
+                        <button type="button" class="btn btn-ghost btn-sm" id="fdPng"><svg><use href="#i-down"/></svg>Imagen PNG</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="fdSvg"><svg><use href="#i-down"/></svg>SVG para CAD</button>
+                        <button type="button" class="btn btn-gold btn-sm" id="fdApply"><svg><use href="#i-plano"/></svg>Desarrollar planos con esta fachada</button>
+                        <button type="button" class="btn btn-text btn-sm" id="fdDel">Quitar</button>
+                      </div>
+                      <p class="note fd-desc" id="fdDesc"></p>
+                      <ol class="fx-legend" id="fdLegend" aria-label="Elementos de la fachada detallada"></ol>
+                      <details class="fx-ref" id="fdEdit">
+                        <summary>Corregir la lectura <small>medidas, cuerpos, remates y vanos</small></summary>
+                        <div class="fx-ref-g" id="fdG"></div>
+                        <div class="fd-rows" id="fdRows"></div>
+                      </details>
+                    </div>
+                  </section>
                   <div class="grid2" style="margin-top:16px">
                     <div class="panel"><h4>Mejoras propuestas</h4><ul class="fx-why" id="fxWhy"></ul></div>
                     <div class="panel"><h4>Costo estimado de la fachada</h4><div class="fx-cost" id="fxCost"></div></div>
@@ -1045,7 +1104,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
       </div>
       <div class="cq-form">
         <span class="chip" id="cqStatus"><span class="dot"></span>Leyendo…</span>
-        <div class="field"><label for="cqType">Tipo de inmueble</label><select class="input" id="cqType"><option value="casa">Casa</option><option value="deptos">Departamentos</option><option value="comercial">Centro comercial</option><option value="bodega">Bodega</option></select></div>
+        <div class="field"><label for="cqType">Tipo de inmueble</label><select class="input" id="cqType"><option value="casa">Casa</option><option value="deptos">Departamentos</option><option value="comercial">Centro comercial</option><option value="bodega">Bodega</option><option value="iglesia">Iglesia</option><option value="hotel">Hotel</option></select></div>
         <div class="row"><div class="field"><label for="cqFront">Frente (m)</label><input class="input num" id="cqFront" type="number" min="4" max="40" step="0.05"></div><div class="field"><label for="cqDepth">Fondo (m)</label><input class="input num" id="cqDepth" type="number" min="4" max="40" step="0.05"></div></div>
         <div class="row3"><div class="field"><label for="cqFloors">Pisos</label><input class="input num" id="cqFloors" type="number" min="1" max="8"></div><div class="field"><label for="cqBeds">Recámaras</label><input class="input num" id="cqBeds" type="number" min="0" max="10"></div><div class="field"><label for="cqParking">Cajones</label><input class="input num" id="cqParking" type="number" min="0" max="400"></div></div>
         <div class="row3"><div class="field"><label for="cqBaths">Baños</label><input class="input num" id="cqBaths" type="number" min="0" max="10"></div><div class="field"><label for="cqHalf">Medios baños</label><input class="input num" id="cqHalf" type="number" min="0" max="6"></div><div class="field"><label for="cqUnits">Unid. / piso</label><input class="input num" id="cqUnits" type="number" min="1" max="24"></div></div>
@@ -1089,25 +1148,27 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261218"></script>
-<script src="assets/js/proyecto.js?v=20261218"></script>
-<script src="assets/js/planos.js?v=20261218"></script>
-<script src="assets/js/fachada.js?v=20261218"></script>
-<script src="assets/js/svg-multiformato.js?v=20261218"></script>
-<script src="assets/js/exportar-plano.js?v=20261218"></script>
-<script src="assets/js/estudio.js?v=20261218"></script>
-<script src="assets/js/visor-pantalla.js?v=20261218"></script>
-<script src="assets/js/render3d.js?v=20261218"></script>
-<script src="assets/js/fachada-ui.js?v=20261218"></script>
-<script src="assets/js/recorrido.js?v=20261218"></script>
-<script src="assets/js/recorrido-ui.js?v=20261218"></script>
-<script src="assets/js/espacios.js?v=20261218"></script>
-<script src="assets/js/lectura-plano.js?v=20261218"></script>
-<script src="assets/js/croquis.js?v=20261218"></script>
-<script src="assets/js/plataforma.js?v=20261218"></script>
+<script src="assets/js/facade.js?v=20261219"></script>
+<script src="assets/js/proyecto.js?v=20261219"></script>
+<script src="assets/js/planos.js?v=20261219"></script>
+<script src="assets/js/fachada.js?v=20261219"></script>
+<script src="assets/js/svg-multiformato.js?v=20261219"></script>
+<script src="assets/js/exportar-plano.js?v=20261219"></script>
+<script src="assets/js/estudio.js?v=20261219"></script>
+<script src="assets/js/visor-pantalla.js?v=20261219"></script>
+<script src="assets/js/render3d.js?v=20261219"></script>
+<script src="assets/js/fachada-ui.js?v=20261219"></script>
+<script src="assets/js/fachada-detalle.js?v=20261219"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261219"></script>
+<script src="assets/js/recorrido.js?v=20261219"></script>
+<script src="assets/js/recorrido-ui.js?v=20261219"></script>
+<script src="assets/js/espacios.js?v=20261219"></script>
+<script src="assets/js/lectura-plano.js?v=20261219"></script>
+<script src="assets/js/croquis.js?v=20261219"></script>
+<script src="assets/js/plataforma.js?v=20261219"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261218"></script>
-<script src="assets/js/nube.js?v=20261218"></script>
-<script src="pwa.js?v=20261218" defer></script>
+<script src="assets/js/sesion.js?v=20261219"></script>
+<script src="assets/js/nube.js?v=20261219"></script>
+<script src="pwa.js?v=20261219" defer></script>
 </body>
 </html>

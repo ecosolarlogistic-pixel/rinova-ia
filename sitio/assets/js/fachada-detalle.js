@@ -1,0 +1,462 @@
+/* RINOVAIA — Fachada detallada desde la foto de una construcción real.
+   El usuario sube la foto de un edificio existente (iglesia, hotel, edificio histórico…). Se lee su composición
+   en «cuerpos» verticales de izquierda a derecha (torres, naves, alas, cuerpo central) con su altura, remate
+   (aguja, hastial, cúpula, frontón, campanario), niveles, vanos (ojival, medio punto, recto), rosetón y portal,
+   y se dibuja un alzado detallado con cotas, ejes y niveles para desarrollar los planos del proyecto.
+   Sin IA la lectura la hace el navegador (perfil contra el cielo, colores y vanos); con la función rinova-ia
+   desplegada (acción «fachada_detallada») Claude la afina. Todo se puede corregir a mano. */
+(function (global) {
+  'use strict';
+
+  var ESTILOS = {
+    neogotico: { n: 'Neogótico', d: 'Arcos ojivales, rosetón, agujas, pináculos y contrafuertes', vano: 'ojival' },
+    neoclasico: { n: 'Neoclásico', d: 'Simetría, pilastras, frontón triangular y cúpula', vano: 'medio_punto' },
+    colonial: { n: 'Colonial / barroco', d: 'Cantera, torres campanario con cupulín y portada labrada', vano: 'medio_punto' },
+    moderno: { n: 'Contemporáneo', d: 'Volúmenes limpios, ventanales y remates planos', vano: 'recto' },
+    artdeco: { n: 'Art déco', d: 'Escalonamientos verticales, franjas y remates escalonados', vano: 'recto' }
+  };
+  var REMATES = { plano: 'Plano / pretil', hastial: 'Hastial (piñón triangular)', aguja: 'Torre con aguja', campanario: 'Campanario con cupulín', cupula: 'Cúpula', fronton: 'Frontón', piramide: 'Cubierta a cuatro aguas', escalonado: 'Escalonado' };
+  var VANOS = { ojival: 'Ojival (arco apuntado)', medio_punto: 'Medio punto', recto: 'Recto / adintelado' };
+  var TIPOS_OK = ['casa', 'deptos', 'comercial', 'bodega', 'iglesia', 'hotel'];
+
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function f(n) { return (Math.round(n * 10) / 10).toString(); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function isHex(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c); }
+  function clamp(v, a, b, d) { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : d; }
+  function shade(hex, pct) {
+    var n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { v = pct < 0 ? v * (1 + pct / 100) : v + (255 - v) * pct / 100; return Math.max(0, Math.min(255, Math.round(v))); });
+    return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+  }
+  function nm(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+
+  /* ---------- Normalización ---------- */
+  function normCuerpo(c, est) {
+    c = Object.assign({}, c || {});
+    return {
+      ancho: Math.max(0.02, +c.ancho || 0.2),
+      alto: clamp(c.alto, 3, 120, 12),
+      mat: c.mat === 'acento' ? 'acento' : 'muro',
+      niveles: Math.round(clamp(c.niveles, 1, 30, 2)),
+      vanos: Math.round(clamp(c.vanos, 0, 12, 2)),
+      vano: VANOS[c.vano] ? c.vano : ESTILOS[est].vano,
+      remate: REMATES[c.remate] ? c.remate : 'plano',
+      remateAlto: clamp(c.remateAlto, 0, 120, 0),
+      roseton: !!c.roseton, portal: !!c.portal, reloj: !!c.reloj, torre: !!c.torre || c.remate === 'aguja' || c.remate === 'campanario'
+    };
+  }
+  function normalize(fd) {
+    fd = Object.assign({}, fd || {});
+    fd.estilo = ESTILOS[fd.estilo] ? fd.estilo : 'neogotico';
+    fd.tipo = TIPOS_OK.indexOf(fd.tipo) > -1 ? fd.tipo : 'iglesia';
+    fd.ancho = clamp(fd.ancho, 6, 200, 40);
+    var C = fd.colores || {};
+    fd.colores = {
+      muro: isHex(C.muro) ? C.muro : '#C9C6BF', acento: isHex(C.acento) ? C.acento : '#E6C7C1', moldura: isHex(C.moldura) ? C.moldura : '#ECE8DF',
+      cubierta: isHex(C.cubierta) ? C.cubierta : '#5F6873', vitral: isHex(C.vitral) ? C.vitral : '#2D4767', puerta: isHex(C.puerta) ? C.puerta : '#5B3A22'
+    };
+    var L = (Array.isArray(fd.cuerpos) ? fd.cuerpos : []).filter(Boolean).slice(0, 15).map(function (c) { return normCuerpo(c, fd.estilo); });
+    if (!L.length) L = [normCuerpo({ ancho: 1, alto: 14, niveles: 2, vanos: 3, remate: 'hastial', remateAlto: 6, portal: true, roseton: true }, fd.estilo)];
+    var t = L.reduce(function (a, c) { return a + c.ancho; }, 0);
+    L.forEach(function (c) { c.ancho = Math.round(c.ancho / t * 1000) / 1000; });
+    if (!L.some(function (c) { return c.portal; })) { // el portal va en el cuerpo más ancho cerca del centro
+      var best = 0, bs = -1, x = 0;
+      L.forEach(function (c, i) { var cx = x + c.ancho / 2, sc = c.ancho - Math.abs(cx - 0.5) * 0.8; if (!c.torre && sc > bs) { bs = sc; best = i; } x += c.ancho; });
+      L[best].portal = true;
+    }
+    fd.cuerpos = L;
+    ['contrafuertes', 'pinaculos', 'cruz', 'basamento', 'escalinata', 'balaustrada'].forEach(function (k) { fd[k] = fd[k] === undefined ? defaultsFor(fd.estilo)[k] : !!fd[k]; });
+    fd.descripcion = String(fd.descripcion || '').slice(0, 400);
+    fd.notas = Array.isArray(fd.notas) ? fd.notas.slice(0, 8).map(String) : [];
+    fd.by = fd.by || 'lectura en el navegador';
+    fd.on = fd.on !== false;
+    return fd;
+  }
+  function defaultsFor(est) {
+    var g = est === 'neogotico', c = est === 'colonial', n = est === 'neoclasico';
+    return { contrafuertes: g, pinaculos: g, cruz: g || c, basamento: true, escalinata: g || c || n, balaustrada: n || c };
+  }
+
+  /* ---------- Geometría: cuerpos en metros (x desde la izquierda, y hacia arriba) ---------- */
+  function geom(fd) {
+    var W = fd.ancho, x = 0, out = [];
+    fd.cuerpos.forEach(function (c, i) {
+      var w = c.ancho * W, top = c.alto, apex = top + remH(c, w);
+      out.push(Object.assign({}, c, { i: i, x0: x, x1: x + w, w: w, top: top, apex: apex }));
+      x += w;
+    });
+    out[out.length - 1].x1 = W;
+    return out;
+  }
+  function remH(c, w) {
+    if (c.remate === 'plano') return c.remateAlto || 1.0;
+    if (c.remateAlto > 0) return c.remateAlto;
+    return { hastial: w * 0.45, aguja: w * 2.4, campanario: w * 1.4, cupula: w * 0.9, fronton: w * 0.2, piramide: w * 0.35, escalonado: w * 0.4 }[c.remate] || 1;
+  }
+
+  /* ---------- Dibujo ---------- */
+  function archPath(X, Yb, Wd, Hh, tipo, s) {
+    // X, Yb en px (esquina inferior izquierda), Wd, Hh en px; devuelve un path cerrado
+    var r, ys;
+    if (tipo === 'ojival') { r = Wd * 0.85; var rise = Math.sqrt(r * r - Math.pow(r - Wd / 2, 2)); ys = Yb - Math.max(Hh - rise, Hh * 0.35);
+      return 'M' + f(X) + ' ' + f(Yb) + 'V' + f(ys) + 'A' + f(r) + ' ' + f(r) + ' 0 0 1 ' + f(X + Wd / 2) + ' ' + f(ys - rise) + 'A' + f(r) + ' ' + f(r) + ' 0 0 1 ' + f(X + Wd) + ' ' + f(ys) + 'V' + f(Yb) + 'Z'; }
+    if (tipo === 'medio_punto') { r = Wd / 2; ys = Yb - Math.max(Hh - r, Hh * 0.3);
+      return 'M' + f(X) + ' ' + f(Yb) + 'V' + f(ys) + 'A' + f(r) + ' ' + f(r) + ' 0 0 1 ' + f(X + Wd) + ' ' + f(ys) + 'V' + f(Yb) + 'Z'; }
+    return 'M' + f(X) + ' ' + f(Yb) + 'V' + f(Yb - Hh) + 'H' + f(X + Wd) + 'V' + f(Yb) + 'Z';
+  }
+
+  function svg(fd, opts) {
+    fd = normalize(fd); opts = opts || {};
+    var VW = opts.width || 1600, VH = opts.height || 1000, line = opts.modo === 'linea', cot = opts.cotas !== false, id = opts.id || 'fd';
+    var G = geom(fd), W = fd.ancho, Hmax = Math.max.apply(null, G.map(function (c) { return c.apex; })) + (fd.cruz ? 2.2 : 0.6);
+    var mL = cot ? 120 : 40, mR = cot ? 230 : 40, mT = cot ? 70 : 30, mB = cot ? 150 : 50;
+    var s = Math.min((VW - mL - mR) / W, (VH - mT - mB) / Hmax), ox = mL + ((VW - mL - mR) - W * s) / 2, oy = VH - mB;
+    function X(x) { return ox + x * s; } function Y(y) { return oy - y * s; }
+    var C = fd.colores, INK = '#1E2430', THIN = line ? '#3A4352' : 'rgba(30,36,48,.55)', SW = Math.max(0.6, s * 0.035);
+    function fill(c) { return line ? '#FFFFFF' : c; }
+    var muro = function (c) { return fill(c.mat === 'acento' ? C.acento : C.muro); };
+    var o = [], marks = [];
+    o.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + VW + ' ' + VH + '" font-family="Inter, Arial, sans-serif" role="img" aria-label="Fachada principal detallada">');
+    o.push('<defs><linearGradient id="' + id + 'sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFD7EE"/><stop offset="1" stop-color="#F3F6F9"/></linearGradient>' +
+      '<linearGradient id="' + id + 'gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + shade(C.vitral, 18) + '"/><stop offset="1" stop-color="' + shade(C.vitral, -25) + '"/></linearGradient>' +
+      '<pattern id="' + id + 'hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9AA3AF" stroke-width=".7"/></pattern></defs>');
+    o.push('<rect width="' + VW + '" height="' + VH + '" fill="' + (line ? '#FFFFFF' : 'url(#' + id + 'sky)') + '"/>');
+    // Terreno
+    o.push('<rect x="0" y="' + f(oy) + '" width="' + VW + '" height="' + f(VH - oy) + '" fill="' + (line ? '#FFFFFF' : '#D9D6CF') + '"/>');
+    o.push('<line x1="' + f(X(-2)) + '" y1="' + f(oy) + '" x2="' + f(X(W + 2)) + '" y2="' + f(oy) + '" stroke="' + INK + '" stroke-width="' + f(SW * 2.2) + '"/>');
+    if (line) o.push('<rect x="' + f(X(-2)) + '" y="' + f(oy) + '" width="' + f((W + 4) * s) + '" height="' + f(Math.min(14, VH - oy - 2)) + '" fill="url(#' + id + 'hx)"/>');
+
+    var vit = line ? '#E9EEF4' : 'url(#' + id + 'gl)', trim = fill(C.moldura), roofC = fill(C.cubierta);
+    function win(xm, yb, wm, hm, tipo, gothic) { // vano en metros
+      var Xp = X(xm), Yb = Y(yb), Wp = wm * s, Hp = hm * s, fr = Math.max(1.2, wm * s * 0.09);
+      o.push('<path d="' + archPath(Xp - fr, Yb, Wp + 2 * fr, Hp + fr, tipo) + '" fill="' + trim + '" stroke="' + THIN + '" stroke-width="' + f(SW) + '"/>');
+      o.push('<path d="' + archPath(Xp, Yb, Wp, Hp, tipo) + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      // Tracería: parteluz y óculo en ojivales anchas; travesaños de plomo en vitral
+      var lead = line ? THIN : 'rgba(255,255,255,.35)';
+      if (Wp > 10) o.push('<line x1="' + f(Xp + Wp / 2) + '" y1="' + f(Yb) + '" x2="' + f(Xp + Wp / 2) + '" y2="' + f(Yb - Hp * (tipo === 'recto' ? 1 : 0.72)) + '" stroke="' + (line ? INK : trim) + '" stroke-width="' + f(Math.max(1, Wp * 0.06)) + '"/>');
+      if (gothic && tipo === 'ojival' && Wp > 16) o.push('<circle cx="' + f(Xp + Wp / 2) + '" cy="' + f(Yb - Hp * 0.8) + '" r="' + f(Wp * 0.16) + '" fill="none" stroke="' + (line ? INK : trim) + '" stroke-width="' + f(Math.max(1, Wp * 0.04)) + '"/>');
+      for (var k = 1; k < 5 && Hp > 30; k++) o.push('<line x1="' + f(Xp + 1) + '" y1="' + f(Yb - Hp * k / 5 * 0.75) + '" x2="' + f(Xp + Wp - 1) + '" y2="' + f(Yb - Hp * k / 5 * 0.75) + '" stroke="' + lead + '" stroke-width=".7"/>');
+    }
+    function roseton(cx, cy, rm) {
+      var R = rm * s, Xc = X(cx), Yc = Y(cy);
+      o.push('<circle cx="' + f(Xc) + '" cy="' + f(Yc) + '" r="' + f(R * 1.12) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      o.push('<circle cx="' + f(Xc) + '" cy="' + f(Yc) + '" r="' + f(R) + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      var sp = line ? INK : trim;
+      for (var k = 0; k < 16; k++) { var a = k / 16 * Math.PI * 2; o.push('<line x1="' + f(Xc + Math.cos(a) * R * 0.28) + '" y1="' + f(Yc + Math.sin(a) * R * 0.28) + '" x2="' + f(Xc + Math.cos(a) * R) + '" y2="' + f(Yc + Math.sin(a) * R) + '" stroke="' + sp + '" stroke-width="' + f(Math.max(0.8, R * 0.035)) + '"/>'); }
+      for (k = 0; k < 8; k++) { var b = (k + 0.5) / 8 * Math.PI * 2; o.push('<circle cx="' + f(Xc + Math.cos(b) * R * 0.66) + '" cy="' + f(Yc + Math.sin(b) * R * 0.66) + '" r="' + f(R * 0.2) + '" fill="none" stroke="' + sp + '" stroke-width="' + f(Math.max(0.8, R * 0.03)) + '"/>'); }
+      o.push('<circle cx="' + f(Xc) + '" cy="' + f(Yc) + '" r="' + f(R * 0.28) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/><circle cx="' + f(Xc) + '" cy="' + f(Yc) + '" r="' + f(R * 0.12) + '" fill="' + vit + '"/>');
+    }
+    function cross(xm, ym, hm) {
+      var c = line ? INK : '#B9975B', t = Math.max(1.5, hm * s * 0.14);
+      o.push('<rect x="' + f(X(xm) - t / 2) + '" y="' + f(Y(ym + hm)) + '" width="' + f(t) + '" height="' + f(hm * s) + '" fill="' + c + '"/><rect x="' + f(X(xm) - hm * s * 0.32) + '" y="' + f(Y(ym + hm * 0.72) - t / 2) + '" width="' + f(hm * s * 0.64) + '" height="' + f(t) + '" fill="' + c + '"/>');
+    }
+    function pinnacle(xm, ym, wm, hm) {
+      var x0 = X(xm - wm / 2), x1 = X(xm + wm / 2), y0 = Y(ym), yb = Y(ym + hm * 0.35), yt = Y(ym + hm);
+      o.push('<path d="M' + f(x0) + ' ' + f(y0) + 'V' + f(yb) + 'L' + f(X(xm)) + ' ' + f(yt) + 'L' + f(x1) + ' ' + f(yb) + 'V' + f(y0) + 'Z" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      for (var k = 1; k < 4; k++) { var yy = ym + hm * (0.35 + 0.65 * k / 4), half = wm / 2 * (1 - k / 4); o.push('<line x1="' + f(X(xm - half) - 2) + '" y1="' + f(Y(yy)) + '" x2="' + f(X(xm - half)) + '" y2="' + f(Y(yy) - 2) + '" stroke="' + INK + '" stroke-width=".7"/><line x1="' + f(X(xm + half) + 2) + '" y1="' + f(Y(yy)) + '" x2="' + f(X(xm + half)) + '" y2="' + f(Y(yy) - 2) + '" stroke="' + INK + '" stroke-width=".7"/>'); }
+    }
+    var gothic = fd.estilo === 'neogotico', classic = fd.estilo === 'neoclasico' || fd.estilo === 'colonial';
+
+    // 1) Remates detrás (cubiertas) y cuerpos
+    G.slice().sort(function (a, b) { return (a.torre ? 1 : 0) - (b.torre ? 1 : 0); }).forEach(function (c) {
+      var x0 = c.x0, x1 = c.x1, w = c.w, top = c.top, rh = c.apex - top, cx = (x0 + x1) / 2;
+      // Muro
+      o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top)) + '" width="' + f(w * s) + '" height="' + f(top * s) + '" fill="' + muro(c) + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+      if (!line) o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top)) + '" width="' + f(Math.min(w * s * 0.08, 10)) + '" height="' + f(top * s) + '" fill="rgba(0,0,0,.06)"/>');
+      // Sillares (cantera) en modo color: hiladas finas
+      if (!line && s > 6) for (var yy = 0.6; yy < top; yy += 0.6) o.push('<line x1="' + f(X(x0)) + '" y1="' + f(Y(yy)) + '" x2="' + f(X(x1)) + '" y2="' + f(Y(yy)) + '" stroke="rgba(0,0,0,.05)" stroke-width=".6"/>');
+      // Remate
+      var mc = muro(c);
+      if (c.remate === 'hastial') {
+        o.push('<path d="M' + f(X(x0)) + ' ' + f(Y(top)) + 'L' + f(X(cx)) + ' ' + f(Y(top + rh)) + 'L' + f(X(x1)) + ' ' + f(Y(top)) + 'Z" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        o.push('<path d="M' + f(X(x0 - 0.2)) + ' ' + f(Y(top)) + 'L' + f(X(cx)) + ' ' + f(Y(top + rh + 0.35)) + 'L' + f(X(x1 + 0.2)) + ' ' + f(Y(top)) + '" fill="none" stroke="' + (line ? THIN : trim) + '" stroke-width="' + f(line ? Math.max(1.5, 0.12 * s) : Math.max(2, 0.35 * s)) + '"/>');
+        if (gothic) { var n = Math.max(3, Math.round(w / 1.6)); for (var k = 1; k < n; k++) { var tt = k / n, px = x0 + (cx - x0) * tt * 2, py = top + rh * (tt <= 0.5 ? tt * 2 : (1 - tt) * 2); if (tt > 0.5) px = x1 - (x1 - cx) * (1 - tt) * 2; o.push('<circle cx="' + f(X(px)) + '" cy="' + f(Y(py + 0.35) - 2) + '" r="' + f(Math.max(1.2, 0.18 * s)) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width=".6"/>'); } }
+        if (fd.cruz) cross(cx, top + rh + 0.3, Math.min(2.4, rh * 0.25 + 1));
+        if (rh > 3 && !c.roseton) o.push('<circle cx="' + f(X(cx)) + '" cy="' + f(Y(top + rh * 0.38)) + '" r="' + f(Math.min(w * 0.08, rh * 0.18) * s) + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      } else if (c.remate === 'fronton') {
+        o.push('<rect x="' + f(X(x0 - 0.3)) + '" y="' + f(Y(top + 0.5)) + '" width="' + f((w + 0.6) * s) + '" height="' + f(0.5 * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        o.push('<path d="M' + f(X(x0 - 0.3)) + ' ' + f(Y(top + 0.5)) + 'L' + f(X(cx)) + ' ' + f(Y(top + 0.5 + rh)) + 'L' + f(X(x1 + 0.3)) + ' ' + f(Y(top + 0.5)) + 'Z" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        o.push('<path d="M' + f(X(x0 + 0.6)) + ' ' + f(Y(top + 0.8)) + 'L' + f(X(cx)) + ' ' + f(Y(top + 0.5 + rh - 0.4)) + 'L' + f(X(x1 - 0.6)) + ' ' + f(Y(top + 0.8)) + 'Z" fill="' + mc + '" stroke="' + THIN + '" stroke-width="' + f(SW) + '"/>');
+        if (fd.cruz) cross(cx, top + 0.5 + rh, 1.8);
+      } else if (c.remate === 'aguja' || c.remate === 'campanario') {
+        // Cuerpo de campanas: más angosto, con vanos altos
+        var bw = w * 0.86, bx = cx - bw / 2, bh = c.remate === 'aguja' ? rh * 0.32 : rh * 0.5;
+        o.push('<rect x="' + f(X(bx)) + '" y="' + f(Y(top + bh)) + '" width="' + f(bw * s) + '" height="' + f(bh * s) + '" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        var nb = bw > 6 ? 2 : 1, ow = Math.min(bw / (nb + 1), 2.2);
+        for (k = 0; k < nb; k++) { var wx = bx + bw * (k + 1) / (nb + 1) - ow / 2; o.push('<path d="' + archPath(X(wx), Y(top + bh * 0.12), ow * s, bh * 0.72 * s, c.remate === 'aguja' ? 'ojival' : 'medio_punto') + '" fill="' + (line ? '#FFFFFF' : '#2A2F38') + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>'); }
+        o.push('<rect x="' + f(X(bx - 0.25)) + '" y="' + f(Y(top + bh + 0.35)) + '" width="' + f((bw + 0.5) * s) + '" height="' + f(0.35 * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        var y2 = top + bh + 0.35;
+        if (c.remate === 'aguja') {
+          var aw = bw * 0.74, ah = rh - bh - 0.35;
+          o.push('<path d="M' + f(X(cx - aw / 2)) + ' ' + f(Y(y2)) + 'L' + f(X(cx)) + ' ' + f(Y(y2 + ah)) + 'L' + f(X(cx + aw / 2)) + ' ' + f(Y(y2)) + 'Z" fill="' + roofC + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+          o.push('<line x1="' + f(X(cx)) + '" y1="' + f(Y(y2)) + '" x2="' + f(X(cx)) + '" y2="' + f(Y(y2 + ah)) + '" stroke="' + (line ? THIN : 'rgba(255,255,255,.25)') + '" stroke-width="1"/>');
+          for (k = 1; k < 7; k++) { var ty = y2 + ah * k / 7, th = aw / 2 * (1 - k / 7); o.push('<line x1="' + f(X(cx - th)) + '" y1="' + f(Y(ty)) + '" x2="' + f(X(cx + th)) + '" y2="' + f(Y(ty)) + '" stroke="' + (line ? THIN : 'rgba(0,0,0,.18)') + '" stroke-width=".7"/>'); }
+          if (fd.pinaculos) { pinnacle(bx + 0.3, y2, 0.7, Math.min(4, ah * 0.3)); pinnacle(bx + bw - 0.3, y2, 0.7, Math.min(4, ah * 0.3)); }
+          if (fd.cruz) cross(cx, y2 + ah, 1.6);
+        } else {
+          var ch = rh - bh - 0.35, cw = bw * 0.7;
+          o.push('<path d="M' + f(X(cx - cw / 2)) + ' ' + f(Y(y2)) + 'A' + f(cw / 2 * s) + ' ' + f(ch * 0.75 * s) + ' 0 0 1 ' + f(X(cx + cw / 2)) + ' ' + f(Y(y2)) + 'Z" fill="' + roofC + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+          o.push('<rect x="' + f(X(cx - cw * 0.09)) + '" y="' + f(Y(y2 + ch * 0.95)) + '" width="' + f(cw * 0.18 * s) + '" height="' + f(ch * 0.22 * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+          if (fd.cruz) cross(cx, y2 + ch * 0.95, 1.4);
+        }
+      } else if (c.remate === 'cupula') {
+        var dw = w * 0.62, dh = rh * 0.3, dr = rh - dh;
+        o.push('<rect x="' + f(X(cx - dw / 2)) + '" y="' + f(Y(top + dh)) + '" width="' + f(dw * s) + '" height="' + f(dh * s) + '" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        for (k = 0; k < 4; k++) o.push('<path d="' + archPath(X(cx - dw / 2 + dw * (k + 0.5) / 4 - 0.4), Y(top + dh * 0.18), 0.8 * s, dh * 0.6 * s, 'medio_punto') + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        o.push('<path d="M' + f(X(cx - dw / 2 - 0.3)) + ' ' + f(Y(top + dh)) + 'A' + f((dw / 2 + 0.3) * s) + ' ' + f(dr * 0.78 * s) + ' 0 0 1 ' + f(X(cx + dw / 2 + 0.3)) + ' ' + f(Y(top + dh)) + 'Z" fill="' + roofC + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        for (k = 1; k < 6; k++) { var ex = dw / 2 * Math.cos(Math.PI * k / 6); o.push('<path d="M' + f(X(cx + ex)) + ' ' + f(Y(top + dh)) + 'Q' + f(X(cx + ex * 0.4)) + ' ' + f(Y(top + dh + dr * 0.7)) + ' ' + f(X(cx)) + ' ' + f(Y(top + dh + dr * 0.78)) + '" fill="none" stroke="' + (line ? THIN : 'rgba(255,255,255,.22)') + '" stroke-width=".8"/>'); }
+        o.push('<rect x="' + f(X(cx - dw * 0.07)) + '" y="' + f(Y(top + dh + dr * 0.98)) + '" width="' + f(dw * 0.14 * s) + '" height="' + f(dr * 0.22 * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        if (fd.cruz) cross(cx, top + dh + dr * 0.98, 1.5);
+      } else if (c.remate === 'piramide') {
+        o.push('<path d="M' + f(X(x0 - 0.3)) + ' ' + f(Y(top)) + 'L' + f(X(cx - w * 0.12)) + ' ' + f(Y(top + rh)) + 'H' + f(X(cx + w * 0.12)) + 'L' + f(X(x1 + 0.3)) + ' ' + f(Y(top)) + 'Z" fill="' + roofC + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+      } else if (c.remate === 'escalonado') {
+        for (k = 0; k < 3; k++) { var sw2 = w * (0.8 - k * 0.22); o.push('<rect x="' + f(X(cx - sw2 / 2)) + '" y="' + f(Y(top + rh * (k + 1) / 3)) + '" width="' + f(sw2 * s) + '" height="' + f(rh / 3 * s) + '" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.2) + '"/>'); }
+      } else { // plano: pretil con balaustrada o almenado
+        o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top + rh)) + '" width="' + f(w * s) + '" height="' + f(rh * s) + '" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        if (fd.balaustrada) for (var bxx = x0 + 0.4; bxx < x1 - 0.2; bxx += 0.45) o.push('<line x1="' + f(X(bxx)) + '" y1="' + f(Y(top + 0.15)) + '" x2="' + f(X(bxx)) + '" y2="' + f(Y(top + rh - 0.2)) + '" stroke="' + THIN + '" stroke-width="' + f(Math.max(1, 0.12 * s)) + '"/>');
+      }
+      // Cornisa y molduras (impostas) por nivel
+      o.push('<rect x="' + f(X(x0 - 0.25)) + '" y="' + f(Y(top)) + '" width="' + f((w + 0.5) * s) + '" height="' + f(Math.max(2, 0.45 * s)) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      var lh = top / c.niveles;
+      for (k = 1; k < c.niveles; k++) o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(lh * k + 0.15)) + '" width="' + f(w * s) + '" height="' + f(Math.max(1.5, 0.3 * s)) + '" fill="' + trim + '" stroke="' + THIN + '" stroke-width="' + f(SW * 0.8) + '"/>');
+      // Basamento
+      if (fd.basamento) o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(1.1)) + '" width="' + f(w * s) + '" height="' + f(1.1 * s) + '" fill="' + (line ? 'url(#' + id + 'hx)' : shade(C.moldura, -12)) + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      // Vanos por nivel
+      for (var lv = 0; lv < c.niveles; lv++) {
+        var yb0 = lv * lh, nV = c.vanos, ros = c.roseton && lv === c.niveles - 1, portal = c.portal && lv === 0;
+        if (portal) { drawPortal(c, x0, w, Math.min(lh, Math.max(5, lh))); continue; }
+        if (ros) {
+          var rr = Math.min(w * 0.3, lh * 0.4); roseton(cx, yb0 + lh * 0.52, rr);
+          // ventanas angostas a los lados del rosetón si caben
+          if (w - 2.6 * rr > 3) { var sw3 = Math.min(1.2, (w - 2.6 * rr) / 4); win(x0 + (w - 2.2 * rr) / 4 - sw3 / 2, yb0 + lh * 0.2, sw3, lh * 0.6, c.vano, gothic); win(x1 - (w - 2.2 * rr) / 4 - sw3 / 2, yb0 + lh * 0.2, sw3, lh * 0.6, c.vano, gothic); }
+          continue;
+        }
+        if (!nV) continue;
+        var cell = w / nV, vw = Math.min(cell * (c.vano === 'recto' ? 0.62 : 0.52), c.vano === 'recto' ? 3.2 : 3.6), vh = lh * (c.vano === 'recto' ? 0.56 : 0.7);
+        if (lv === 0 && fd.basamento) vh = Math.min(vh, lh - 1.6);
+        var vy = yb0 + (lh - vh) * (c.vano === 'recto' ? 0.5 : 0.42) + (lv === 0 && fd.basamento ? 0.6 : 0);
+        for (k = 0; k < nV; k++) win(x0 + cell * (k + 0.5) - vw / 2, vy, vw, vh, c.vano, gothic);
+      }
+      if (c.reloj) { var rc = Math.min(w * 0.22, 1.4); o.push('<circle cx="' + f(X(cx)) + '" cy="' + f(Y(top - rc - 0.8)) + '" r="' + f(rc * s) + '" fill="#F7F4EC" stroke="' + INK + '" stroke-width="' + f(SW * 1.2) + '"/><line x1="' + f(X(cx)) + '" y1="' + f(Y(top - rc - 0.8)) + '" x2="' + f(X(cx)) + '" y2="' + f(Y(top - 0.8 - rc * 0.3)) + '" stroke="' + INK + '" stroke-width="1.4"/><line x1="' + f(X(cx)) + '" y1="' + f(Y(top - rc - 0.8)) + '" x2="' + f(X(cx + rc * 0.5)) + '" y2="' + f(Y(top - rc - 0.8)) + '" stroke="' + INK + '" stroke-width="1.4"/>'); }
+    });
+    // Contrafuertes con pináculo en cada encuentro de cuerpos y en los extremos
+    if (fd.contrafuertes) {
+      var xs = [0].concat(G.map(function (c) { return c.x1; }));
+      xs.forEach(function (xb, i) {
+        var hL = i > 0 ? G[i - 1].top : 0, hR = i < G.length ? G[i].top : 0, hb = Math.max(hL, hR), bw2 = Math.min(0.9, W * 0.018);
+        if (!hb) return;
+        var xm = Math.max(bw2 / 2, Math.min(W - bw2 / 2, xb));
+        o.push('<rect x="' + f(X(xm - bw2 / 2)) + '" y="' + f(Y(hb * 0.92)) + '" width="' + f(bw2 * s) + '" height="' + f(hb * 0.92 * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        for (var k2 = 1; k2 < 4; k2++) o.push('<line x1="' + f(X(xm - bw2 / 2)) + '" y1="' + f(Y(hb * 0.92 * k2 / 4)) + '" x2="' + f(X(xm + bw2 / 2)) + '" y2="' + f(Y(hb * 0.92 * k2 / 4 + 0.3)) + '" stroke="' + INK + '" stroke-width=".8"/>');
+        if (fd.pinaculos) pinnacle(xm, hb * 0.92, bw2 * 1.1, Math.min(4.5, hb * 0.28));
+      });
+    }
+    function drawPortal(c, x0, w, lh) {
+      var cx = x0 + w / 2, n = w > 12 ? 3 : 1, gw = Math.min(w * (n === 3 ? 0.3 : 0.5), 5.2), gh = Math.min(lh * 0.86, gw * 1.9 + 1);
+      for (var k = 0; k < n; k++) {
+        var big = n === 1 || k === 1, ww = big ? gw : gw * 0.72, hh = big ? gh : gh * 0.8, px = n === 1 ? cx : x0 + w * (k === 0 ? 0.2 : k === 1 ? 0.5 : 0.8), tipo = c.vano === 'recto' && !classic ? 'recto' : gothic ? 'ojival' : 'medio_punto';
+        var by = fd.escalinata ? 0.6 : 0;
+        // Arquivoltas (3 arcos concéntricos)
+        for (var a = 3; a >= 1; a--) o.push('<path d="' + archPath(X(px - ww / 2 - a * 0.28), Y(by), (ww + a * 0.56) * s, (hh + a * 0.3) * s, tipo) + '" fill="' + (a % 2 ? trim : shade(fd.colores.moldura, -8)) + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        o.push('<path d="' + archPath(X(px - ww / 2), Y(by), ww * s, hh * s, tipo) + '" fill="' + fill(fd.colores.puerta) + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
+        // Tímpano y hojas de la puerta
+        var tyY = by + hh * (tipo === 'recto' ? 0.78 : 0.66);
+        o.push('<line x1="' + f(X(px - ww / 2)) + '" y1="' + f(Y(tyY)) + '" x2="' + f(X(px + ww / 2)) + '" y2="' + f(Y(tyY)) + '" stroke="' + (line ? INK : trim) + '" stroke-width="' + f(Math.max(1.5, 0.2 * s)) + '"/>');
+        o.push('<line x1="' + f(X(px)) + '" y1="' + f(Y(by)) + '" x2="' + f(X(px)) + '" y2="' + f(Y(tyY)) + '" stroke="' + (line ? INK : 'rgba(0,0,0,.45)') + '" stroke-width="' + f(Math.max(1, 0.08 * s)) + '"/>');
+        if (tipo !== 'recto') o.push('<path d="' + archPath(X(px - ww * 0.3), Y(tyY + 0.2), ww * 0.6 * s, (hh * 0.3) * s, tipo) + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>');
+        if (gothic && big) { // gablete sobre el portal principal
+          var gy = by + hh + 1.0;
+          o.push('<path d="M' + f(X(px - ww / 2 - 1)) + ' ' + f(Y(gy)) + 'L' + f(X(px)) + ' ' + f(Y(gy + Math.min(ww * 0.6, Math.max(0.8, lh - gy - 0.4)))) + 'L' + f(X(px + ww / 2 + 1)) + ' ' + f(Y(gy)) + '" fill="none" stroke="' + (line ? THIN : trim) + '" stroke-width="' + f(line ? Math.max(1.2, 0.1 * s) : Math.max(2, 0.3 * s)) + '"/>');
+          if (fd.pinaculos) { pinnacle(px - ww / 2 - 1.1, gy - 0.6, 0.5, 2.4); pinnacle(px + ww / 2 + 1.1, gy - 0.6, 0.5, 2.4); }
+        }
+        if (classic && big) { // frontón sobre la portada
+          var fy = by + hh + 0.8;
+          o.push('<path d="M' + f(X(px - ww / 2 - 0.9)) + ' ' + f(Y(fy)) + 'L' + f(X(px)) + ' ' + f(Y(fy + ww * 0.28)) + 'L' + f(X(px + ww / 2 + 0.9)) + ' ' + f(Y(fy)) + 'Z" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+          [-1, 1].forEach(function (sg) { o.push('<rect x="' + f(X(px + sg * (ww / 2 + 0.75) - 0.25)) + '" y="' + f(Y(fy)) + '" width="' + f(0.5 * s) + '" height="' + f((fy - by) * s) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>'); });
+        }
+      }
+      if (fd.escalinata) for (var st = 0; st < 3; st++) o.push('<rect x="' + f(X(cx - w * 0.42 - (2 - st) * 0.35)) + '" y="' + f(Y(0.2 * (st + 1))) + '" width="' + f((w * 0.84 + (2 - st) * 0.7) * s) + '" height="' + f(0.2 * s) + '" fill="' + (line ? '#FFFFFF' : shade(fd.colores.moldura, -4)) + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>');
+    }
+
+    // 2) Cotas, ejes y niveles
+    if (cot) {
+      var DIM = '#34507A', fs = 12;
+      // Ejes en cada encuentro de cuerpos
+      var ex = [0].concat(G.map(function (c) { return c.x1; }));
+      ex.forEach(function (xb, i) {
+        var L = String.fromCharCode(65 + i);
+        o.push('<line x1="' + f(X(xb)) + '" y1="' + f(mT - 18) + '" x2="' + f(X(xb)) + '" y2="' + f(oy + 8) + '" stroke="' + DIM + '" stroke-width=".7" stroke-dasharray="14 4 2 4" opacity=".55"/>');
+        o.push('<circle cx="' + f(X(xb)) + '" cy="' + f(mT - 34) + '" r="13" fill="#fff" stroke="' + DIM + '" stroke-width="1.2"/><text x="' + f(X(xb)) + '" y="' + f(mT - 30) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + DIM + '">' + L + '</text>');
+      });
+      // Cotas horizontales: por cuerpo y total
+      function hdim(xa, xb, y, txt) {
+        o.push('<g stroke="' + DIM + '" stroke-width="1"><line x1="' + f(X(xa)) + '" y1="' + f(y) + '" x2="' + f(X(xb)) + '" y2="' + f(y) + '"/><line x1="' + f(X(xa) - 4) + '" y1="' + f(y + 4) + '" x2="' + f(X(xa) + 4) + '" y2="' + f(y - 4) + '"/><line x1="' + f(X(xb) - 4) + '" y1="' + f(y + 4) + '" x2="' + f(X(xb) + 4) + '" y2="' + f(y - 4) + '"/></g>');
+        if ((xb - xa) * s > 30) o.push('<text x="' + f((X(xa) + X(xb)) / 2) + '" y="' + f(y - 5) + '" text-anchor="middle" font-size="' + fs + '" fill="' + DIM + '">' + nm(xb - xa) + '</text>');
+      }
+      G.forEach(function (c) { hdim(c.x0, c.x1, oy + 36, nm(c.w)); });
+      hdim(0, W, oy + 66, nm(W));
+      // Niveles (N+) a la derecha: piso, entrepisos del cuerpo principal, cornisas y remates
+      var lvls = [{ y: 0, t: 'N ±0.00 NPT' }], main = G.filter(function (c) { return c.portal; })[0] || G[0];
+      for (var k = 1; k < main.niveles; k++) lvls.push({ y: main.top / main.niveles * k, t: 'N +' + nm(main.top / main.niveles * k) + ' entrepiso' });
+      G.forEach(function (c) { lvls.push({ y: c.top, t: 'N +' + nm(c.top) + ' cornisa ' + String.fromCharCode(65 + c.i) + '-' + String.fromCharCode(66 + c.i) }); if (c.apex - c.top > 1.2) lvls.push({ y: c.apex, t: 'N +' + nm(c.apex) + ' ' + (REMATES[c.remate] || '').split(' ')[0].toLowerCase() + ' ' + String.fromCharCode(65 + c.i) + '-' + String.fromCharCode(66 + c.i) }); });
+      lvls.sort(function (a, b) { return a.y - b.y; });
+      var seen = [], xr = X(W) + 22;
+      lvls.forEach(function (l) {
+        if (seen.some(function (v) { return Math.abs(v - l.y) * s < 13; })) return; seen.push(l.y);
+        o.push('<line x1="' + f(X(W) + 4) + '" y1="' + f(Y(l.y)) + '" x2="' + f(xr + 8) + '" y2="' + f(Y(l.y)) + '" stroke="' + DIM + '" stroke-width=".8" stroke-dasharray="3 3"/>');
+        o.push('<path d="M' + f(xr + 8) + ' ' + f(Y(l.y)) + 'l-5 -7h10z" fill="' + DIM + '"/><text x="' + f(xr + 16) + '" y="' + f(Y(l.y) + 4) + '" font-size="11" fill="' + DIM + '">' + esc(l.t) + '</text>');
+      });
+      // Altura total a la izquierda
+      var hx = X(0) - 34, apex = Math.max.apply(null, G.map(function (c) { return c.apex; }));
+      o.push('<g stroke="' + DIM + '" stroke-width="1"><line x1="' + f(hx) + '" y1="' + f(Y(0)) + '" x2="' + f(hx) + '" y2="' + f(Y(apex)) + '"/><line x1="' + f(hx - 4) + '" y1="' + f(Y(0) + 4) + '" x2="' + f(hx + 4) + '" y2="' + f(Y(0) - 4) + '"/><line x1="' + f(hx - 4) + '" y1="' + f(Y(apex) + 4) + '" x2="' + f(hx + 4) + '" y2="' + f(Y(apex) - 4) + '"/></g>');
+      o.push('<text transform="translate(' + f(hx - 7) + ' ' + f(Y(apex / 2)) + ') rotate(-90)" text-anchor="middle" font-size="' + fs + '" fill="' + DIM + '">altura total ' + nm(apex) + ' m</text>');
+      // Escala gráfica
+      var sb = W > 60 ? 10 : 5, sx = mL, sy = VH - 40;
+      o.push('<g font-size="10" fill="' + INK + '">');
+      for (k = 0; k < 4; k++) o.push('<rect x="' + f(sx + k * sb / 4 * s) + '" y="' + sy + '" width="' + f(sb / 4 * s) + '" height="6" fill="' + (k % 2 ? '#fff' : INK) + '" stroke="' + INK + '" stroke-width=".8"/>');
+      o.push('<text x="' + sx + '" y="' + (sy + 20) + '">0</text><text x="' + f(sx + sb * s) + '" y="' + (sy + 20) + '" text-anchor="middle">' + sb + ' m</text></g>');
+      o.push('<text x="' + f(sx + sb * s + 40) + '" y="' + (sy + 6) + '" font-size="12" fill="' + INK + '"><tspan font-weight="700">FACHADA PRINCIPAL DETALLADA</tspan>  ·  ' + esc(ESTILOS[fd.estilo].n) + ' · frente ' + nm(W) + ' m · ' + G.length + ' cuerpos · cotas en metros</text>');
+    }
+    o.push('</svg>');
+    // Elementos señalados (para la leyenda)
+    var torres = G.filter(function (c) { return c.remate === 'aguja' || c.remate === 'campanario'; }).length;
+    if (torres) marks.push(torres + (torres > 1 ? ' torres' : ' torre') + ' con ' + (G.some(function (c) { return c.remate === 'aguja'; }) ? 'aguja' : 'campanario y cupulín'));
+    if (G.some(function (c) { return c.remate === 'hastial'; })) marks.push('Hastiales (piñones triangulares) sobre los cuerpos');
+    if (G.some(function (c) { return c.roseton; })) marks.push('Rosetón con tracería radial');
+    if (G.some(function (c) { return c.remate === 'cupula'; })) marks.push('Cúpula sobre tambor con linternilla');
+    marks.push('Portada con arquivoltas' + (gothic ? ' y gablete' : classic ? ' y frontón' : ''));
+    marks.push('Vanos ' + G.map(function (c) { return VANOS[c.vano].split(' ')[0].toLowerCase(); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' y ') + ' con molduras');
+    if (fd.contrafuertes) marks.push('Contrafuertes' + (fd.pinaculos ? ' rematados con pináculos' : ''));
+    if (fd.basamento) marks.push('Basamento de cantera');
+    return { svg: o.join(''), marks: marks, alto: Math.max.apply(null, G.map(function (c) { return c.apex; })), cuerpos: G };
+  }
+
+  /* ---------- Lectura en el navegador ----------
+     Perfil del edificio contra el cielo (columna por columna), cuerpos por cambios de altura, forma del remate,
+     colores dominantes (muro y acento) y vanos oscuros por cuerpo. Es una primera aproximación: la IA la afina. */
+  function hex(c) { return '#' + c.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+  function fromCanvas(canvas, hint) {
+    hint = hint || {};
+    var k = Math.min(1, 260 / Math.max(canvas.width, canvas.height)), w = Math.max(16, Math.round(canvas.width * k)), h = Math.max(16, Math.round(canvas.height * k));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d'); g.drawImage(canvas, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, n = w * h, x, y, i;
+    var R = new Float32Array(n), Gc = new Float32Array(n), B = new Float32Array(n);
+    for (i = 0; i < n; i++) { R[i] = d[i * 4]; Gc[i] = d[i * 4 + 1]; B[i] = d[i * 4 + 2]; }
+    function L(i) { return (Math.max(R[i], Gc[i], B[i]) + Math.min(R[i], Gc[i], B[i])) / 2; }
+    function sat(i) { return Math.max(R[i], Gc[i], B[i]) - Math.min(R[i], Gc[i], B[i]); }
+    function skyish(i) { var l = L(i), sa = sat(i); return (B[i] > R[i] + 12 && B[i] >= Gc[i] - 4 && l > 90) || (l > 205 && sa < 30) || (Gc[i] > R[i] + 10 && Gc[i] > B[i] + 6); }
+    // Cielo (y vegetación) conectado al borde superior
+    var sky = new Uint8Array(n), st = [], top = new Int32Array(w);
+    for (x = 0; x < w; x++) if (skyish(x)) { sky[x] = 1; st.push(x); }
+    while (st.length) {
+      var q = st.pop(), qx = q % w, qy = (q / w) | 0;
+      [[qx - 1, qy], [qx + 1, qy], [qx, qy - 1], [qx, qy + 1]].forEach(function (pp) {
+        if (pp[0] < 0 || pp[1] < 0 || pp[0] >= w || pp[1] >= h) return; var j = pp[1] * w + pp[0];
+        if (!sky[j] && skyish(j)) { sky[j] = 1; st.push(j); }
+      });
+    }
+    for (x = 0; x < w; x++) { top[x] = h; for (y = 0; y < h; y++) if (!sky[y * w + x]) { top[x] = y; break; } }
+    // Suaviza (postes y cables) con mediana de 5
+    var tm = new Int32Array(w);
+    for (x = 0; x < w; x++) { var a = []; for (var j2 = Math.max(0, x - 2); j2 <= Math.min(w - 1, x + 2); j2++) a.push(top[j2]); a.sort(function (p, q) { return p - q; }); tm[x] = a[a.length >> 1]; }
+    // Color del muro: tonos más frecuentes debajo del perfil
+    var bins = {};
+    for (x = 0; x < w; x++) for (y = tm[x]; y < Math.min(h, tm[x] + (h - tm[x]) * 0.6); y++) { i = y * w + x; if (sky[i]) continue; var l2 = L(i); if (l2 < 70) continue; var key = (R[i] >> 4) + ',' + (Gc[i] >> 4) + ',' + (B[i] >> 4); bins[key] = (bins[key] || 0) + 1; }
+    var keys = Object.keys(bins).sort(function (a, b) { return bins[b] - bins[a]; });
+    function kc(kk) { return kk.split(',').map(function (v) { return (+v << 4) + 8; }); }
+    var c1 = keys.length ? kc(keys[0]) : [200, 198, 192], c2 = null;
+    for (var t = 1; t < Math.min(keys.length, 25); t++) { var cc = kc(keys[t]), dd = Math.abs(cc[0] - c1[0]) + Math.abs(cc[1] - c1[1]) + Math.abs(cc[2] - c1[2]); if (dd > 45 && bins[keys[t]] > bins[keys[0]] * 0.18) { c2 = cc; break; } }
+    // Pie del edificio: última fila con suficiente muro
+    function isWall(i) { return Math.abs(R[i] - c1[0]) + Math.abs(Gc[i] - c1[1]) + Math.abs(B[i] - c1[2]) < 70 || (c2 && Math.abs(R[i] - c2[0]) + Math.abs(Gc[i] - c2[1]) + Math.abs(B[i] - c2[2]) < 60); }
+    var yb = Math.round(h * 0.9);
+    for (y = h - 1; y > h * 0.45; y--) { var nw = 0; for (x = 0; x < w; x++) if (isWall(y * w + x)) nw++; if (nw > w * 0.2) { yb = y; break; } }
+    // Extensión horizontal del edificio
+    var hg = []; for (x = 0; x < w; x++) hg.push(Math.max(0, yb - tm[x]));
+    var hmax = Math.max.apply(null, hg) || 1, xa = 0, xb = w - 1;
+    while (xa < w - 1 && hg[xa] < hmax * 0.22) xa++;
+    while (xb > xa && hg[xb] < hmax * 0.22) xb--;
+    var BW = Math.max(4, xb - xa + 1), prof = hg.slice(xa, xb + 1);
+    var sorted = prof.slice().sort(function (p, q) { return p - q; }), base = sorted[Math.round(sorted.length * 0.3)] || hmax * 0.5;
+    // Tramos elevados (torres, hastiales, cúpulas) sobre la cornisa base
+    var runs = [], cur = null;
+    prof.forEach(function (v, xi) { var up = v > base * 1.16; if (up) { if (!cur) { cur = { a: xi, b: xi }; runs.push(cur); } else cur.b = xi; } else cur = null; });
+    var pinn = 0;
+    runs = runs.filter(function (r) { if (r.b - r.a + 1 < Math.max(2, BW * 0.035)) { pinn++; return false; } return true; });
+    function shape(r) {
+      var seg = prof.slice(r.a, r.b + 1), pk = Math.max.apply(null, seg), ex = pk - base, wd = r.b - r.a + 1;
+      var sh = (seg[Math.round(wd * 0.15)] + seg[Math.round(wd * 0.85) >= wd ? wd - 1 : Math.round(wd * 0.85)]) / 2 - base;
+      var fr = seg.reduce(function (acc, v) { return acc + Math.max(0, v - base); }, 0) / (wd * ex || 1);
+      var rel = sh / (ex || 1);
+      if (rel > 0.7 && fr > 0.75) return ex > wd * 0.9 ? { remate: 'campanario', torre: true } : { remate: 'plano', alto: true };
+      if (ex > wd * 1.3) return { remate: 'aguja', torre: true };
+      if (rel < 0.45) return { remate: 'hastial' };
+      return { remate: fr > 0.62 ? 'cupula' : 'hastial' };
+    }
+    var cuerpos = [], cursor = 0;
+    function addBase(a, b) { if (b - a + 1 < BW * 0.04) { if (cuerpos.length) cuerpos[cuerpos.length - 1].px += b - a + 1; return; } cuerpos.push({ px: b - a + 1, a: a, b: b, remate: 'plano', top: base, apex: base }); }
+    runs.forEach(function (r) {
+      if (r.a > cursor) addBase(cursor, r.a - 1);
+      var sp = shape(r), seg = prof.slice(r.a, r.b + 1), pk = Math.max.apply(null, seg);
+      var wallTop = sp.torre ? (sp.remate === 'aguja' ? base + (pk - base) * 0.38 : base + (pk - base) * 0.55) : sp.alto ? pk - (pk - base) * 0.15 : base;
+      // Un cuerpo más alto y de remate recto en un templo gótico suele ser la nave central con su hastial
+      if (sp.alto && pinn > 2) { sp = { remate: 'hastial' }; wallTop = base + (pk - base) * 0.25; }
+      delete sp.alto;
+      cuerpos.push(Object.assign({ px: r.b - r.a + 1, a: r.a, b: r.b, top: wallTop, apex: pk }, sp));
+      cursor = r.b + 1;
+    });
+    if (cursor < prof.length) addBase(cursor, prof.length - 1);
+    if (!cuerpos.length) cuerpos.push({ px: BW, a: 0, b: BW - 1, remate: 'plano', top: base, apex: base });
+    if (cuerpos.length > 9) cuerpos = cuerpos.slice(0, 9);
+    // Vanos oscuros por cuerpo (columnas con mucha zona oscura en la franja media)
+    function darkCols(cpo) {
+      var cnt = 0, inRun = false, y0 = Math.round(yb - cpo.top * 0.85), y1 = Math.round(yb - cpo.top * 0.15);
+      for (var xx = xa + cpo.a; xx <= xa + cpo.b; xx++) {
+        var nd = 0, nn = 0; for (var yy = Math.max(0, y0); yy < y1; yy++) { var ii = yy * w + xx; if (sky[ii]) continue; nn++; if (L(ii) < Math.min(110, (c1[0] + c1[1] + c1[2]) / 3 - 45)) nd++; }
+        var dk = nn && nd / nn > 0.28; if (dk && !inRun) cnt++; inRun = dk;
+      }
+      return cnt;
+    }
+    // Escala: altura de cornisa estimada por tipo; el ancho sale de la proporción
+    var tipo = hint.tipo && TIPOS_OK.indexOf(hint.tipo) > -1 ? hint.tipo : (runs.some(function (r) { return shape(r).torre; }) || pinn > 2 ? 'iglesia' : 'hotel');
+    var gothic = pinn > 2 || cuerpos.some(function (c) { return c.remate === 'aguja' || c.remate === 'hastial'; });
+    var cornisa = hint.alto || (tipo === 'iglesia' ? 16 : tipo === 'hotel' ? Math.max(9, Math.round(base / BW * 60)) : 10);
+    var mpp = cornisa / (base || 1), ancho = Math.round(BW * mpp);
+    var main = cuerpos.reduce(function (bst, c, ix) { var cx = (c.a + c.b) / 2 / BW, sc = c.px / BW - Math.abs(cx - 0.5); return !c.torre && sc > bst.s ? { s: sc, i: ix } : bst; }, { s: -9, i: 0 }).i;
+    var out = cuerpos.map(function (c, ix) {
+      var top = c.top * mpp, nv = tipo === 'hotel' ? Math.max(2, Math.round(top / 3.3)) : top > 12 ? 2 : 1, dc = darkCols(c);
+      return { ancho: c.px / BW, alto: r2(top), remate: c.remate, remateAlto: r2(Math.max(c.remate === 'plano' ? 1 : 0.5, (c.apex - c.top) * mpp)), niveles: nv, vanos: Math.max(c.torre ? 1 : 1, Math.min(8, dc || Math.round(c.px * mpp / 4.5))),
+        vano: gothic ? 'ojival' : tipo === 'hotel' ? 'recto' : 'medio_punto', portal: ix === main, roseton: gothic && ix === main && c.remate === 'hastial', mat: c2 && !c.torre && ix !== main ? 'acento' : 'muro', torre: !!c.torre };
+    });
+    var colores = { muro: hex(c1), acento: c2 ? hex(c2) : shade(hex(c1), 12) };
+    return normalize({
+      tipo: tipo, estilo: gothic ? 'neogotico' : tipo === 'hotel' ? 'moderno' : 'colonial', ancho: Math.max(8, Math.min(200, ancho)), cuerpos: out, colores: colores,
+      pinaculos: pinn > 2 || gothic, contrafuertes: gothic, by: 'lectura en el navegador',
+      descripcion: 'Lectura automática del perfil: ' + out.length + ' cuerpos, ' + out.filter(function (c) { return c.torre; }).length + ' torre(s); ancho estimado ' + Math.round(ancho) + ' m con cornisa de ' + cornisa + ' m. Corrige medidas y elementos si hace falta.'
+    });
+  }
+
+  /* ---------- Respuesta de RINOVAIA AI → fachada detallada ---------- */
+  function fromAI(L) {
+    if (!L) return null;
+    return normalize({
+      tipo: L.tipo, estilo: L.estilo, ancho: L.ancho_m, descripcion: L.descripcion, notas: L.notas_para_planos,
+      colores: { muro: L.colores && L.colores.muro_hex, acento: L.colores && L.colores.acento_hex, moldura: L.colores && L.colores.moldura_hex, cubierta: L.colores && L.colores.cubierta_hex, vitral: L.colores && L.colores.vitral_hex, puerta: L.colores && L.colores.puerta_hex },
+      contrafuertes: L.contrafuertes, pinaculos: L.pinaculos, cruz: L.cruz, basamento: L.basamento, escalinata: L.escalinata, balaustrada: L.balaustrada,
+      cuerpos: (L.cuerpos || []).map(function (c) { return { ancho: c.ancho, alto: c.alto_cornisa_m, remate: c.remate, remateAlto: c.alto_remate_m, niveles: c.niveles, vanos: c.vanos_por_nivel, vano: c.tipo_vano, roseton: c.roseton, portal: c.portal, reloj: c.reloj, mat: c.acabado, torre: c.torre }; }),
+      by: 'RINOVAIA AI'
+    });
+  }
+
+  /* ---------- Del alzado al proyecto: tipo, frente, niveles y crujías para desarrollar los planos ---------- */
+  function toProject(fd, p) {
+    fd = normalize(fd);
+    var main = fd.cuerpos.filter(function (c) { return c.portal; })[0] || fd.cuerpos[0];
+    var floors = fd.tipo === 'iglesia' ? (fd.cuerpos.some(function (c) { return c.torre; }) ? 3 : 2) : Math.max(1, Math.min(8, main.niveles));
+    var front = Math.min(120, Math.max(8, Math.ceil(fd.ancho + 2))), depth = Math.max(p.depth || 22, Math.min(120, Math.round(fd.tipo === 'iglesia' ? fd.ancho * 1.8 : fd.ancho * 0.8)));
+    var bays = Math.max(3, Math.min(9, fd.cuerpos.length >= 3 ? fd.cuerpos.length : Math.round(fd.ancho / 6)));
+    var style = fd.estilo === 'moderno' || fd.estilo === 'artdeco' ? 'moderno' : fd.estilo === 'neoclasico' ? 'mediterraneo' : 'renacentista';
+    return { type: fd.tipo, front: front, depth: Math.min(120, depth), floors: floors, bays: bays, style: style };
+  }
+
+  global.RinovaFachadaDetalle = { ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom };
+})(window);
