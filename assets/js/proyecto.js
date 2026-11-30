@@ -83,7 +83,21 @@
     comercial: { n: 'Centro comercial', use: 'com', unitsLabel: 'Locales por piso', unitsMax: 24 },
     bodega: { n: 'Bodega', use: 'ind', unitsLabel: 'Andenes de carga', unitsMax: 12 },
     iglesia: { n: 'Iglesia', use: 'com', unitsLabel: 'Capillas laterales', unitsMax: 12 },
-    hotel: { n: 'Hotel', use: 'com', unitsLabel: 'Habitaciones por piso', unitsMax: 40 }
+    hotel: { n: 'Hotel', use: 'com', unitsLabel: 'Habitaciones por piso', unitsMax: 40 },
+    // Tipos con programa propio. costF: factor de costo por m² · alturas: [PB, demás niveles] en m · m2Cajon: m² construidos
+    // por cajón exigido · kwhM2: consumo eléctrico mensual por m² · estilo: estilo de fachada sugerido · lead: nombre en la presentación
+    oficinas: { n: 'Oficinas', use: 'com', unitsLabel: 'Oficinas por piso', unitsMax: 16, unitsMin: 1, costF: 1.08, alturas: [4.2, 3.6], m2Cajon: 30, kwhM2: 4.5, estilo: 'contemporaneo', lead: 'Edificio de oficinas',
+      nota: function (p) { return Math.max(1, p.units) * Math.max(1, p.floors - (p.floors > 1 ? 1 : 0)) + ' oficinas con núcleo de escalera y elevador, sala de juntas y cocineta por piso; prever cuarto de datos (site) y piso técnico o plafón registrable para cableado.'; } },
+    escuela: { n: 'Escuela', use: 'com', unitsLabel: 'Aulas por piso', unitsMax: 16, unitsMin: 2, floorsMax: 4, costF: 1.04, alturas: [3.8, 3.6], m2Cajon: 60, kwhM2: 1.8, estilo: 'contemporaneo', lead: 'Escuela',
+      nota: function (p) { return Math.max(1, p.units) * p.floors + ' aulas de ~56 m² (1.4 m² por alumno), dirección, biblioteca y sanitarios por nivel; la normativa educativa pide escaleras de 1.80 m mínimo, patio cívico y salidas de emergencia.'; } },
+    clinica: { n: 'Clínica / hospital', use: 'com', unitsLabel: 'Consultorios por piso', unitsMax: 30, unitsMin: 2, costF: 1.35, alturas: [4.5, 4.0], m2Cajon: 40, kwhM2: 6.5, estilo: 'contemporaneo', lead: 'Clínica',
+      nota: function (p) { return Math.max(1, p.units) * p.floors + ' consultorios de ~16 m², urgencias, laboratorio, imagenología y farmacia; aplica la NOM-016-SSA3 (infraestructura de hospitales): elevador camillero, pasillos de 2.40 m, planta de emergencia y manejo de RPBI.'; } },
+    restaurante: { n: 'Restaurante', use: 'com', unitsLabel: 'Mesas', unitsMax: 80, unitsMin: 6, floorsMax: 3, costF: 1.12, alturas: [4.0, 3.4], m2Cajon: 10, kwhM2: 9, estilo: 'contemporaneo', lead: 'Restaurante',
+      nota: function (p) { return Math.max(1, p.units) + ' mesas (~' + Math.max(1, p.units) * 4 + ' comensales) con cocina de ~35 % del comedor, cámara fría, lavado de loza y sanitarios separados; prever trampa de grasas, campana con extracción y gas estacionario o natural.'; } },
+    gimnasio: { n: 'Gimnasio', use: 'com', unitsLabel: 'Salones de clases', unitsMax: 8, unitsMin: 1, floorsMax: 3, costF: 1.06, alturas: [5.0, 4.0], m2Cajon: 25, kwhM2: 5, estilo: 'contemporaneo', lead: 'Gimnasio',
+      nota: function (p) { return 'Área de pesas, cardio, ' + Math.max(1, p.units) + ' salón(es) de clases y vestidores con regaderas; la losa del área de pesas se calcula para 500 kg/m² y conviene piso de hule de 15 mm y aislamiento acústico.'; } },
+    mixto: { n: 'Usos mixtos', use: 'com', unitsLabel: 'Departamentos por piso', unitsMax: 8, unitsMin: 1, floorsMin: 2, res: true, porUnidad: true, costF: 1.02, alturas: [4.5, 2.9], estilo: 'contemporaneo', lead: 'Edificio de usos mixtos',
+      nota: function (p) { return 'Comercio en planta baja y ' + Math.max(1, p.units) * Math.max(1, p.floors - 1) + ' departamentos arriba, con accesos separados para vivienda y comercio; el uso de suelo debe permitir habitacional mixto (HM).'; } }
   };
   /* Tipos propios que agrega el usuario («Otro / agregar tipo»): cada uno se planea como uno de los tipos base
      (programa, estructura, instalaciones y costos) y en pantalla y láminas se muestra con su propio nombre.
@@ -105,6 +119,8 @@
   function quitarTipo(id) { try { localStorage.setItem(TKEY, JSON.stringify(tiposPropios().filter(function (x) { return x.id !== id; }))); } catch (e) { } }
   // Nombre del tipo de inmueble para mostrar (el propio si el usuario lo agregó)
   function tipoNombre(p) { return p && p.tipoPropio && p.tipoPropio.n ? String(p.tipoPropio.n) : (TIPOS[p && p.type] || TIPOS.casa).n; }
+  // Opciones de «Se planea como» para un tipo propio: todos los tipos base
+  function tipoBaseOptions() { return Object.keys(TIPOS).map(function (k) { return '<option value="' + k + '">' + TIPOS[k].n + '</option>'; }).join(''); }
   // Opciones del select de tipo: base + iglesia/hotel + propios (+ «Otro / agregar tipo…» si se pide)
   function tipoOptions(withAdd) {
     var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -351,6 +367,76 @@
         lv[hv].back.push(R('Escalera y elevadores', 26, 'circ'), R('Pasillo', 1, 'circ', { flex: true, w: 0.6 + hab * 0.04 }), R('Cuarto de blancos', 6, 'serv'));
         for (i = 0; i < hab; i++) lv[hv][i % 2 ? 'back' : 'front'].push(R('Habitación ' + ((hv + 1) * 100 + i + 1), 28, 'rec', { unit: true, id: 'hab-' + ((hv + 1) * 100 + i + 1) }));
       }
+    } else if (t === 'oficinas') {
+      // Oficinas: vestíbulo y servicios en planta baja; oficinas, sala de juntas y cocineta por piso
+      var o0 = lv[0], nO = Math.max(1, Math.min(16, p.units | 0)), oF = function (k, L4) { for (i = 0; i < nO; i++) L4[i % 2 ? 'back' : 'front'].push(R('Oficina ' + ((k + 1) * 100 + i + 1), 1, 'ofi', { flex: true, w: 1, unit: true })); };
+      o0.front.push(R('Vestíbulo y recepción', 1, 'circ', { flex: true, w: 1.2 }));
+      o0.back.push(R('Escalera y elevador', 22, 'circ'), R('Sanitarios', Math.max(1, baths) * 5 + half * 2.5, 'bano'), R('Cuarto de máquinas', 12, 'serv'), R('Cuarto de datos (site)', 8, 'serv'));
+      if (park > 0) o0.front.push(R('Estacionamiento', 1, 'coch', { cars: park, flex: true }));
+      if (F === 1) { oF(0, o0); o0.back.push(R('Sala de juntas', 24, 'soc'), R('Cocineta', 8, 'serv')); }
+      for (var ov = 1; ov < F; ov++) {
+        lv[ov].back.push(R('Escalera y elevador', 22, 'circ'), R('Pasillo', 8 + nO * 5, 'circ'), R('Sala de juntas', 24, 'soc'), R('Cocineta', 8, 'serv'), R('Sanitarios', Math.max(1, baths) * 5, 'bano'));
+        oF(ov, lv[ov]);
+      }
+    } else if (t === 'escuela') {
+      // Escuela: dirección, biblioteca y servicios en planta baja; aulas en todos los niveles
+      var e0 = lv[0], nA = Math.max(1, Math.min(16, p.units | 0)), aula = function (k, L4) { for (i = 0; i < nA; i++) L4[i % 2 ? 'back' : 'front'].push(R('Aula ' + ((k + 1) * 100 + i + 1), 56, 'soc', { unit: true, id: 'aula-' + ((k + 1) * 100 + i + 1) })); };
+      e0.front.push(R('Vestíbulo', 20, 'circ'), R('Dirección y administración', 30, 'ofi'), R('Sala de maestros', 24, 'ofi'));
+      e0.back.push(R('Biblioteca', 60, 'soc'), R('Cooperativa', 16, 'serv'), R('Sanitarios alumnos', Math.max(2, baths) * 6 + half * 3, 'bano'), R('Bodega e intendencia', 12, 'serv'), R('Pasillo', 12 + nA * 9, 'circ'));
+      if (F > 1) e0.back.push(R('Escalera', 14, 'circ'));
+      aula(0, e0);
+      for (var ev = 1; ev < F; ev++) {
+        lv[ev].back.push(R('Escalera', 14, 'circ'), R('Pasillo', 12 + nA * 9, 'circ'), R('Sanitarios', Math.max(2, baths) * 6, 'bano'));
+        if (ev === F - 1) lv[ev].front.push(R('Laboratorio y cómputo', 60, 'soc'));
+        aula(ev, lv[ev]);
+      }
+    } else if (t === 'clinica') {
+      // Clínica: recepción, urgencias, laboratorio, imagenología y farmacia en planta baja; consultorios y quirófano arriba
+      var c0 = lv[0], nC = Math.max(1, Math.min(30, p.units | 0)), cons = function (k, L4, n) { for (i = 0; i < n; i++) L4[i % 2 ? 'back' : 'front'].push(R('Consultorio ' + ((k + 1) * 100 + i + 1), 16, 'ofi', { unit: true, id: 'cons-' + ((k + 1) * 100 + i + 1) })); };
+      c0.front.push(R('Recepción y sala de espera', 1, 'soc', { flex: true, w: 1.4 }), R('Urgencias', 40, 'com'), R('Farmacia', 20, 'com'));
+      c0.back.push(R('Escalera y elevador camillero', 28, 'circ'), R('Laboratorio clínico', 24, 'serv'), R('Imagenología', 30, 'serv'), R('Sanitarios', Math.max(1, baths) * 5 + half * 2.5, 'bano'),
+        R('Cuarto de máquinas y planta de emergencia', 16, 'serv'), R('RPBI y residuos', 6, 'serv'), R('Pasillo', 14 + nC * 5, 'circ'));
+      if (park > 0) c0.front.push(R('Estacionamiento', 1, 'coch', { cars: park, flex: true }));
+      cons(0, c0, F === 1 ? nC : Math.ceil(nC / 2));
+      for (var cv = 1; cv < F; cv++) {
+        lv[cv].front.push(R('Sala de espera', 1, 'soc', { flex: true, w: 1 }));
+        lv[cv].back.push(R('Escalera y elevador camillero', 28, 'circ'), R('Pasillo', 14 + nC * 5, 'circ'), R('Central de enfermeras', 12, 'ofi'), R('Sanitarios', Math.max(1, baths) * 5, 'bano'));
+        if (cv === 1) lv[cv].front.push(R('Quirófano', 36, 'com'), R('Recuperación', 30, 'rec'), R('CEyE (esterilización)', 16, 'serv'));
+        cons(cv, lv[cv], nC);
+      }
+    } else if (t === 'restaurante') {
+      // Restaurante: comedor al frente; cocina, almacén y servicios atrás; terraza o comedor alto arriba
+      var r0 = lv[0], mesas = Math.max(1, Math.min(80, p.units | 0)), com0 = F > 1 ? Math.ceil(mesas * 0.6) : mesas;
+      r0.front.push(R('Recepción y espera', 12, 'soc'), R('Comedor', Math.max(30, com0 * 3.2), 'com', { flex: true, w: 2 }), R('Barra / bar', 20, 'com'));
+      r0.back.push(R('Cocina caliente', Math.max(20, Math.round(mesas * 3.2 * 0.25)), 'serv'), R('Preparación y cocina fría', Math.max(12, Math.round(mesas * 0.6)), 'serv'), R('Cámara fría y almacén', Math.max(10, Math.round(mesas * 0.4)), 'serv'),
+        R('Lavado de loza', 8, 'serv'), R('Sanitarios clientes', Math.max(1, baths) * 5 + half * 2.5, 'bano'), R('Vestidores de personal', 8, 'bano'), R('Oficina', 8, 'ofi'), R('Patio de servicio', 10, 'serv'));
+      if (F > 1) r0.back.push(R('Escalera', 10, 'circ'));
+      for (var rv = 1; rv < F; rv++) {
+        lv[rv].front.push(R(rv === F - 1 ? 'Terraza comedor' : 'Comedor alto', Math.max(30, (mesas - com0) * 3.2), 'com', { flex: true, w: 2 }));
+        lv[rv].back.push(R('Escalera', 10, 'circ'), R('Sanitarios', Math.max(1, baths) * 5, 'bano'), R('Estación de meseros', 6, 'serv'));
+      }
+    } else if (t === 'gimnasio') {
+      // Gimnasio: pesas y cardio en doble altura, vestidores con regaderas y salones de clases
+      var g1 = lv[0], nS = Math.max(1, Math.min(8, p.units | 0)), sal = function (L4, a, b) { for (i = a; i < b; i++) L4[i % 2 ? 'back' : 'front'].push(R('Salón de clases ' + (i + 1), 60, 'soc', { id: 'salon-' + (i + 1) })); };
+      g1.front.push(R('Recepción y tienda', 16, 'soc'), R('Área de pesas', 1, 'com', { flex: true, w: 2 }), R('Cardio', 1, 'com', { flex: true, w: 1.4 }));
+      g1.back.push(R('Vestidores y regaderas mujeres', Math.max(1, baths) * 4 + 14, 'bano'), R('Vestidores y regaderas hombres', Math.max(1, baths) * 4 + 14, 'bano'), R('Oficina y nutrición', 12, 'ofi'), R('Bodega de equipo', 10, 'serv'), R('Cuarto de máquinas', 12, 'serv'));
+      if (F > 1) g1.back.push(R('Escalera', 10, 'circ'));
+      sal(g1, 0, F === 1 ? nS : Math.ceil(nS / F));
+      for (var gv = 1; gv < F; gv++) {
+        lv[gv].front.push(R('Área funcional', 1, 'com', { flex: true, w: 1.6 }));
+        lv[gv].back.push(R('Escalera', 10, 'circ'), R('Sanitarios', 8, 'bano'));
+        sal(lv[gv], Math.ceil(nS / F) * gv, Math.min(nS, Math.ceil(nS / F) * (gv + 1)));
+      }
+    } else if (t === 'mixto') {
+      // Usos mixtos: locales comerciales en planta baja y departamentos en los niveles superiores
+      var mA = deptoArea(p), m0 = lv[0], nL0 = Math.max(2, Math.min(6, units));
+      m0.back.push(R('Vestíbulo residencial', 14, 'circ'), R('Escalera y elevador', 18, 'circ'), R('Basura y medidores', 8, 'serv'), R('Sanitarios comercio', 6, 'bano'));
+      for (i = 0; i < nL0; i++) m0.front.push(R('Local comercial ' + (i + 1), 1, 'com', { flex: true, w: 1 }));
+      if (park > 0) m0.back.push(R('Estacionamiento', 1, 'coch', { cars: park, flex: true }));
+      for (var mv = 1; mv < F; mv++) {
+        lv[mv].back.push(R('Escalera y elevador', 18, 'circ'), R('Pasillo', 6 + units * 4, 'circ'));
+        for (i = 0; i < units; i++) lv[mv][i % 2 ? 'back' : 'front'].push(R('Depto ' + ((mv + 1) * 100 + i + 1), mA, 'depto', { unit: true }));
+      }
     } else { // bodega
       var b0 = lv[0];
       b0.front.push(R('Nave de almacenamiento', 1, 'alm', { flex: true, w: 4 }));
@@ -375,6 +461,8 @@
     if (t === 'comercial') return Math.ceil(area / 40);
     if (t === 'iglesia') return Math.ceil(area / 60);
     if (t === 'hotel') return Math.ceil(Math.max(1, p.units) * Math.max(1, p.floors - 1) * 0.5 + area / 400);
+    if (t === 'mixto') { var uM = Math.max(1, p.units) * Math.max(1, p.floors - 1); return Math.ceil(uM * 1.1 + area / Math.max(1, p.floors) / 40); }
+    if (TIPOS[t] && TIPOS[t].m2Cajon) return Math.max(2, Math.ceil(area / TIPOS[t].m2Cajon));
     return Math.max(2, Math.ceil(area / 150));
   }
 
@@ -417,6 +505,7 @@
     }
     if (p.type === 'comercial') pItems.push(it('ok', p.units + ' locales por piso con pasillo comercial y ancla en planta baja; la tienda ancla debe ubicarse al fondo para generar recorrido frente a los locales.'));
     if (p.type === 'iglesia') pItems.push(it('ok', 'Templo con nave, presbiterio, sacristía y ' + Math.max(0, p.units | 0) + ' capillas laterales; prever salidas de emergencia según aforo (≈ 1 persona por m² de nave) y accesibilidad con rampa en el atrio.'));
+    if (T.nota) pItems.push(it('ok', T.nota(p)));
     if (p.type === 'hotel') pItems.push(it('ok', Math.max(1, p.units) * Math.max(1, p.floors - 1) + ' habitaciones de ~28 m² con baño; con más de 3 niveles se requiere elevador y escalera de emergencia protegida.'));
     if (p.type === 'bodega') {
       pItems.push(it(p.units >= Math.ceil(r.footprint / 600) ? 'ok' : 'warn', p.units + ' andenes para ' + nf0.format(r.footprint) + ' m² de nave. La práctica es un andén por cada 500–700 m².'));
@@ -508,6 +597,8 @@
     else if (p.type === 'comercial') m = a * 5.5;
     else if (p.type === 'hotel') m = a * 4.2;
     else if (p.type === 'iglesia') m = a * 1.1;
+    else if (p.type === 'mixto') m = Math.max(1, p.units) * Math.max(1, p.floors - 1) * 210 + a / Math.max(1, p.floors) * 5.5;
+    else if (TIPOS[p.type] && TIPOS[p.type].kwhM2) m = a * TIPOS[p.type].kwhM2;
     else m = a * 2.2;
     if (r.city && r.city.lat < 23 && p.finish === 'pre') m *= 1.2; // clima cálido con aire acondicionado
     gardenItems(p).forEach(function (g) { if (g.k === 'alberca') m += 270; else if (g.k === 'chapoteadero') m += 90; else if (g.k === 'jacuzziExt') m += 150; else if (g.k === 'fuente' || g.k === 'espejo') m += 45; });
@@ -572,7 +663,7 @@
   function nf(v) { return (Math.round(v * 100) / 100).toLocaleString('es-MX', { maximumFractionDigits: 2 }); }
 
   window.RinovaProyecto = {
-    ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
+    ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
     FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, deptoArea: deptoArea, minFor: minFor
