@@ -421,7 +421,7 @@
           var tw = Math.min(w * 0.4, 1.8 * s), th = Math.min(h * 0.3, 1.0 * s); o.push('<rect x="' + f(x + w / 2 - tw / 2) + '" y="' + f(y + h * 0.62 - th / 2) + '" width="' + f(tw) + '" height="' + f(th) + '" rx="2"/>');
         } else if (/^Sala$|Estancia familiar/.test(c.n)) {
           var sw = Math.min(w * 0.55, 2.4 * s); o.push('<path d="M' + f(x + w / 2 - sw / 2) + ' ' + f(y + h - 0.95 * s) + 'h' + f(sw) + 'v' + f(0.8 * s) + 'h' + f(-sw) + 'z"/><rect x="' + f(x + w / 2 - sw * 0.3) + '" y="' + f(y + h - 2.1 * s) + '" width="' + f(sw * 0.6) + '" height="' + f(0.6 * s) + '" rx="2"/>');
-        } else if (c.k === 'alm') {
+        } else if (c.k === 'alm' && !(p && p.type && p.type !== 'bodega')) {
           for (var rk = 0; rk * 3 * s < w - 2 * s; rk++) o.push('<rect x="' + f(x + s + rk * 3 * s) + '" y="' + f(y + 0.12 * h) + '" width="' + f(1.1 * s) + '" height="' + f(h * 0.76) + '" stroke-dasharray="3 2"/>');
         } else if (c.k === 'serv' && /Andenes/.test(c.n)) {
           var dk = c.docks || 1; for (var d = 0; d < dk; d++) { var dw = w / dk; o.push('<rect x="' + f(x + d * dw + dw * 0.15) + '" y="' + f(y + 3) + '" width="' + f(dw * 0.7) + '" height="' + f(Math.min(h * 0.35, 1.2 * s)) + '" fill="#E9EDF2"/>'); }
