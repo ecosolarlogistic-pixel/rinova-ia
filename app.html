@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261224">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261225">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -1166,7 +1166,14 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
       <section class="fi-step" data-s="0">
         <p class="fi-lead">RINOVAIA no genera ninguna imagen hasta tener los datos reales: con ellos calcula estructura, instalaciones y presupuesto, y dibuja el primer boceto.</p>
         <div class="field"><label for="fiName">Nombre del proyecto</label><input class="input" id="fiName" maxlength="60" required autocomplete="off" placeholder="Ej. Templo San José, Casa Valle Oriente"></div>
-        <div class="field"><label for="fiType">Tipo de inmueble</label><select class="input" id="fiType"></select></div>
+        <div class="field"><label for="fiType">Tipo de inmueble</label><select class="input" id="fiType"></select>
+          <div class="tipo-nuevo" id="fiTypeNew" hidden>
+            <div class="field"><label for="fiTypeName">Nombre del tipo</label><input class="input" id="fiTypeName" maxlength="40" placeholder="Ej. Capilla, Guardería, Spa, Auditorio" autocomplete="off"></div>
+            <div class="field"><label for="fiTypeBase">Se planea como</label><select class="input" id="fiTypeBase"></select></div>
+            <p class="hint" style="margin:0">Queda guardado para este y tus próximos proyectos. Usa el programa, la estructura y los costos del tipo base, y aparece con su nombre en el proyecto y las láminas.</p>
+            <div class="tipo-nuevo-acts"><button type="button" class="btn btn-gold btn-sm" id="fiTypeAdd">Agregar tipo</button><button type="button" class="btn btn-ghost btn-sm" id="fiTypeCancel">Cancelar</button></div>
+          </div>
+        </div>
         <div class="field"><label for="fiFinish">Nivel de acabados</label><select class="input" id="fiFinish"><option value="eco">Económico</option><option value="med">Medio</option><option value="pre">Premium</option></select></div>
       </section>
       <!-- 1 · Ubicación -->
@@ -1287,31 +1294,31 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261224"></script>
-<script src="assets/js/proyecto.js?v=20261224"></script>
-<script src="assets/js/planos.js?v=20261224"></script>
-<script src="assets/js/fachada.js?v=20261224"></script>
-<script src="assets/js/svg-multiformato.js?v=20261224"></script>
-<script src="assets/js/exportar-plano.js?v=20261224"></script>
-<script src="assets/js/geoubicacion.js?v=20261224"></script>
-<script src="assets/js/estudio.js?v=20261224"></script>
-<script src="assets/js/visor-pantalla.js?v=20261224"></script>
-<script src="assets/js/modelo-foto.js?v=20261224"></script>
-<script src="assets/js/render3d.js?v=20261224"></script>
-<script src="assets/js/fachada-ui.js?v=20261224"></script>
-<script src="assets/js/fachada-detalle.js?v=20261224"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261224"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261224"></script>
-<script src="assets/js/recorrido.js?v=20261224"></script>
-<script src="assets/js/recorrido-ui.js?v=20261224"></script>
-<script src="assets/js/espacios.js?v=20261224"></script>
-<script src="assets/js/lectura-plano.js?v=20261224"></script>
-<script src="assets/js/croquis.js?v=20261224"></script>
-<script src="assets/js/ficha.js?v=20261224"></script>
-<script src="assets/js/plataforma.js?v=20261224"></script>
+<script src="assets/js/facade.js?v=20261225"></script>
+<script src="assets/js/proyecto.js?v=20261225"></script>
+<script src="assets/js/planos.js?v=20261225"></script>
+<script src="assets/js/fachada.js?v=20261225"></script>
+<script src="assets/js/svg-multiformato.js?v=20261225"></script>
+<script src="assets/js/exportar-plano.js?v=20261225"></script>
+<script src="assets/js/geoubicacion.js?v=20261225"></script>
+<script src="assets/js/estudio.js?v=20261225"></script>
+<script src="assets/js/visor-pantalla.js?v=20261225"></script>
+<script src="assets/js/modelo-foto.js?v=20261225"></script>
+<script src="assets/js/render3d.js?v=20261225"></script>
+<script src="assets/js/fachada-ui.js?v=20261225"></script>
+<script src="assets/js/fachada-detalle.js?v=20261225"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261225"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261225"></script>
+<script src="assets/js/recorrido.js?v=20261225"></script>
+<script src="assets/js/recorrido-ui.js?v=20261225"></script>
+<script src="assets/js/espacios.js?v=20261225"></script>
+<script src="assets/js/lectura-plano.js?v=20261225"></script>
+<script src="assets/js/croquis.js?v=20261225"></script>
+<script src="assets/js/ficha.js?v=20261225"></script>
+<script src="assets/js/plataforma.js?v=20261225"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
 <script src="assets/js/sesion.js?v=20261230"></script>
 <script src="assets/js/nube.js?v=20261230"></script>
-<script src="pwa.js?v=20261224" defer></script>
+<script src="pwa.js?v=20261225" defer></script>
 </body>
 </html>
