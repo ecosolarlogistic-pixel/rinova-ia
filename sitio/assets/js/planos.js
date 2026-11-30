@@ -107,7 +107,7 @@
       var removed = applyWalls(p, li, cells, W, D);
       cells.forEach(function (c) {
         c.m2 = c.w * c.h;
-        if (c.unit) { c.sub = []; squarify(fit(unitRooms(p), c.m2 * 0.94), c.x, c.y, c.w, c.h, c.sub); c.sub.forEach(function (s) { s.m2 = s.w * s.h; }); }
+        if (c.unit && (c.k === 'depto' || (p.type === 'hotel' && c.k === 'rec'))) { c.sub = []; squarify(fit(unitRooms(p), c.m2 * 0.94), c.x, c.y, c.w, c.h, c.sub); c.sub.forEach(function (s) { s.m2 = s.w * s.h; }); }
       });
       levels.push({ cells: cells, yMid: hB, note: lv.note, removed: removed });
     });

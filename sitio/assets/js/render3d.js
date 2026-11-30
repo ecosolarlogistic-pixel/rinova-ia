@@ -384,6 +384,16 @@
           box(mRack, 0.05, pvY - H + 0.2, 0.05, cx, (pvY + H) / 2, cz + q.h / 2 - 0.1);
         });
       }
+      // ---- Cargadores para autos eléctricos: junto a la cochera o, sin ella, en la banqueta con su cajón pintado
+      if (s.evs > 0) {
+        var mEV = M({ color: night ? 0x1d2026 : 0x2B2F36, roughness: 0.4, metalness: 0.5 }), mEVg = M({ color: 0x2FBF71, emissive: 0x2FBF71, emissiveIntensity: night ? 1.6 : 0.6, roughness: 0.4 });
+        var nEV = Math.min(8, s.evs), onGar = garage && lot.setback >= 1.5;
+        for (var ev = 0; ev < nEV; ev++) {
+          var ex = onGar ? X0 + garage.x + 0.35 + ev * 0.7 : LW / 2 - 1.2 - ev * 2.8, ez = onGar ? ZF + 0.25 : lotZF + 0.5;
+          box(mEV, 0.3, 1.3, 0.2, ex, 0.65, ez); box(mEVg, 0.2, 0.05, 0.22, ex, 1.15, ez); box(mEVg, 0.04, 0.45, 0.21, ex + 0.13, 0.75, ez);
+          if (!onGar) box(M({ color: night ? 0x1f4a33 : 0x3E8E5E, roughness: 0.9 }), 2.5, 0.02, 2.2, ex, 0.05, lotZF + 2.4 + 1.1);
+        }
+      }
       // ---- Jardín posterior (alberca, palapa, asador, fuente, espejo de agua…)
       if (s.yard) {
         var mWater = M({ color: night ? 0x1d5f80 : 0x3E9BC2, roughness: 0.08, metalness: 0.15, emissive: night ? 0x0a3550 : 0x000000 });
