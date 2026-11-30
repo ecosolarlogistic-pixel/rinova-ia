@@ -17,7 +17,9 @@
   };
   var REMATES = { plano: 'Plano / pretil', hastial: 'Hastial (piñón triangular)', aguja: 'Torre con aguja', campanario: 'Campanario con cupulín', cupula: 'Cúpula', fronton: 'Frontón', piramide: 'Cubierta a cuatro aguas', escalonado: 'Escalonado', escultura: 'Escultura sobre pedestal' };
   var VANOS = { ojival: 'Ojival (arco apuntado)', medio_punto: 'Medio punto', recto: 'Recto / adintelado' };
-  var TIPOS_OK = ['casa', 'deptos', 'comercial', 'bodega', 'iglesia', 'hotel', 'monumento'];
+  var TIPOS_OK = ['casa', 'deptos', 'comercial', 'bodega', 'iglesia', 'hotel', 'monumento', 'oficinas', 'escuela', 'clinica', 'restaurante', 'gimnasio', 'mixto'];
+  // Arquitectura contemporánea: patrón de la estructura expuesta sobre el muro cortina
+  var DIAGONALES = { ninguna: 'Sin diagonales', zigzag: 'Zigzag (V invertidas)', x: 'Cruces en X', rombos: 'Rombos (doble zigzag)' };
 
   function r2(n) { return Math.round(n * 100) / 100; }
   function f(n) { return (Math.round(n * 10) / 10).toString(); }
@@ -48,7 +50,9 @@
       // Ventanal gótico: luces (lancetas) dentro de un mismo arco con tracería en la cabeza; gablete (wimperga) encima
       luces: Math.round(clamp(c.luces, 1, 6, 1)), wimperga: !!c.wimperga,
       // Dónde va el color de acento: todo el cuerpo o solo el remate (p. ej. hastiales rosas sobre muros blancos)
-      acentoEn: c.acentoEn === 'remate' ? 'remate' : 'cuerpo'
+      acentoEn: c.acentoEn === 'remate' ? 'remate' : 'cuerpo',
+      // Muro cortina (vidrio continuo con perfilería y franjas de losa) y estructura diagonal expuesta encima
+      cortina: !!c.cortina, diagonal: DIAGONALES[c.diagonal] ? c.diagonal : 'ninguna', modDiag: Math.round(clamp(c.modDiag, 0, 24, 0))
     };
   }
   function normalize(fd) {
@@ -59,8 +63,14 @@
     var C = fd.colores || {};
     fd.colores = {
       muro: isHex(C.muro) ? C.muro : '#C9C6BF', acento: isHex(C.acento) ? C.acento : '#E6C7C1', moldura: isHex(C.moldura) ? C.moldura : '#ECE8DF',
-      cubierta: isHex(C.cubierta) ? C.cubierta : '#5F6873', vitral: isHex(C.vitral) ? C.vitral : '#2D4767', puerta: isHex(C.puerta) ? C.puerta : '#5B3A22'
+      cubierta: isHex(C.cubierta) ? C.cubierta : '#5F6873', vitral: isHex(C.vitral) ? C.vitral : '#2D4767', puerta: isHex(C.puerta) ? C.puerta : '#5B3A22',
+      estructura: isHex(C.estructura) ? C.estructura : '#7A828C'
     };
+    // Planta baja abierta sobre columnas (pilotis, estacionamiento bajo el edificio), escalera al frente y letrero o rótulo
+    fd.pbAbierta = !!fd.pbAbierta; fd.pbAlto = clamp(fd.pbAlto, 2.6, 9, 4.5); fd.columnasPB = Math.round(clamp(fd.columnasPB, 0, 40, 0));
+    fd.escalera = ['central', 'izquierda', 'derecha'].indexOf(fd.escalera) > -1 ? fd.escalera : 'ninguna';
+    var LT = fd.letrero && typeof fd.letrero === 'object' ? fd.letrero : {};
+    fd.letrero = String(LT.texto || '').trim() ? { texto: String(LT.texto).trim().slice(0, 28), color: isHex(LT.color) ? LT.color : '#FFFFFF', pos: ['izquierda', 'centro', 'derecha'].indexOf(LT.pos) > -1 ? LT.pos : 'centro' } : null;
     var L = (Array.isArray(fd.cuerpos) ? fd.cuerpos : []).filter(Boolean).slice(0, 15).map(function (c) { return normCuerpo(c, fd.estilo); });
     if (!L.length) L = [normCuerpo({ ancho: 1, alto: 14, niveles: 2, vanos: 3, remate: 'hastial', remateAlto: 6, portal: true, roseton: true }, fd.estilo)];
     var t = L.reduce(function (a, c) { return a + c.ancho; }, 0);
@@ -73,6 +83,7 @@
     fd.cuerpos = L;
     ['contrafuertes', 'pinaculos', 'cruz', 'basamento', 'escalinata', 'balaustrada'].forEach(function (k) { fd[k] = fd[k] === undefined ? defaultsFor(fd.estilo)[k] : !!fd[k]; });
     fd.jarrones = !!fd.jarrones; fd.friso = !!fd.friso;
+    if (L.some(function (c) { return c.cortina; })) fd.basamento = fd.basamento && !fd.pbAbierta;
     L.forEach(function (c) { if (c.arco) { c.niveles = 1; if (!c.arcoAlto) c.arcoAlto = Math.round(c.alto * 0.62 * 10) / 10; c.arcoAlto = Math.min(c.arcoAlto, c.alto - 1.5); } });
     fd.descripcion = String(fd.descripcion || '').slice(0, 400);
     fd.fondo = +fd.fondo > 3 ? clamp(fd.fondo, 4, 300, null) : null;
@@ -189,6 +200,87 @@
         o.push('<path d="M' + f(Xp + Wp / 2) + ' ' + f(ap) + 'l' + f(-SW * 1.6) + ' ' + f(-SW * 1.2) + 'l' + f(SW * 1.6) + ' ' + f(-SW * 4) + 'l' + f(SW * 1.6) + ' ' + f(SW * 4) + 'Z" fill="' + st + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.5) + '"/>');
       }
     }
+    // Muro cortina contemporáneo: marco del color del muro, franjas de losa, vidrio con perfilería, estructura diagonal
+    // expuesta (zigzag, X o rombos), planta baja abierta con columnas, escalera al frente y acceso de vidrio
+    function cortina(c) {
+      var x0 = c.x0, x1 = c.x1, w = c.w, top = c.top, frameC = fill(C.muro), est = line ? INK : C.estructura;
+      var pb = fd.pbAbierta ? Math.min(fd.pbAlto, top * 0.45) : 0, nUp = Math.max(1, c.niveles - (fd.pbAbierta ? 1 : 0)), lh = (top - pb) / nUp;
+      var side = Math.min(0.45, w * 0.04), slab = Math.min(0.75, lh * 0.14), mull = line ? THIN : 'rgba(10,14,20,.55)';
+      for (var l = 0; l < nUp; l++) {
+        var yb = pb + l * lh, gy0 = yb + slab, gy1 = yb + lh;
+        o.push('<rect x="' + f(X(x0 + side)) + '" y="' + f(Y(gy1)) + '" width="' + f((w - 2 * side) * s) + '" height="' + f((gy1 - gy0) * s) + '" fill="' + vit + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>');
+        if (!line) o.push('<path d="M' + f(X(x0 + side)) + ' ' + f(Y(gy0 + (gy1 - gy0) * 0.35)) + 'L' + f(X(x0 + side + (w - 2 * side) * 0.55)) + ' ' + f(Y(gy1)) + 'H' + f(X(x0 + side + (w - 2 * side) * 0.75)) + 'L' + f(X(x0 + side)) + ' ' + f(Y(gy0 + (gy1 - gy0) * 0.05)) + 'Z" fill="rgba(255,255,255,.07)"/>');
+        var nm2 = Math.max(2, Math.round((w - 2 * side) / 1.5));
+        for (var m = 1; m < nm2; m++) { var mx = x0 + side + (w - 2 * side) * m / nm2; o.push('<line x1="' + f(X(mx)) + '" y1="' + f(Y(gy0)) + '" x2="' + f(X(mx)) + '" y2="' + f(Y(gy1)) + '" stroke="' + mull + '" stroke-width="' + f(Math.max(0.7, 0.06 * s)) + '"/>'); }
+        [0.38, 0.72].forEach(function (tq) { if (gy1 - gy0 > 3.2 || tq < 0.5) o.push('<line x1="' + f(X(x0 + side)) + '" y1="' + f(Y(gy0 + (gy1 - gy0) * tq)) + '" x2="' + f(X(x1 - side)) + '" y2="' + f(Y(gy0 + (gy1 - gy0) * tq)) + '" stroke="' + mull + '" stroke-width="' + f(Math.max(0.7, 0.05 * s)) + '"/>'); });
+        o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(gy0)) + '" width="' + f(w * s) + '" height="' + f(slab * s) + '" fill="' + frameC + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>');
+      }
+      // Estructura diagonal expuesta: el trazo principal en el color de la estructura y, detrás, el secundario más oscuro.
+      // Los niveles alternan la fase para que las V de un piso se encuentren con las del siguiente (rombos en la losa)
+      if (c.diagonal !== 'ninguna') {
+        var nd = c.modDiag || Math.max(2, Math.round(w / Math.max(3, lh * 1.25))), dw = (w - 2 * side) / nd, tw = Math.max(1.4, Math.min(0.42, w * 0.02) * s);
+        for (l = 0; l < nUp; l++) {
+          var y0 = pb + l * lh + slab, y1 = pb + (l + 1) * lh, pts = [], pts2 = [];
+          for (var k2 = 0; k2 <= nd; k2++) { var xx = x0 + side + dw * k2; var par = (k2 + l + nUp + 1) % 2; pts.push(f(X(xx)) + ' ' + f(Y(par ? y1 : y0))); pts2.push(f(X(xx)) + ' ' + f(Y(par ? y0 : y1))); }
+          if (c.diagonal === 'x') {
+            for (k2 = 0; k2 < nd; k2++) { var xa = X(x0 + side + dw * k2), xb = X(x0 + side + dw * (k2 + 1)); o.push('<path d="M' + f(xa) + ' ' + f(Y(y0)) + 'L' + f(xb) + ' ' + f(Y(y1)) + 'M' + f(xa) + ' ' + f(Y(y1)) + 'L' + f(xb) + ' ' + f(Y(y0)) + '" fill="none" stroke="' + est + '" stroke-width="' + f(tw) + '" stroke-linecap="square"/>'); }
+          } else {
+            o.push('<polyline points="' + pts2.join(' ') + '" fill="none" stroke="' + (c.diagonal === 'rombos' ? est : line ? THIN : shade(C.muro, 22)) + '" stroke-width="' + f(c.diagonal === 'rombos' ? tw : tw * 0.6) + '" stroke-linejoin="miter"/>');
+            o.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + est + '" stroke-width="' + f(tw) + '" stroke-linejoin="miter"/>');
+          }
+          if (line) o.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="#FFFFFF" stroke-width="' + f(Math.max(0.5, tw - 2 * SW)) + '"/>');
+        }
+      }
+      // Remate: faja superior del color del marco (pretil)
+      o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top + 0.05)) + '" width="' + f(w * s) + '" height="' + f(Math.max(1.5, 0.12 * s)) + '" fill="' + frameC + '"/>');
+      // Planta baja abierta: fondo en sombra, vidrio del vestíbulo, columnas y losa
+      if (pb) {
+        o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(pb)) + '" width="' + f(w * s) + '" height="' + f(pb * s) + '" fill="' + (line ? '#FFFFFF' : '#1A1E25') + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        o.push('<rect x="' + f(X(x0 + side)) + '" y="' + f(Y(pb - 0.2)) + '" width="' + f((w - 2 * side) * s) + '" height="' + f(pb * 0.46 * s) + '" fill="' + (line ? '#F1F4F8' : shade(C.vitral, -10)) + '" stroke="' + THIN + '" stroke-width="' + f(SW * 0.7) + '"/>');
+        for (m = 1; m < Math.round((w - 2 * side) / 1.8); m++) { var gx = x0 + side + m * 1.8; o.push('<line x1="' + f(X(gx)) + '" y1="' + f(Y(pb - 0.2)) + '" x2="' + f(X(gx)) + '" y2="' + f(Y(pb * 0.54 - 0.2)) + '" stroke="' + mull + '" stroke-width=".8"/>'); }
+        o.push('<rect x="' + f(X(x0 + side)) + '" y="' + f(Y(pb * 0.54 - 0.2)) + '" width="' + f((w - 2 * side) * s) + '" height="' + f(Math.max(1, 0.5 * s)) + '" fill="' + (line ? '#FFFFFF' : '#3A3F47') + '" stroke="' + THIN + '" stroke-width=".6"/>');
+        if (!line) o.push('<rect x="' + f(X(x0 + side)) + '" y="' + f(Y(pb * 0.54 - 0.7)) + '" width="' + f((w - 2 * side) * s) + '" height="' + f((pb * 0.54 - 0.7) * s) + '" fill="#2B2F36"/>');
+        var ncol = fd.columnasPB || Math.max(2, Math.round(w / 7) + 1), cw = Math.min(0.75, w * 0.03);
+        for (m = 0; m < ncol; m++) { var colx = x0 + side + cw / 2 + (w - 2 * side - cw) * (ncol > 1 ? m / (ncol - 1) : 0.5); o.push('<rect x="' + f(X(colx - cw / 2)) + '" y="' + f(Y(pb)) + '" width="' + f(cw * s) + '" height="' + f(pb * s) + '" fill="' + (line ? '#FFFFFF' : C.estructura) + '" stroke="' + INK + '" stroke-width="' + f(SW * 0.8) + '"/>'); }
+        // En la escena: autos estacionados bajo el edificio (uno por crujía, sin tapar la escalera)
+        if (esc0 && !line && ncol > 1) {
+          var autoC = ['#E8E9EB', '#8C9096', '#C8582E', '#3A4048', '#B9BDC2'], scx0 = x0 + w * (fd.escalera === 'izquierda' ? 0.22 : fd.escalera === 'derecha' ? 0.78 : 0.5);
+          for (m = 0; m < ncol - 1; m++) {
+            var ba = x0 + side + (w - 2 * side) * m / (ncol - 1), bb = x0 + side + (w - 2 * side) * (m + 1) / (ncol - 1), bc = (ba + bb) / 2;
+            if (bb - ba < 5 || (fd.escalera !== 'ninguna' && Math.abs(bc - scx0) < (bb - ba) * 0.75)) continue;
+            var cl = 4.3, ch = 1.45, cx0 = bc - cl / 2, col2 = autoC[m % autoC.length];
+            o.push('<path d="M' + f(X(cx0)) + ' ' + f(Y(0.35)) + 'V' + f(Y(0.85)) + 'Q' + f(X(cx0 + 0.1)) + ' ' + f(Y(0.95)) + ' ' + f(X(cx0 + 0.9)) + ' ' + f(Y(0.98)) + 'L' + f(X(cx0 + 1.4)) + ' ' + f(Y(ch)) + 'H' + f(X(cx0 + 3.1)) + 'L' + f(X(cx0 + 3.8)) + ' ' + f(Y(0.98)) + 'Q' + f(X(cx0 + cl)) + ' ' + f(Y(0.92)) + ' ' + f(X(cx0 + cl)) + ' ' + f(Y(0.7)) + 'V' + f(Y(0.35)) + 'Z" fill="' + col2 + '" stroke="rgba(0,0,0,.45)" stroke-width=".8"/>');
+            o.push('<path d="M' + f(X(cx0 + 1.05)) + ' ' + f(Y(1.0)) + 'L' + f(X(cx0 + 1.5)) + ' ' + f(Y(ch - 0.08)) + 'H' + f(X(cx0 + 3.0)) + 'L' + f(X(cx0 + 3.55)) + ' ' + f(Y(1.0)) + 'Z" fill="#2A3340" opacity=".85"/>');
+            [0.85, 3.45].forEach(function (wx) { o.push('<circle cx="' + f(X(cx0 + wx)) + '" cy="' + f(Y(0.33)) + '" r="' + f(0.33 * s) + '" fill="#15171A"/>'); });
+          }
+        }
+        o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(pb + slab)) + '" width="' + f(w * s) + '" height="' + f(slab * 1.2 * s) + '" fill="' + frameC + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+      }
+      // Acceso: escalera al frente (en el cuerpo del portal) o puerta de vidrio a nivel de calle
+      if (c.portal) {
+        var spos = fd.escalera === 'izquierda' ? 0.22 : fd.escalera === 'derecha' ? 0.78 : 0.5, scx = x0 + w * spos;
+        if (fd.escalera !== 'ninguna' && pb) {
+          var sw = Math.min(7, Math.max(3, w * 0.12)), sh = pb * 0.54 - 0.2, ns = Math.max(6, Math.round(sh / 0.17));
+          o.push('<rect x="' + f(X(scx - sw / 2)) + '" y="' + f(Y(sh)) + '" width="' + f(sw * s) + '" height="' + f(sh * s) + '" fill="' + (line ? '#FFFFFF' : '#4A4F57') + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+          for (k2 = 1; k2 < ns; k2++) o.push('<line x1="' + f(X(scx - sw / 2)) + '" y1="' + f(Y(sh * k2 / ns)) + '" x2="' + f(X(scx + sw / 2)) + '" y2="' + f(Y(sh * k2 / ns)) + '" stroke="' + (line ? THIN : 'rgba(255,255,255,.18)') + '" stroke-width=".7"/>');
+          [-1, 1].forEach(function (sg) { var rx = scx + sg * (sw / 2 + 0.25); o.push('<path d="M' + f(X(rx)) + ' ' + f(Y(0.9)) + 'L' + f(X(rx)) + ' ' + f(Y(sh + 0.95)) + 'M' + f(X(rx - sg * 1.2)) + ' ' + f(Y(0.9)) + 'L' + f(X(rx + sg * 0.6)) + ' ' + f(Y(sh + 0.95)) + '" stroke="' + INK + '" stroke-width="' + f(Math.max(1, 0.06 * s)) + '" fill="none"/>'); });
+          o.push('<rect x="' + f(X(scx - 1.3)) + '" y="' + f(Y(pb - 0.2)) + '" width="' + f(2.6 * s) + '" height="' + f((pb * 0.46 - 0.2) * s) + '" fill="' + (line ? '#FFFFFF' : shade(C.vitral, 12)) + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        } else if (!pb) {
+          var dh = Math.min(3, lh * 0.7);
+          o.push('<rect x="' + f(X(scx - 1.6)) + '" y="' + f(Y(slab + dh)) + '" width="' + f(3.2 * s) + '" height="' + f(dh * s) + '" fill="' + (line ? '#FFFFFF' : shade(C.vitral, 12)) + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.2) + '"/><line x1="' + f(X(scx)) + '" y1="' + f(Y(slab + dh)) + '" x2="' + f(X(scx)) + '" y2="' + f(Y(slab)) + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
+        }
+      }
+    }
+    // Letrero o rótulo sobre la faja superior del cuerpo principal
+    function letrero() {
+      var Lt = fd.letrero; if (!Lt) return;
+      var host = G.filter(function (c) { return c.cortina; }).sort(function (a, b) { return b.w - a.w; })[0] || G.filter(function (c) { return c.portal; })[0] || G[0];
+      var band = host.apex - host.top, hy = band > 1.2 ? host.top + band / 2 : host.top - Math.min(1.4, host.top * 0.06);
+      var fs = Math.min(Math.max(band, 1.6) * 0.62, host.w * 0.9 / Math.max(3, Lt.texto.length * 0.62)) * s;
+      var tx = Lt.pos === 'izquierda' ? X(host.x0 + host.w * 0.12) : Lt.pos === 'derecha' ? X(host.x1 - host.w * 0.12) : X((host.x0 + host.x1) / 2);
+      var anchor = Lt.pos === 'izquierda' ? 'start' : Lt.pos === 'derecha' ? 'end' : 'middle';
+      o.push('<text x="' + f(tx) + '" y="' + f(Y(hy) + fs * 0.36) + '" font-size="' + f(fs) + '" font-weight="800" letter-spacing="' + f(fs * 0.06) + '" text-anchor="' + anchor + '" fill="' + (line ? INK : Lt.color) + '">' + esc(Lt.texto) + '</text>');
+    }
     function roseton(cx, cy, rm) {
       var R = rm * s, Xc = X(cx), Yc = Y(cy);
       o.push('<circle cx="' + f(Xc) + '" cy="' + f(Yc) + '" r="' + f(R * 1.12) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
@@ -217,7 +309,7 @@
       o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top)) + '" width="' + f(w * s) + '" height="' + f(top * s) + '" fill="' + muro(c) + '" stroke="' + INK + '" stroke-width="' + f(SW * 1.3) + '"/>');
       if (!line) o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top)) + '" width="' + f(Math.min(w * s * 0.08, 10)) + '" height="' + f(top * s) + '" fill="rgba(0,0,0,.06)"/>');
       // Sillares (cantera) en modo color: hiladas finas
-      if (!line && s > 6) for (var yy = 0.6; yy < top; yy += 0.6) o.push('<line x1="' + f(X(x0)) + '" y1="' + f(Y(yy)) + '" x2="' + f(X(x1)) + '" y2="' + f(Y(yy)) + '" stroke="rgba(0,0,0,.05)" stroke-width=".6"/>');
+      if (!line && s > 6 && !c.cortina) for (var yy = 0.6; yy < top; yy += 0.6) o.push('<line x1="' + f(X(x0)) + '" y1="' + f(Y(yy)) + '" x2="' + f(X(x1)) + '" y2="' + f(Y(yy)) + '" stroke="rgba(0,0,0,.05)" stroke-width=".6"/>');
       // Remate
       var mc = remC(c);
       if (c.remate === 'hastial') {
@@ -271,6 +363,7 @@
         o.push('<rect x="' + f(X(x0)) + '" y="' + f(Y(top + rh)) + '" width="' + f(w * s) + '" height="' + f(rh * s) + '" fill="' + mc + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
         if (fd.balaustrada) for (var bxx = x0 + 0.4; bxx < x1 - 0.2; bxx += 0.45) o.push('<line x1="' + f(X(bxx)) + '" y1="' + f(Y(top + 0.15)) + '" x2="' + f(X(bxx)) + '" y2="' + f(Y(top + rh - 0.2)) + '" stroke="' + THIN + '" stroke-width="' + f(Math.max(1, 0.12 * s)) + '"/>');
       }
+      if (c.cortina) { cortina(c); return; }
       // Cornisa y molduras (impostas) por nivel
       o.push('<rect x="' + f(X(x0 - 0.25)) + '" y="' + f(Y(top)) + '" width="' + f((w + 0.5) * s) + '" height="' + f(Math.max(2, 0.45 * s)) + '" fill="' + trim + '" stroke="' + INK + '" stroke-width="' + f(SW) + '"/>');
       var lh = top / c.niveles;
@@ -307,6 +400,7 @@
       o.push('</g>');
     }
     after.forEach(function (t) { o.push(t); });
+    letrero();
     // Friso con rosetas bajo la cornisa y jarrones (remates decorativos) sobre ella
     if (fd.friso) G.forEach(function (c) {
       var fy = c.top - 1.9; if (fy < 2) return;
@@ -607,9 +701,11 @@
     if (!L) return null;
     return normalize({
       tipo: L.tipo, estilo: L.estilo, ancho: L.ancho_m, descripcion: L.descripcion, notas: L.notas_para_planos, edificio: L.edificio_identificado || '', fondo: L.fondo_m > 0 ? L.fondo_m : null,
-      colores: { muro: L.colores && L.colores.muro_hex, acento: L.colores && L.colores.acento_hex, moldura: L.colores && L.colores.moldura_hex, cubierta: L.colores && L.colores.cubierta_hex, vitral: L.colores && L.colores.vitral_hex, puerta: L.colores && L.colores.puerta_hex },
+      colores: { muro: L.colores && L.colores.muro_hex, acento: L.colores && L.colores.acento_hex, moldura: L.colores && L.colores.moldura_hex, cubierta: L.colores && L.colores.cubierta_hex, vitral: L.colores && L.colores.vitral_hex, puerta: L.colores && L.colores.puerta_hex, estructura: L.colores && L.colores.estructura_hex },
+      pbAbierta: L.planta_baja_abierta, pbAlto: L.alto_planta_baja_m, columnasPB: L.columnas_planta_baja, escalera: L.escalera_frontal,
+      letrero: L.letrero_texto ? { texto: L.letrero_texto, color: L.letrero_hex, pos: L.letrero_posicion } : null,
       jarrones: L.jarrones, friso: L.friso, contrafuertes: L.contrafuertes, pinaculos: L.pinaculos, cruz: L.cruz, basamento: L.basamento, escalinata: L.escalinata, balaustrada: L.balaustrada,
-      cuerpos: (L.cuerpos || []).map(function (c) { return { ancho: c.ancho, alto: c.alto_cornisa_m, remate: c.remate, remateAlto: c.alto_remate_m, niveles: c.niveles, vanos: c.vanos_por_nivel, vano: c.tipo_vano, roseton: c.roseton, portal: c.portal, reloj: c.reloj, mat: c.acabado, torre: c.torre, arco: c.arco_pasante, arcoAlto: c.alto_arco_m, tableros: c.tableros, luces: c.luces_por_vano, wimperga: c.gablete_sobre_vanos, acentoEn: c.acento_en }; }),
+      cuerpos: (L.cuerpos || []).map(function (c) { return { ancho: c.ancho, alto: c.alto_cornisa_m, remate: c.remate, remateAlto: c.alto_remate_m, niveles: c.niveles, vanos: c.vanos_por_nivel, vano: c.tipo_vano, roseton: c.roseton, portal: c.portal, reloj: c.reloj, mat: c.acabado, torre: c.torre, arco: c.arco_pasante, arcoAlto: c.alto_arco_m, tableros: c.tableros, luces: c.luces_por_vano, wimperga: c.gablete_sobre_vanos, acentoEn: c.acento_en, cortina: c.muro_cortina, diagonal: c.diagonales, modDiag: c.modulos_diagonal }; }),
       by: 'RINOVAIA AI'
     });
   }
@@ -631,7 +727,7 @@
   function render(fd, o) {
     o = o || {}; var h = o.hora || 'dia'; fd = normalize(fd);
     var f2 = Object.assign({}, fd, { colores: Object.assign({}, fd.colores) }), C = f2.colores;
-    if (h === 'noche') { ['muro', 'acento', 'moldura', 'cubierta', 'puerta'].forEach(function (k) { C[k] = mix(C[k], '#0E1A2B', 0.5); }); C.vitral = '#E9A94B'; }
+    if (h === 'noche') { ['muro', 'acento', 'moldura', 'cubierta', 'puerta', 'estructura'].forEach(function (k) { C[k] = mix(C[k], '#0E1A2B', 0.5); }); C.vitral = '#E9A94B'; }
     if (h === 'tarde') { ['muro', 'acento', 'moldura'].forEach(function (k) { C[k] = mix(C[k], '#F2A65A', 0.16); }); }
     return svg(f2, { modo: 'color', cotas: false, width: o.width || 1200, height: o.height || 720, id: o.id || 'fdr', escena: { hora: h, mejoras: o.mejoras || {}, foto: o.foto || null } });
   }
@@ -641,6 +737,7 @@
   // Edificio monumental o de composición por cuerpos (torres, agujas, cúpulas, hastiales): la lectura detallada lo describe mejor que la de casa
   function monumental(fd, tipo) {
     if (!fd || !fd.cuerpos) return false;
+    if (fd.pbAbierta || fd.letrero || fd.cuerpos.some(function (c) { return c.cortina || (c.diagonal && c.diagonal !== 'ninguna'); })) return true;
     if (tipo === 'iglesia' || tipo === 'hotel' || fd.tipo === 'monumento') return true;
     if (fd.cuerpos.some(function (c) { return c.arco || c.remate === 'escultura'; })) return true;
     var alto = Math.max.apply(null, fd.cuerpos.map(function (c) { return c.alto + (c.remateAlto || 0); }));
@@ -654,5 +751,5 @@
     return normalize(fd);
   }
 
-  global.RinovaFachadaDetalle = { render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom };
+  global.RinovaFachadaDetalle = { DIAGONALES: DIAGONALES, render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom };
 })(window);

@@ -223,10 +223,17 @@
         var ag = new T.ExtrudeGeometry(sh0, { depth: d, bevelEnabled: false, curveSegments: 24 }); mesh(ag, mat, cx, 0, ZF - d);
         colliders.pop(); colliders.push({ x0: cx - w / 2 - 0.2, x1: cx - aw / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 }, { x0: cx + aw / 2 - 0.2, x1: cx + w / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 });
         arcos.push({ cx: cx, aw: aw, ah: ah });
+      } else if (fd.pbAbierta && fd.pbAlto > 1 && fd.pbAlto < top * 0.6) {
+        // Planta baja abierta: el volumen se apoya en columnas sobre un núcleo de vidrio retranqueado (estacionamiento bajo el edificio)
+        var pbh = fd.pbAlto, mCol = M({ color: dk(C.estructura || C.muro), roughness: 0.6, metalness: 0.3 });
+        box(mat, w, top - pbh, d, cx, pbh + (top - pbh) / 2, zc);
+        box(mWin, w * 0.5, pbh, d * 0.5, cx, pbh / 2, ZF - d * 0.6);
+        var nc = Math.max(2, Math.round(w / 7.5) + 1), nz = Math.max(2, Math.round(d / 7.5) + 1);
+        for (var ci = 0; ci < nc; ci++) for (var cz = 0; cz < nz; cz++) box(mCol, 0.6, pbh, 0.6, cx - w / 2 + 0.5 + (w - 1) * ci / (nc - 1), pbh / 2, ZF - 0.5 - (d - 1) * cz / (nz - 1));
       } else box(mat, w, top, d, cx, top / 2, zc);
       if (ph && !vec) box(mMold, w + 0.3, 0.45, d + 0.1, cx, top - 0.2, ZF - 0.15 - (d + 0.1) / 2); else box(mMold, w + 0.3, 0.45, d + 0.3, cx, top - 0.2, zc); // cornisa (con foto, detrás de la imagen: la cornisa real ya está en ella)
       if (mBay) { // costados (los que quedan ocultos dentro del vecino no se ven) y parte posterior con la crujía de la foto
-        var rs = d / bayW, rb = w / bayW, hb = top * bayFr, yb2 = top - hb / 2; // zócalo de cantera abajo, crujía de la foto arriba
+        var rs = d / bayW, rb = w / bayW, hb = Math.min(top * bayFr, fd.pbAbierta && !c.arco ? top - fd.pbAlto : top), yb2 = top - hb / 2; // zócalo de cantera abajo, crujía de la foto arriba
         plane(mBay, d, hb, cx - w / 2 - 0.03, yb2, zc, -Math.PI / 2, rs); plane(mBay, d, hb, cx + w / 2 + 0.03, yb2, zc, Math.PI / 2, rs);
         if (!c.arco) plane(mBay, w, hb, cx, yb2, ZF - d - 0.03, Math.PI, rb);
       }

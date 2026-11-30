@@ -390,19 +390,22 @@
       // Con RINOVAIA AI activa, se afina la lectura (estilo, niveles, elementos); si ya viene leída, se usa tal cual
       var ai = opts.ai ? function () { return Promise.resolve({ lectura: opts.ai }); } : window.RinovaIA && window.RinovaIA.readFacade;
       // Construcción monumental: RINOVAIA AI hace la lectura detallada (con la ubicación si existe)
-      if (!opts.ai && fdOn() && window.RinovaIA && window.RinovaIA.readFacadeDetail) {
+      // Se pide siempre (no solo si el navegador la vio monumental): así se captan muro cortina, estructura diagonal, planta baja libre y letrero
+      var genAI = function () { return ai ? runGen() : null; };
+      if (!opts.ai && FD && window.RinovaIA && window.RinovaIA.readFacadeDetail) {
         var g = window.RinovaGeo && window.RinovaGeo.paraIA(proj().geo);
         if (g && proj().geo.huella) g.huella = { frente_m: proj().geo.huella.frente, fondo_m: proj().geo.huella.fondo, altura_m: proj().geo.huella.altura || null, niveles: proj().geo.huella.niveles || null, nombre: proj().geo.huella.nombre || '' };
         return window.RinovaIA.readFacadeDetail({ tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name }, g).then(function (j) {
-          var r2 = FD.fromAI(j.lectura || j); if (!r2) return;
-          if (!opts.forzarFd && !FD.monumental(r2, r2.tipo)) { delete proj().fd; commit(); return; }
+          var r2 = FD.fromAI(j.lectura || j); if (!r2) return genAI();
+          if (!opts.forzarFd && !FD.monumental(r2, r2.tipo)) { if (proj().fd && proj().fd.desdeFx) { delete proj().fd; commit(); } return genAI(); }
           r2.nombre = file.name; r2.on = true; r2.desdeFx = true; proj().fd = r2;
           foto.by = 'RINOVAIA AI'; saveFoto(foto);
           why = fdWhy(r2, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']);
           commit(); if (!opts.quiet) E.toast('RINOVAIA AI leyó la construcción: ' + r2.cuerpos.length + ' cuerpos, estilo ' + FD.ESTILOS[r2.estilo].n.toLowerCase());
-        }).catch(function () { /* sin IA: se queda la lectura del navegador */ });
+        }).catch(function () { /* sin IA: se queda la lectura del navegador */ return fdOn() ? null : genAI(); });
       }
-      if (!ai) return;
+      return genAI();
+      function runGen() {
       var payload = isPdf && bufCopy && file.size < 7 * 1024 * 1024 ? { tipo: 'pdf', media_type: 'application/pdf', datos: b64(bufCopy), nombre: file.name } : { tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name };
       return ai(payload).then(function (j) {
         var L = j.lectura || j, f = fx();
@@ -417,6 +420,7 @@
         foto.by = 'RINOVAIA AI'; foto.ai = L; saveFoto(foto);
         commit(); if (!opts.quiet) E.toast('RINOVAIA AI leyó la referencia y afinó colores, vanos y balcón');
       }).catch(function () { /* sin IA activa: se queda la lectura del navegador */ });
+      }
     }).catch(function () {
       E.toast(isPdf ? 'No se pudo abrir el PDF. Prueba con una foto JPG de la fachada.' : 'No se pudo leer la imagen. Prueba con otra foto en JPG.');
     }).then(function () { ld.remove(); });
@@ -599,7 +603,7 @@
     var fondo = fd.fondo || (p.geo && p.geo.huella && p.geo.huella.fondo) || (fd.tipo === 'iglesia' ? fd.ancho * 1.8 : fd.tipo === 'monumento' ? Math.max(3, fd.ancho * 0.22) : Math.max(12, fd.ancho * 0.7));
     var spec = { fd: fd, cuerpos: G, Hmax: Hmax, fondo: Math.min(240, fondo), ilum: !!f.opts.iluminacion, jardineras: !!f.opts.jardineras, fx: f,
       M: { c: fd.colores.muro }, C: { c: '#2B2F36' }, ref: null, doorC: fd.colores.puerta };
-    var key = JSON.stringify([fd.ancho, fd.cuerpos, fd.colores, fd.estilo, fd.contrafuertes, fd.pinaculos, fd.cruz, fd.basamento, fd.escalinata, fd.balaustrada]);
+    var key = JSON.stringify([fd.ancho, fd.cuerpos, fd.colores, fd.estilo, fd.contrafuertes, fd.pinaculos, fd.cruz, fd.basamento, fd.escalinata, fd.balaustrada, fd.pbAbierta, fd.pbAlto, fd.columnasPB, fd.escalera, fd.letrero]);
     if (texCache.key !== key) {
       var ppm = Math.max(6, Math.min(28, 4096 / Math.max(fd.ancho, Hmax))), c = document.createElement('canvas');
       c.width = Math.round(fd.ancho * ppm); c.height = Math.round(Hmax * ppm);
