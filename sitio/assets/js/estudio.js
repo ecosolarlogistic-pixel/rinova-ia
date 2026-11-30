@@ -163,7 +163,7 @@
     // Costos
     var styleF = { renacentista: 1.12, mediterraneo: 1.05, moderno: 1 }[p.style];
     var heightF = 1 + Math.max(0, p.floors - 3) * 0.03;
-    var typeF = { casa: 1, deptos: 0.97, comercial: 1.06, bodega: 0.6, iglesia: 1.25, hotel: 1.12 }[p.type] || 1;
+    var typeF = { casa: 1, deptos: 0.97, comercial: 1.06, bodega: 0.6, iglesia: 1.25, hotel: 1.12 }[p.type] || (PR.TIPOS[p.type] && PR.TIPOS[p.type].costF) || 1;
     var floorK = (PR.PISOS[p.flooring] || PR.PISOS.porcelanato).k;
     var unit = fin.unit * styleF * city.f * heightF * typeF * (1 + floorK * 0.01);
     var total = unit * area;
@@ -403,14 +403,18 @@
     if (p.type === 'deptos') { p.units = Math.min(Math.max(p.units, 2), 8); p.floors = Math.max(p.floors, 3); }
     if (p.type === 'iglesia') { p.units = Math.min(p.units, 6); p.floors = Math.min(Math.max(p.floors, 2), 3); p.front = Math.max(p.front, 16); p.depth = Math.max(p.depth, 30); }
     if (p.type === 'hotel') { p.units = Math.min(Math.max(p.units, 6), 40); p.floors = Math.max(p.floors, 3); }
+    var T = PR.TIPOS[p.type]; // límites de los tipos con programa propio (oficinas, escuela, clínica, restaurante, gimnasio, usos mixtos)
+    if (T.unitsMin) p.units = Math.min(Math.max(p.units, T.unitsMin), T.unitsMax || 24);
+    if (T.floorsMin) p.floors = Math.max(p.floors, T.floorsMin);
+    if (T.floorsMax) p.floors = Math.min(p.floors, T.floorsMax);
   }
   function typeUI() {
-    var T = PR.TIPOS[p.type], res = p.type === 'casa' || p.type === 'deptos';
+    var T = PR.TIPOS[p.type], res = p.type === 'casa' || p.type === 'deptos' || !!T.res, uni = p.type === 'deptos' || !!T.porUnidad;
     $('#fUnits').hidden = !T.unitsLabel; if (T.unitsLabel) { $('#lUnits').textContent = T.unitsLabel; $('#pUnits').max = T.unitsMax; }
     $('#fBeds').hidden = !res; $('#fLayout').hidden = !res;
-    $('#lBaths').textContent = res ? (p.type === 'deptos' ? 'Baños / depto' : 'Baños') : 'Sanitarios';
+    $('#lBaths').textContent = res ? (uni ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#lHalf').textContent = 'Medios baños';
-    $('#lBeds').textContent = p.type === 'deptos' ? 'Rec. / depto' : 'Recámaras';
+    $('#lBeds').textContent = uni ? 'Rec. / depto' : 'Recámaras';
     var locs = PR.loc(p.state, p.city), gl = p.geo && isFinite(p.geo.lat); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ' + (p.ficha && p.ficha.suelo > 0 ? p.ficha.suelo + ' kPa (estudio)' : '~' + locs.q + ' kPa') + ' · lat. ' + (gl ? p.geo.lat.toFixed(4) + '° (exacta)' : locs.lat.toFixed(2) + '°');
   }
   function energyUI() {
@@ -460,7 +464,7 @@
     ['#pBaths', 'input', function (e) { p.baths = clamp(e.target.value, 0, 10, 2) | 0; }],
     ['#pHalf', 'input', function (e) { p.halfBaths = clamp(e.target.value, 0, 6, 1) | 0; }],
     ['#pParking', 'input', function (e) { p.parking = clamp(e.target.value, 0, 400, 2) | 0; energyUI(); }],
-    ['#pUnits', 'input', function (e) { p.units = clamp(e.target.value, p.type === 'iglesia' ? 0 : 1, (PR.TIPOS[p.type].unitsMax || 24), 4) | 0; }],
+    ['#pUnits', 'input', function (e) { p.units = clamp(e.target.value, p.type === 'iglesia' ? 0 : PR.TIPOS[p.type].unitsMin || 1, (PR.TIPOS[p.type].unitsMax || 24), 4) | 0; }],
     ['#pLayout', 'change', function (e) { p.layout = e.target.value; }],
     ['#pSolar', 'change', function (e) { p.energy = Object.assign({}, p.energy, { solar: e.target.checked }); energyUI(); }],
     ['#pCover', 'change', function (e) { p.energy = Object.assign({}, p.energy, { cover: +e.target.value }); }],
@@ -486,6 +490,7 @@
     p.tipoPropio = { id: t.id, n: t.n }; setType(t.base);
     $('#pTypeNew').hidden = true; syncForm(); changed(); toast('Tipo «' + t.n + '» agregado y aplicado al proyecto');
   }
+  $('#pTypeBase').innerHTML = PR.tipoBaseOptions(); $('#pTypeBase').value = 'comercial';
   $('#pTypeAdd').addEventListener('click', addNewType);
   $('#pTypeName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addNewType(); } });
   $('#pTypeCancel').addEventListener('click', function () { $('#pTypeNew').hidden = true; });
@@ -585,7 +590,7 @@
     var r = last || compute();
     $('#presentPic').innerHTML = fxActive() || fdActive() ? improvedSvg(r, 'pp') : F.build({ floors: p.floors, bays: p.bays, style: p.style, mode: 'render', phi: false, lat: r.city.lat, month: p.month, hour: p.hour, palette: p.palette, width: 1000, height: 640, id: 'pp' });
     $('#presentName').textContent = p.name;
-    var lead = (p.tipoPropio ? PR.tipoNombre(p) : { casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega', iglesia: 'Iglesia', hotel: 'Hotel' }[p.type]) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fdActive() ? window.RinovaFachadaDetalle.ESTILOS[p.fd.estilo].n.toLowerCase() + ' (según la fachada de referencia)' : fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
+    var lead = (p.tipoPropio ? PR.tipoNombre(p) : ({ casa: 'Residencia', deptos: 'Edificio de departamentos', comercial: 'Centro comercial', bodega: 'Bodega', iglesia: 'Iglesia', hotel: 'Hotel' }[p.type] || PR.TIPOS[p.type].lead || PR.TIPOS[p.type].n)) + ' de ' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' de estilo ' + (fdActive() ? window.RinovaFachadaDetalle.ESTILOS[p.fd.estilo].n.toLowerCase() + ' (según la fachada de referencia)' : fxActive() ? window.RinovaFachada.ESTILOS[p.fx.estilo].n.toLowerCase() : STYLE_NAME[p.style]) + ' en ' + r.city.name + ', con ' + nf0.format(r.area) + ' m² de construcción y estructura revisada por ingeniería.';
     $('#presentLead').textContent = lead;
     $('#presentFigs').innerHTML = [[nf0.format(r.area) + ' m²', 'Construcción'], [money(r.total, true), 'Presupuesto estimado'], [r.circ.length + ' circuitos', 'Instalación eléctrica'], [stateOf(r.worst) === 'bad' ? 'Revisar' : 'Aprobada', 'Estructura']]
       .map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + f[1] + '</span></div>'; }).join('');
