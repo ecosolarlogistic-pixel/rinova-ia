@@ -2633,6 +2633,19 @@
       function freeAt(px, pz) { for (var i = 0; i < furn.length; i++) { var f = furn[i]; if (px > f.x0 - 0.3 && px < f.x1 + 0.3 && pz > f.z0 - 0.3 && pz < f.z1 + 0.3) return false; } return true; }
       var cands = [[R.x + ins, R.y + ins], [R.x + R.w - ins, R.y + ins], [R.x + ins, R.y + R.h - ins], [R.x + R.w - ins, R.y + R.h - ins]].filter(function (c) { return freeAt(c[0], c[1]); })
         .sort(function (a, b) { return Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z); });
+      // espacio alargado (recepción, pasillo de vestidores, salón angosto): desde el extremo más cercano a la entrada, al centro del ancho, mirando a lo largo
+      var Lg = Math.max(R.w, R.h), Sh = Math.min(R.w, R.h);
+      if (!R.ext && !R.stairUp && !R.stairDown && Lg / Sh >= 1.6 && Lg > 3.2 && R.w * R.h >= 7.5) {
+        var hx = R.w >= R.h, e0 = Math.min(0.9, Lg * 0.12), ends = [];
+        [-1, 1].forEach(function (sg) { [[0, 0], [0, 0.8], [0, 1.6], [-0.25, 0], [0.25, 0]].forEach(function (o2, rk) {
+          var de = Math.min(e0 + o2[1], Lg * 0.3), ex = hx ? cx + sg * (R.w / 2 - de) : cx + o2[0] * Sh, ez = hx ? cz + o2[0] * Sh : cz + sg * (R.h / 2 - de);
+          if (freeAt(ex, ez)) ends.push({ x: ex, z: ez, sg: sg, rk: rk });
+        }); });
+        // primero el extremo más cercano a la entrada; en él, el punto centrado en el ancho
+        ends.sort(function (a2, b2) { var da = Math.hypot(a2.x - x, a2.z - z) - Math.hypot(b2.x - x, b2.z - z); return a2.sg !== b2.sg ? da : a2.rk - b2.rk; });
+        if (ends[0]) { var qe = collide(ends[0].x, ends[0].z, true), fx = hx ? cx - ends[0].sg * R.w / 2 : cx, fz = hx ? cz : cz - ends[0].sg * R.h / 2;
+          return { x: qe[0], z: qe[1], yaw: Math.atan2(-(fx - qe[0]), -(fz - qe[1])) }; }
+      }
       var big = R.w * R.h > 6 && !R.ext, pick = big && cands[0] && Math.hypot(cands[0][0] - x, cands[0][1] - z) < Math.max(R.w, R.h) * 0.75 ? cands[0] : null;
       if (!pick && p && R.w * R.h < 7.5) { // espacio chico: se ve desde el vano, un paso atrás
         var bx2 = p[0][0] + (p[0][0] - p[1][0]) * 0.6, bz2 = p[0][1] + (p[0][1] - p[1][1]) * 0.6, qb = collide(bx2, bz2, false);
