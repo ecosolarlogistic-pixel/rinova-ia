@@ -364,16 +364,23 @@ const ESQUEMA_FACHADA_DETALLADA = {
   additionalProperties: false,
   properties: {
     descripcion: { type: "string", description: "Una o dos frases: qué edificio es, estilo, materiales y composición" },
-    tipo: { type: "string", enum: ["iglesia", "hotel", "comercial", "deptos", "casa", "bodega", "monumento"], description: "monumento: arco triunfal, puerta de ciudad, fuente, kiosco o columna" },
+    tipo: { type: "string", enum: ["iglesia", "hotel", "comercial", "deptos", "casa", "bodega", "monumento", "oficinas", "escuela", "clinica", "restaurante", "gimnasio", "mixto"], description: "monumento: arco triunfal, puerta de ciudad, fuente, kiosco o columna" },
     estilo: { type: "string", enum: ["neogotico", "neoclasico", "colonial", "moderno", "artdeco"] },
     ancho_m: { type: "number", description: "Frente total visible de la fachada en metros, estimado con escalas conocidas (puertas ≈ 2.1–3 m, personas ≈ 1.7 m, pisos ≈ 3–4.5 m)" },
     colores: {
       type: "object", additionalProperties: false,
-      properties: { muro_hex: HEX, acento_hex: HEX, moldura_hex: HEX, cubierta_hex: HEX, vitral_hex: HEX, puerta_hex: HEX },
-      required: ["muro_hex", "acento_hex", "moldura_hex", "cubierta_hex", "vitral_hex", "puerta_hex"],
+      properties: { muro_hex: HEX, acento_hex: HEX, moldura_hex: HEX, cubierta_hex: HEX, vitral_hex: HEX, puerta_hex: HEX, estructura_hex: { type: "string", description: "#RRGGBB de la estructura expuesta (diagonales, columnas, marcos de acero); igual al muro si no hay" } },
+      required: ["muro_hex", "acento_hex", "moldura_hex", "cubierta_hex", "vitral_hex", "puerta_hex", "estructura_hex"],
     },
     contrafuertes: { type: "boolean" }, pinaculos: { type: "boolean" }, cruz: { type: "boolean" },
     basamento: { type: "boolean" }, escalinata: { type: "boolean" }, balaustrada: { type: "boolean" },
+    planta_baja_abierta: { type: "boolean", description: "true si la planta baja es abierta sobre columnas (pilotis, estacionamiento o pórtico bajo el edificio)" },
+    alto_planta_baja_m: { type: "number", description: "Altura libre de la planta baja abierta en metros; 0 si no hay" },
+    columnas_planta_baja: { type: "integer", description: "Columnas visibles en la planta baja abierta; 0 si no hay" },
+    escalera_frontal: { type: "string", enum: ["ninguna", "central", "izquierda", "derecha"], description: "Escalera exterior de acceso al frente y su posición" },
+    letrero_texto: { type: "string", description: "Texto del letrero o rótulo principal (marca, nombre); cadena vacía si no hay" },
+    letrero_hex: HEX,
+    letrero_posicion: { type: "string", enum: ["izquierda", "centro", "derecha"] },
     friso: { type: "boolean", description: "Friso o entablamento con rosetas o relieves bajo la cornisa" }, jarrones: { type: "boolean", description: "Jarrones, perillones o remates decorativos sobre la cornisa" },
     cuerpos: {
       type: "array",
@@ -397,15 +404,18 @@ const ESQUEMA_FACHADA_DETALLADA = {
           acento_en: { type: "string", enum: ["cuerpo", "remate"], description: "Si el color de acento cubre todo el cuerpo o solo su remate (p. ej. hastial rosa sobre muro blanco)" },
           luces_por_vano: { type: "integer", description: "Lancetas o luces dentro de cada ventanal (1 = ventana simple; 2 a 4 = ventanal gótico con parteluces y tracería en la cabeza)" },
           gablete_sobre_vanos: { type: "boolean", description: "true si las ventanas llevan gablete (wimperga) triangular encima" },
+          muro_cortina: { type: "boolean", description: "true si el cuerpo es una fachada continua de vidrio (muro cortina) en lugar de muro con ventanas" },
+          diagonales: { type: "string", enum: ["ninguna", "zigzag", "x", "rombos"], description: "Estructura diagonal expuesta (diagrid, contravientos, brise-soleil en diagonal) y su patrón" },
+          modulos_diagonal: { type: "integer", description: "Cuántas V o cruces se cuentan a lo ancho del cuerpo en cada nivel; 0 si no hay" },
         },
-        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado", "arco_pasante", "alto_arco_m", "tableros", "acento_en", "luces_por_vano", "gablete_sobre_vanos"],
+        required: ["ancho", "alto_cornisa_m", "remate", "alto_remate_m", "niveles", "vanos_por_nivel", "tipo_vano", "roseton", "portal", "reloj", "torre", "acabado", "arco_pasante", "alto_arco_m", "tableros", "acento_en", "luces_por_vano", "gablete_sobre_vanos", "muro_cortina", "diagonales", "modulos_diagonal"],
       },
     },
     notas_para_planos: { type: "array", items: { type: "string" }, description: "De 2 a 6 notas cortas para desarrollar los planos (claros, estructura, materiales, alturas)" },
     edificio_identificado: { type: "string", description: "Nombre del edificio si lo reconoces con seguridad (por la foto y la ubicación); cadena vacía si no" },
     fondo_m: { type: "number", description: "Profundidad aproximada del edificio en metros (de la fachada a la parte posterior); 0 si no se puede estimar" },
   },
-  required: ["descripcion", "tipo", "estilo", "ancho_m", "edificio_identificado", "fondo_m", "colores", "contrafuertes", "pinaculos", "cruz", "basamento", "escalinata", "balaustrada", "friso", "jarrones", "cuerpos", "notas_para_planos"],
+  required: ["descripcion", "tipo", "estilo", "ancho_m", "edificio_identificado", "fondo_m", "colores", "contrafuertes", "pinaculos", "cruz", "basamento", "escalinata", "balaustrada", "friso", "jarrones", "cuerpos", "notas_para_planos", "planta_baja_abierta", "alto_planta_baja_m", "columnas_planta_baja", "escalera_frontal", "letrero_texto", "letrero_hex", "letrero_posicion"],
 };
 
 type Ubicacion = { lat?: number; lng?: number; lugar?: string; rumbo_fachada?: number | null; altitud_m?: number | null; huella?: { frente_m?: number; fondo_m?: number; altura_m?: number | null; niveles?: number | null; nombre?: string } | null };
@@ -441,7 +451,8 @@ async function leerFachadaDetallada(archivo: { tipo: string; media_type: string;
 Describe la fachada como un alzado de frente: divide en cuerpos verticales de izquierda a derecha (torres, naves, alas, cuerpo central), con su ancho relativo, altura de cornisa y tipo y altura del remate (aguja, campanario con cupulín, hastial, cúpula, frontón…). Por cuerpo indica niveles, vanos por nivel y su forma (ojival, medio punto o recto), si lleva rosetón, reloj o la portada principal, si tiene un arco pasante (arco triunfal) y si sus paños son tableros lisos. En monumentos (arcos, puertas, fuentes) usa tipo «monumento» y remate «escultura» cuando lo corona una estatua.
 Un cuerpo por cada crujía o tramo que se distinga en la foto (cada hastial, cada torre, cada tramo entre contrafuertes): no agrupes varios tramos iguales en uno. Cuenta los vanos de cada nivel uno por uno; si un ventanal tiene varias lancetas bajo un mismo arco, es UN vano con luces_por_vano igual al número de lancetas. Indica si el color de acento cubre todo el cuerpo o solo su remate.
 Estima medidas reales en metros con referencias visibles (puertas, personas, pisos, autos). Si la foto está en perspectiva, rectifica: los cuerpos se miden como si se vieran de frente, y los anchos relativos se corrigen por el escorzo (los tramos lejanos se ven más angostos de lo que son).
-Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.${textoUbicacion(ubicacion)}`,
+Da colores reales en #RRGGBB (muro, acento, molduras/cantera, cubiertas, vitrales, puertas) y marca contrafuertes, pináculos, cruces, basamento, escalinata y balaustrada si existen.
+En edificios contemporáneos (gimnasios, oficinas, comercios) capta lo que domina la imagen: si la fachada es de vidrio continuo (muro_cortina), si tiene estructura diagonal expuesta o parteluces en diagonal (patrón, cuántos módulos y su color en estructura_hex), si la planta baja es abierta sobre columnas o con estacionamiento debajo (altura y número de columnas), si hay escalera exterior al frente y el texto, color y posición del letrero o marca. Esos rasgos deben quedar en la lectura aunque no haya ventanas tradicionales.${textoUbicacion(ubicacion)}`,
         },
       ],
     }],
