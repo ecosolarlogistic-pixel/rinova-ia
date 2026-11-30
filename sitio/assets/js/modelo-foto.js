@@ -290,6 +290,39 @@
     if (s.jardineras) [-1, 1].forEach(function (sd) { var jx = sd * W * 0.32; box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, jx, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, jx, 0.8, ZF + 2.2); colliders.push({ x0: jx - W * 0.125, x1: jx + W * 0.125, z0: ZF + 1.5, z1: ZF + 2.9 }); });
     var mP = [0x2E3A4C, 0x7A4B3A, 0x44506A, 0x5B6B4A].map(function (c) { return M({ color: night ? 0x11151b : c, roughness: 0.8 }); });
     [[-0.12, 4], [0.1, 6], [0.3, 3.2], [-0.32, 7.5]].forEach(function (q, i) { var px = q[0] * W, pz = ZF + q[1]; box(mP[i], 0.45, 1.25, 0.3, px, 0.95, pz); mesh(new T.SphereGeometry(0.13, 12, 8), mP[i], px, 1.72, pz); });
+    // Paneles solares en la azotea (acomodo de la lámina FV-01 llevado al ancho y fondo del modelo) sobre los cuerpos de cubierta plana
+    var pvN = 0;
+    if (s.pv && s.pv.length) {
+      var kx = s.pvRef && s.pvRef.W > 0 ? W / s.pvRef.W : 1, kz = s.pvRef && s.pvRef.D > 0 ? D / s.pvRef.D : 1;
+      var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
+      var plano = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
+      s.pv.forEach(function (q) {
+        var qx = q.x * kx + q.w / 2, qz = q.y * kz + q.h / 2;
+        var c = plano.filter(function (b) { return qx - q.w / 2 >= b.x0 + 0.4 && qx + q.w / 2 <= b.x1 - 0.4; })[0]; if (!c || qz > D - 0.6 || qz < 0.6) return;
+        var y = c.top + 0.45, cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
+        box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + q.h / 2 - 0.1);
+      });
+    }
+    // Cargadores para autos eléctricos en la plaza, con su cajón pintado
+    var evN = Math.max(0, Math.min(12, s.evs | 0)), evPos = null;
+    if (evN) {
+      var mEV = M({ color: night ? 0x1d2026 : 0x2B2F36, roughness: 0.4, metalness: 0.5 }), mEVg = M({ color: 0x2FBF71, emissive: 0x2FBF71, emissiveIntensity: night ? 1.6 : 0.6, roughness: 0.4 });
+      var mStall = M({ color: night ? 0x1f4a33 : 0x3E8E5E, roughness: 0.9 }), mLine = M({ color: 0xF2F2EE, roughness: 0.8 });
+      var mCar = [0xE9ECEF, 0x8A929C, 0x2F3A4C].map(function (c) { return M({ color: night ? 0x2a2e35 : c, roughness: 0.35, metalness: 0.5 }); }), mTire = M({ color: 0x151515, roughness: 0.9 }), mGl = M({ color: 0x1b222c, roughness: 0.1, metalness: 0.4 });
+      // cajones perpendiculares al frente, en la esquina derecha de la plaza: cargador al fondo del cajón y un auto cargando
+      var sw = 2.6, sl = 5.0, z0 = ZF + 3.4, xr = W / 2 - 0.4;
+      for (var ei = 0; ei < evN; ei++) {
+        var xc = xr - sw * (ei + 0.5), zc2 = z0 + sl / 2;
+        box(mStall, sw - 0.1, 0.02, sl, xc, 0.09, zc2); box(mLine, 0.08, 0.025, sl, xc - sw / 2, 0.095, zc2); box(mLine, 0.08, 0.025, sl, xc + sw / 2, 0.095, zc2);
+        var px = xc + sw / 2 - 0.35; box(mEV, 0.34, 1.4, 0.24, px, 0.7, z0 + 0.2); box(mEVg, 0.22, 0.06, 0.26, px, 1.42, z0 + 0.2); box(mEVg, 0.05, 0.5, 0.26, px - 0.1, 0.9, z0 + 0.33);
+        colliders.push({ x0: px - 0.3, x1: px + 0.3, z0: z0, z1: z0 + 0.5 });
+        if (ei < 2) { var cz0 = z0 + 0.9 + 2.2, mc = mCar[ei % 3]; box(mc, 1.8, 0.62, 4.4, xc, 0.55, cz0); box(mc, 1.6, 0.5, 2.3, xc, 1.1, cz0 + 0.2); box(mGl, 1.62, 0.36, 2.0, xc, 1.12, cz0 + 0.2);
+          [[-0.82, -1.4], [0.82, -1.4], [-0.82, 1.4], [0.82, 1.4]].forEach(function (w) { var t = mesh(new T.CylinderGeometry(0.33, 0.33, 0.24, 16), mTire, xc + w[0], 0.33, cz0 + w[1]); t.rotation.z = Math.PI / 2; });
+          colliders.push({ x0: xc - 1, x1: xc + 1, z0: cz0 - 2.3, z1: cz0 + 2.3 }); }
+      }
+      var ex0 = xr - sw * evN / 2, ez = z0 + sl / 2;
+      evPos = { x: ex0, z: ez };
+    }
     // Puntos de interés para recorrerlo a pie
     var portal = G.filter(function (c) { return c.portal || c.arco; })[0] || G[Math.floor(G.length / 2)], pxc = X0 + portal.x0 + portal.w / 2;
     var far = Math.max(14, H * 0.95, W * 0.62), side = Math.max(10, D * 0.35);
@@ -304,8 +337,10 @@
     ];
     // Acceso al interior: la puerta de la portada (un arco pasante no tiene interior; un monumento tampoco)
     var puerta = !portal.arco && fd.tipo !== 'monumento' ? { x: pxc, z: ZF, w: Math.max(1.6, Math.min(portal.w * 0.45, 6)) } : null;
+    if (evPos) pois.push({ n: 'Cargadores para autos eléctricos', x: evPos.x - 4, z: evPos.z + 9, tx: evPos.x, ty: 0.9, tz: evPos.z - 1.5 });
+    if (pvN) pois.push({ n: 'Paneles solares en azotea', x: X0 - Math.max(14, far * 0.5), z: ZF + Math.max(20, far * 0.8), tx: 0, ty: H, tz: ZF - D * 0.5 });
     if (puerta) pois.splice(2, 0, { n: 'Acceso · puerta principal', x: pxc, z: ZF + 3.2, tx: pxc, ty: 2.2, tz: ZF, puerta: true });
-    return { W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta,
+    return { pvN: pvN, evN: evN, W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta,
       bounds: { x0: X0 - 40, x1: -X0 + 40, z0: ZF - D - 40, z1: ZF + PL + 30 } };
   }
 

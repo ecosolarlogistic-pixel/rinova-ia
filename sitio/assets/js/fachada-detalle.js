@@ -719,6 +719,8 @@
     var bays = Math.max(3, Math.min(9, fd.cuerpos.length >= 3 ? fd.cuerpos.length : Math.round(fd.ancho / 6)));
     var style = fd.estilo === 'moderno' || fd.estilo === 'artdeco' ? 'moderno' : fd.estilo === 'neoclasico' ? 'mediterraneo' : 'renacentista';
     if (fd.tipo === 'monumento') { floors = 1; depth = fd.fondo ? Math.min(120, Math.max(10, Math.ceil(fd.fondo + 6))) : Math.max(10, Math.round(fd.ancho * 0.5)); }
+    // Con la ficha técnica capturada, el tipo de inmueble y los pisos son los del cliente: la foto solo da la imagen
+    if (p && p.ficha && p.ficha.ok && p.type && p.type !== 'casa') return { type: p.type, front: front, depth: Math.min(120, depth), floors: p.floors || floors, bays: bays, style: style };
     return { type: fd.tipo === 'monumento' ? (p.type || 'comercial') : fd.tipo, front: front, depth: Math.min(120, depth), floors: floors, bays: bays, style: style };
   }
 
@@ -751,5 +753,15 @@
     return normalize(fd);
   }
 
-  global.RinovaFachadaDetalle = { DIAGONALES: DIAGONALES, render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom };
+  // Niveles de la ficha técnica: el cuerpo principal toma los pisos del proyecto y los demás guardan su proporción (templos y monumentos no)
+  function pisos(fd, floors) {
+    fd = normalize(fd); floors = Math.round(floors);
+    if (!(floors >= 1) || fd.tipo === 'iglesia' || fd.tipo === 'monumento') return fd;
+    var main = fd.cuerpos.filter(function (c) { return c.portal; })[0] || fd.cuerpos.slice().sort(function (a, b) { return b.ancho - a.ancho; })[0], n0 = Math.max(1, main.niveles);
+    if (n0 === floors) return fd;
+    fd.cuerpos = fd.cuerpos.map(function (c) { return c.torre ? c : Object.assign({}, c, { niveles: c === main ? floors : Math.max(1, Math.min(floors + 1, Math.round(c.niveles * floors / n0))) }); });
+    return normalize(fd);
+  }
+
+  global.RinovaFachadaDetalle = { DIAGONALES: DIAGONALES, render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom, pisos: pisos };
 })(window);

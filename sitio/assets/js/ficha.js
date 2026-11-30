@@ -201,6 +201,7 @@
       if (fac && window.RinovaFachadaUp) chain = chain.then(function () { return window.RinovaFachadaUp(fac, { quiet: true, forzarFd: true }); }).then(function () {
         var FD = window.RinovaFachadaDetalle, q2 = p(), r = E.result();
         if (FD && q2.fd && r && r.W > 0 && Math.abs(q2.fd.ancho - r.W) / r.W > 0.1 && !(q2.geo && q2.geo.huella)) { q2.fd = Object.assign(FD.escalar(q2.fd, r.W), { nombre: q2.fd.nombre, on: true, desdeFx: q2.fd.desdeFx }); E.refresh(); }
+        if (FD && FD.pisos && q2.fd && q2.floors) { var nv = FD.pisos(q2.fd, q2.floors); if (JSON.stringify(nv.cuerpos) !== JSON.stringify(q2.fd.cuerpos)) { q2.fd = Object.assign(nv, { nombre: q2.fd.nombre, on: true, desdeFx: q2.fd.desdeFx }); E.refresh(); } }
       });
       // 3) planos de referencia → lector de croquis (sus cotas mandan sobre el desplante)
       chain.then(function () {

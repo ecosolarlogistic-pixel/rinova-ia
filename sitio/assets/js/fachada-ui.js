@@ -376,7 +376,7 @@
       var p0 = proj(), fdLec = null; FD = FD || window.RinovaFachadaDetalle;
       if (FD) { try { fdLec = FD.fromCanvas(canvas, { tipo: p0.type === 'iglesia' || p0.type === 'hotel' ? p0.type : null }); } catch (e) { fdLec = null; } }
       // forzarFd (ficha técnica): toda fachada de referencia se desarrolla como alzado vectorial fiel a la foto, sea casa o monumento
-      if (fdLec && (opts.forzarFd || FD.monumental(fdLec, p0.type))) { fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
+      if (fdLec && (opts.forzarFd || FD.monumental(fdLec, p0.type))) { if (FD.pisos && p0.ficha && p0.ficha.ok && p0.floors) fdLec = FD.pisos(fdLec, p0.floors); fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
       if (p0.fd && fdLec && p0.fd === fdLec) p0.fd.desdeFx = true;
       var v = { name: file.name, tipo: isPdf ? 'PDF' : 'Imagen', img: toCanvas(canvas, 1400).toDataURL('image/jpeg', 0.82), thumb: toCanvas(canvas, 480).toDataURL('image/jpeg', 0.7), lectura: lec, at: Date.now(), by: 'lectura en el navegador' };
       saveFoto(v);
@@ -398,6 +398,7 @@
         return window.RinovaIA.readFacadeDetail({ tipo: 'imagen', media_type: 'image/jpeg', datos: v.img.split(',')[1], nombre: file.name }, g).then(function (j) {
           var r2 = FD.fromAI(j.lectura || j); if (!r2) return genAI();
           if (!opts.forzarFd && !FD.monumental(r2, r2.tipo)) { if (proj().fd && proj().fd.desdeFx) { delete proj().fd; commit(); } return genAI(); }
+          if (FD.pisos && proj().ficha && proj().ficha.ok && proj().floors) r2 = FD.pisos(r2, proj().floors);
           r2.nombre = file.name; r2.on = true; r2.desdeFx = true; proj().fd = r2;
           foto.by = 'RINOVAIA AI'; saveFoto(foto);
           why = fdWhy(r2, ['Iluminación arquitectónica cálida para la noche.', 'Jardineras y áreas verdes al pie de la fachada.']);
@@ -614,6 +615,7 @@
     }
     spec.texCanvas = texCache.canvas; texCache.spec = spec; spec.texReady = !!texCache.ready;
     spec.foto = null;
+    var en = res().energy; if (en) { spec.pv = en.layout && en.layout.length ? en.layout : null; spec.pvRef = { W: res().W, D: res().D }; spec.evs = en.chargers || 0; }
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;
   }

@@ -294,6 +294,12 @@
     M.screen = phys({ color: '#07080A', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
     M.carPaint = phys({ color: '#9AA2AE', metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06 }, 2);
     M.rubber = std({ color: '#151515', roughness: 0.9 });
+    // Equipamiento por uso (gimnasio, aulas, clínica, templo)
+    M.gymFloor = std({ color: '#26282B', map: cn.map, roughness: 0.92 });
+    M.gymYellow = std({ color: '#E2C21B', roughness: 0.45 }); M.gymRed = std({ color: '#B8322A', roughness: 0.5 });
+    M.matBlue = fabric('#2F4F7A', 0.6); M.matGreen = fabric('#4E7A58', 0.6); M.matPurple = fabric('#6B4F86', 0.6);
+    M.locker = std({ color: '#5E6E80', metalness: 0.55, roughness: 0.38 }); M.board = std({ color: '#F4F6F5', roughness: 0.2 });
+    M.medBlue = std({ color: '#8FB7C9', roughness: 0.5 }); M.medGreen = fabric('#7FA79A', 0.5);
     M.soil = std({ color: '#3A2C22', roughness: 1 });
     M.bark = std({ color: '#5A4636', map: gr.map, roughness: 0.9 });
     M.leafBig = std({ map: X.leaves(0), alphaTest: 0.5, side: T.DoubleSide, roughness: 0.6 });
@@ -1311,6 +1317,7 @@
     function floorMat(R) {
       if (R.ext) return null;
       if (R.k === 'bano') return M.floorBath;
+      if (/Área de pesas|^Cardio|Área funcional|Salón de clases/.test(R.n) && R.k !== 'rec') return M.gymFloor;
       if (R.k === 'coch' || R.k === 'alm' || (R.k === 'serv' && !/Cocina/.test(R.n))) return /Lav|Patio/.test(R.n) ? M.floorBath : M.concrete;
       if (/Cocina|Vestíbulo|Pasillo|Escalera|Sanitarios/.test(R.n) || R.k === 'com' || R.k === 'circ') return M.floorTile;
       return M.floorWood;
@@ -1720,6 +1727,7 @@
     }
     function furnishBase(R, z, n, seed) {
       var u0 = R.use || '';
+      if (furnishUso(R, z, n, seed) !== null) return;
       if (u0 === 'estudio' && (R.k === 'rec' || R.k === 'soc')) return study(z, seed);
       if ((u0 === 'tv' || u0 === 'juegos' || u0 === 'gimnasio') && (R.k === 'rec' || R.k === 'soc')) return living(z, seed);
       if (/Cocina/.test(n)) return kitchen(z, seed);
@@ -1949,6 +1957,173 @@
     }
     function warehouse(z, seed) {
       for (var x = z.inner.x0 + 1.2; x < z.inner.x1 - 1.2; x += 3.2) { var len = z.d - 4; if (len < 2) break; var g = new T.Group(); for (var l = 0; l < 4; l++) { K.box(g, 1.0, 0.06, len, M.alu, 0, l * 1.6 + 0.1, len / 2); } [-1, 1].forEach(function (s) { for (var k = 0; k <= Math.floor(len / 2.7); k++) K.box(g, 0.08, 6.0, 0.08, M.lacquerNavy, s * 0.46, 0, k * 2.7 + 0.04); }); for (var b = 0; b < 4; b++) for (var p = 0.6; p < len - 0.6; p += 1.3) K.box(g, 0.9, 0.9, 1.0, M.lacquerGreige, 0, b * 1.6 + 0.16, p); z.putAt(x, z.cz, 1.0, len, g, 'N', { solid: true }); }
+    }
+    /* ---------- Mobiliario por uso (gimnasio, aulas, clínica, templo, restaurante): cada tipo de inmueble con su equipo ---------- */
+    var PI2 = Math.PI / 2;
+    function eqTreadmill() { var g = new T.Group(); K.box(g, 0.8, 0.18, 1.8, M.black, 0, 0, 1.1); K.box(g, 0.56, 0.012, 1.6, M.rubber, 0, 0.18, 1.12, { noShadow: true });
+      [-1, 1].forEach(function (s) { K.box(g, 0.05, 1.15, 0.06, M.alu, s * 0.36, 0.18, 0.26); K.box(g, 0.03, 0.03, 0.45, M.steel, s * 0.38, 1.05, 0.5); });
+      K.box(g, 0.78, 0.28, 0.12, M.black, 0, 1.28, 0.24, { rx: -0.4 }); K.box(g, 0.42, 0.2, 0.01, M.screen, 0, 1.33, 0.31, { rx: -0.4, noShadow: true }); K.box(g, 0.82, 0.03, 0.03, M.gymYellow, 0, 0.15, 2.0); return g; }
+    function eqBike() { var g = new T.Group(); K.box(g, 0.5, 0.06, 1.05, M.black, 0, 0, 0.6); K.cyl(g, 0.24, 0.24, 0.06, M.steel, 0, 0.36, 0.32, 24, { rz: PI2 }); K.cyl(g, 0.25, 0.25, 0.02, M.gymYellow, 0, 0.36, 0.32, 24, { rz: PI2 });
+      K.box(g, 0.06, 0.8, 0.06, M.alu, 0, 0.06, 0.86); K.rbox(g, 0.2, 0.07, 0.3, 0.02, M.charcoal, 0, 0.86, 0.9); K.box(g, 0.06, 0.95, 0.06, M.alu, 0, 0.06, 0.22); K.box(g, 0.5, 0.04, 0.06, M.black, 0, 1.0, 0.2); K.box(g, 0.22, 0.15, 0.04, M.screen, 0, 1.06, 0.17, { rx: -0.3 }); return g; }
+    function eqDumbbell(g, x, y, zc, r) { K.cyl(g, r, r, 0.07, M.rubber, x, y, zc - 0.11, 12, { rx: PI2 }); K.cyl(g, r, r, 0.07, M.rubber, x, y, zc + 0.11, 12, { rx: PI2 }); K.cyl(g, 0.016, 0.016, 0.16, M.chrome, x, y, zc, 8, { rx: PI2 }); }
+    function eqDbRack(L) { var g = new T.Group(), n = Math.floor((L - 0.2) / 0.3);
+      K.box(g, L, 0.04, 0.48, M.black, 0, 0.5, 0.3); K.box(g, L, 0.04, 0.36, M.black, 0, 0.82, 0.22);
+      [-1, 1].forEach(function (s) { K.box(g, 0.05, 0.86, 0.5, M.black, s * (L / 2 - 0.03), 0, 0.3); });
+      for (var i = 0; i < n; i++) { var x = -L / 2 + 0.25 + i * 0.3, r = 0.045 + (i % 6) * 0.007; eqDumbbell(g, x, 0.54 + r, 0.33, r); eqDumbbell(g, x, 0.86 + r * 0.8, 0.22, r * 0.8); }
+      return g; }
+    function eqRack(bar) { var g = new T.Group();
+      [[-0.6, 0.1], [0.6, 0.1], [-0.6, 1.25], [0.6, 1.25]].forEach(function (p) { K.box(g, 0.07, 2.3, 0.07, M.black, p[0], 0, p[1]); });
+      [0.1, 1.25].forEach(function (zz) { K.box(g, 1.27, 0.07, 0.07, M.black, 0, 2.3, zz); }); [-0.6, 0.6].forEach(function (x) { K.box(g, 0.07, 0.07, 1.22, M.black, x, 2.3, 0.68); K.box(g, 0.05, 0.05, 1.15, M.gymYellow, x, 0.8, 0.68); });
+      if (bar) { K.cyl(g, 0.016, 0.016, 2.1, M.chrome, 0, 1.4, 0.3, 8, { rz: PI2 }); [-1, 1].forEach(function (s) { K.cyl(g, 0.225, 0.225, 0.05, M.rubber, s * 0.78, 1.4, 0.3, 24, { rz: PI2 }); K.cyl(g, 0.18, 0.18, 0.04, M.gymRed, s * 0.84, 1.4, 0.3, 24, { rz: PI2 }); });
+        K.rbox(g, 0.3, 0.08, 1.1, 0.03, M.charcoal, 0, 0.42, 0.75); K.box(g, 0.05, 0.42, 0.05, M.black, 0, 0, 0.35); K.box(g, 0.05, 0.42, 0.05, M.black, 0, 0, 1.15); }
+      return g; }
+    function eqBench() { var g = new T.Group(); K.rbox(g, 0.3, 0.08, 1.15, 0.03, M.charcoal, 0, 0.42, 0.6); K.rbox(g, 0.3, 0.06, 0.55, 0.03, M.charcoal, 0, 0.55, 0.15, { rx: 0.5 });
+      K.box(g, 0.45, 0.06, 0.08, M.black, 0, 0, 0.12); K.box(g, 0.45, 0.06, 0.08, M.black, 0, 0, 1.1); K.box(g, 0.06, 0.4, 0.06, M.black, 0, 0.03, 0.6); eqDumbbell(g, -0.35, 0.08, 1.0, 0.07); eqDumbbell(g, 0.35, 0.08, 1.0, 0.07); return g; }
+    function eqCable() { var g = new T.Group(); K.box(g, 1.1, 0.08, 0.7, M.black, 0, 0, 0.35); [-0.5, 0.5].forEach(function (x) { K.box(g, 0.08, 2.2, 0.08, M.black, x, 0, 0.1); K.box(g, 0.2, 0.9, 0.12, M.steel, x, 0.15, 0.25); });
+      K.box(g, 1.08, 0.08, 0.08, M.black, 0, 2.2, 0.1); K.box(g, 0.5, 0.06, 0.06, M.gymYellow, 0, 1.0, 0.12); K.rbox(g, 0.4, 0.08, 0.45, 0.03, M.charcoal, 0, 0.45, 0.5); return g; }
+    function eqMirror(L, H) { var g = new T.Group(); K.box(g, L, H, 0.02, M.mirror, 0, 0, 0.012, { noShadow: true }); K.box(g, L, 0.03, 0.03, M.alu, 0, H, 0.015, { noShadow: true }); return g; }
+    function eqMat(w, d, mat) { var g = new T.Group(); K.rbox(g, w, 0.025, d, 0.01, mat, 0, 0, d / 2, { noShadow: true }); return g; }
+    function eqLockers(L, H) { var g = new T.Group(), n = Math.max(1, Math.round(L / 0.4)), dw = L / n; K.box(g, L, 0.1, 0.48, M.black, 0, 0, 0.24); K.box(g, L, H - 0.1, 0.5, M.locker, 0, 0.1, 0.25);
+      for (var i = 1; i < n; i++) K.box(g, 0.012, H - 0.12, 0.006, M.black, -L / 2 + i * dw, 0.11, 0.502, { noShadow: true });
+      K.box(g, L - 0.02, 0.012, 0.006, M.black, 0, 0.1 + (H - 0.1) / 2, 0.502, { noShadow: true }); for (i = 0; i < n; i++) { K.box(g, 0.02, 0.1, 0.02, M.steel, -L / 2 + (i + 0.8) * dw, 0.9, 0.51); K.box(g, 0.02, 0.1, 0.02, M.steel, -L / 2 + (i + 0.8) * dw, 0.1 + (H - 0.1) / 2 + 0.25, 0.51); }
+      return g; }
+    function eqWoodBench(L) { var g = new T.Group(); K.box(g, L, 0.05, 0.38, M.teak, 0, 0.42, 0.19); [-1, 1].forEach(function (s) { K.box(g, 0.05, 0.42, 0.32, M.steel, s * (L / 2 - 0.15), 0, 0.19); }); return g; }
+    function eqCounter(w, mat) { var g = new T.Group(); K.box(g, w, 1.02, 0.6, mat || M.walnut, 0, 0, 0.3); K.box(g, w + 0.06, 0.04, 0.72, M.quartz, 0, 1.02, 0.36); K.box(g, w - 0.1, 0.03, 0.02, M.led, 0, 0.12, 0.61, { noShadow: true });
+      K.box(g, 0.45, 0.3, 0.02, M.screen, -w / 4, 1.06, 0.15, { rx: -0.15 }); var c = F.officeChair(); c.rotation.y = Math.PI; c.position.set(-w / 4, 0, -0.15); g.add(c); return g; }
+    function eqStudentDesk() { var g = new T.Group(); K.box(g, 0.68, 0.03, 0.48, M.ash, 0, 0.72, 0.26); [-1, 1].forEach(function (s) { K.box(g, 0.03, 0.72, 0.42, M.black, s * 0.31, 0, 0.26); }); var c = F.chair(M.matBlue); c.rotation.y = Math.PI; c.position.set(0, 0, 0.98); g.add(c); return g; }
+    function eqBoard(L) { var g = new T.Group(); K.box(g, L + 0.06, 1.26, 0.02, M.alu, 0, -0.03, 0.01, { noShadow: true }); K.box(g, L, 1.2, 0.025, M.board, 0, 0, 0.015, { noShadow: true }); K.box(g, L * 0.8, 0.04, 0.08, M.alu, 0, -0.05, 0.05); return g; }
+    function eqTable(w, d, mat, chairs) { var g = new T.Group(); K.box(g, w, 0.04, d, mat || M.oak, 0, 0.74, d / 2); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) { K.box(g, 0.05, 0.74, 0.05, M.black, p[0] * (w / 2 - 0.08), 0, d / 2 + p[1] * (d / 2 - 0.08)); });
+      if (chairs) { var n = Math.max(1, Math.floor(w / 0.7)); for (var i = 0; i < n; i++) { var x = -w / 2 + (i + 0.5) * w / n; [-1, 1].forEach(function (s) { var c = F.chair(chairs); c.position.set(x, 0, s < 0 ? -0.05 : d + 0.05); c.rotation.y = s < 0 ? 0 : Math.PI; c.translateZ(-0.24); g.add(c); }); } }
+      if (chairs) { var w2 = new T.Group(); g.position.z = 0.5; w2.add(g); return w2; }
+      return g; }
+    function eqHospBed() { var g = new T.Group(); [[-0.4, 0.15], [0.4, 0.15], [-0.4, 1.95], [0.4, 1.95]].forEach(function (p) { K.cyl(g, 0.05, 0.05, 0.04, M.black, p[0], 0.05, p[1], 12, { rz: PI2 }); K.box(g, 0.04, 0.45, 0.04, M.steel, p[0], 0.05, p[1]); });
+      K.box(g, 0.92, 0.06, 2.0, M.steel, 0, 0.5, 1.05); K.rbox(g, 0.88, 0.16, 1.92, 0.05, M.bedWhite, 0, 0.56, 1.05); K.rbox(g, 0.6, 0.1, 0.35, 0.05, M.bedWhite, 0, 0.72, 0.3); K.rbox(g, 0.86, 0.04, 1.2, 0.02, M.medBlue, 0, 0.72, 1.35);
+      K.box(g, 0.94, 0.55, 0.05, M.medBlue, 0, 0.5, 0.04); K.box(g, 0.94, 0.4, 0.04, M.medBlue, 0, 0.5, 2.05); [-1, 1].forEach(function (s) { K.box(g, 0.03, 0.03, 0.9, M.steel, s * 0.48, 0.85, 0.8); });
+      K.cyl(g, 0.012, 0.012, 1.9, M.steel, 0.55, 0, 0.25, 8); K.box(g, 0.12, 0.2, 0.03, M.ceramic, 0.55, 1.65, 0.25); var mon = new T.Group(); K.box(mon, 0.32, 0.24, 0.06, M.black, 0, 0, 0); K.box(mon, 0.28, 0.2, 0.005, M.screen, 0, 0.02, 0.031, { noShadow: true }); mon.position.set(-0.6, 1.45, 0.08); g.add(mon);
+      K.box(g, 0.02, 2.0, 2.2, M.curtain, 0.72, 0.12, 1.1, { noShadow: true }); return g; }
+    function eqExamBed() { var g = new T.Group(); K.box(g, 0.62, 0.62, 1.8, M.lacquer, 0, 0, 0.95); K.rbox(g, 0.64, 0.08, 1.82, 0.03, M.medGreen, 0, 0.62, 0.95); K.rbox(g, 0.64, 0.08, 0.5, 0.03, M.medGreen, 0, 0.72, 0.3, { rx: -0.35 }); K.box(g, 0.5, 0.18, 0.3, M.steel, 0, 0.12, 2.0); return g; }
+    function eqOpTable() { var g = new T.Group(); K.box(g, 0.45, 0.85, 0.6, M.steel, 0, 0, 1.0); K.rbox(g, 0.56, 0.1, 2.0, 0.03, M.medGreen, 0, 0.85, 1.0);
+      K.cyl(g, 0.03, 0.03, 0.3, M.steel, 0.9, 0, 1.0, 8); K.box(g, 0.5, 0.06, 0.5, M.steel, 0.9, 0, 1.0); K.cyl(g, 0.03, 0.03, 2.6, M.steel, 0.9, 0, 1.0, 8);
+      K.box(g, 0.9, 0.05, 0.05, M.steel, 0.45, 2.55, 1.0); K.cyl(g, 0.32, 0.28, 0.1, M.lacquer, 0, 2.2, 1.0, 24); K.cyl(g, 0.24, 0.24, 0.01, M.led, 0, 2.19, 1.0, 24, { noShadow: true });
+      K.box(g, 0.5, 1.2, 0.45, M.lacquer, -1.0, 0, 0.3); K.box(g, 0.4, 0.3, 0.02, M.screen, -1.0, 1.3, 0.3); return g; }
+    function eqPew(L) { var g = new T.Group(); K.box(g, L, 0.05, 0.42, M.walnut, 0, 0.44, 0.27); K.box(g, L, 0.5, 0.05, M.walnut, 0, 0.5, 0.5, { rx: -0.1 });
+      [-1, 1].forEach(function (s) { K.box(g, 0.06, 0.98, 0.55, M.walnut, s * (L / 2 - 0.03), 0, 0.28); }); K.box(g, L - 0.1, 0.06, 0.16, M.velvetNavy, 0, 0.12, 0.1); return g; }
+    function eqAltar() { var g = new T.Group(); K.box(g, 2.2, 0.06, 0.8, M.travertine, 0, 0, 0.45); K.box(g, 2.0, 0.92, 0.7, M.travertine, 0, 0.06, 0.45); K.box(g, 2.3, 0.05, 0.9, M.marble, 0, 0.98, 0.45); K.box(g, 2.1, 0.02, 0.92, M.bedWhite, 0, 1.03, 0.45, { noShadow: true });
+      [-0.7, 0.7].forEach(function (x) { K.cyl(g, 0.05, 0.06, 0.06, M.brass, x, 1.05, 0.3, 12); K.cyl(g, 0.02, 0.02, 0.3, M.bedWhite, x, 1.11, 0.3, 8); }); return g; }
+    function eqBottles(L) { var g = F.shelves(L, 2.1, 7), r = RNG(L * 100 | 0); for (var y = 0.22; y < 2.0; y += 0.6) for (var x = -L / 2 + 0.12; x < L / 2 - 0.1; x += 0.12) if (r() < 0.7) K.cyl(g, 0.035, 0.035, 0.28, M.books[Math.floor(r() * 4)], x, y, 0.17, 8); return g; }
+    function sideWin(z) { return ['N', 'S', 'W', 'E'].sort(function (a, b) { return z.wins(b).length - z.wins(a).length; })[0]; }
+    function sideDoor(z) { return ['N', 'S', 'W', 'E'].sort(function (a, b) { return z.doors(b).length - z.doors(a).length; })[0]; }
+    // Filas de equipo frente a un muro: v = distancia al muro, paso a lo largo del muro
+    function rows(z, s, v0, step, w, d, gap, mk, max) {
+      var L = z.len(s), n = 0;
+      for (var v = v0; v + d < z.depth(s) - 0.9; v += d + gap) { for (var u = -L / 2 + 0.6 + w / 2; u < L / 2 - 0.6 - w / 2 + 1e-6; u += step) { if (z.put(s, u, v, w, d, mk(n), { solid: true })) n++; if (max && n >= max) return n; } }
+      return n;
+    }
+    function gymWeights(z, seed) {
+      var s = z.best({ noWin: true }), o = z.OPP[s];
+      z.runs(s, 0.6, {}).slice(0, 2).forEach(function (rn) { var L = Math.min(rn[1] - rn[0] - 0.2, 5); if (L < 1.2) return; var u = (rn[0] + rn[1]) / 2; if (z.put(s, u, 0, L, 0.6, eqDbRack(L), { solid: true })) z.wall(s, u, L, eqMirror(L, Math.min(1.6, z.H - 1.2)), 1.0); });
+      for (var u = -z.len(o) / 2 + 1.0; u < z.len(o) / 2 - 1.0; u += 2.2) z.put(o, u, 0.1, 1.35, 1.45, eqRack(true), { solid: true });
+      var i = 0;
+      for (var x = z.inner.x0 + 2.2; x < z.inner.x1 - 1.6; x += 2.6) for (var zz = z.inner.z0 + 2.4; zz < z.inner.z1 - 2.0; zz += 2.8) { z.putAt(x, zz, (i % 3 === 2) ? 1.1 : 0.9, (i % 3 === 2) ? 0.75 : 1.3, (i % 3 === 2) ? eqCable() : eqBench(), s, { solid: true }); i++; }
+      z.decorate(0, seed);
+    }
+    function gymCardio(z, seed) {
+      var s = sideWin(z); if (!z.wins(s).length) s = z.OPP[z.best({ noWin: true })];
+      var k = 0; rows(z, s, 0.5, 1.05, 0.85, 2.05, 0.9, function () { return (k++ % 2) ? eqBike() : eqTreadmill(); });
+      var b = z.best({ noWin: true }); if (b !== s) { var bl = Math.min(z.len(b) - 1, 6); if (bl > 1.5) z.wall(b, 0, bl, eqMirror(bl, Math.min(1.8, z.H - 0.9)), 0.4); }
+      z.decorate(0, seed);
+    }
+    function gymStudio(z, seed, funcional) {
+      var s = z.best({ noWin: true }), L = Math.min(z.len(s) - 0.6, 12);
+      if (L > 1.5) z.wall(s, 0, L, eqMirror(L, Math.min(2.0, z.H - 0.6)), 0.3);
+      var mats = [M.matBlue, M.matGreen, M.matPurple], k = 0, r = RNG(seed);
+      for (var v = 1.4; v + 1.8 < z.depth(s) - 0.8; v += 2.3) for (var u = -z.len(s) / 2 + 1.0; u < z.len(s) / 2 - 0.9; u += 1.1) {
+        var g = eqMat(0.62, 1.8, mats[k++ % 3]); if (r() < 0.45) K.sph(g, 0.3, r() < 0.5 ? M.gymRed : M.matBlue, 0.45, 0.3, 1.5); else { eqDumbbell(g, 0.42, 0.06, 0.5, 0.05); eqDumbbell(g, 0.42, 0.06, 0.85, 0.05); }
+        z.put(s, u, v, 0.62, 1.8, g, { noBlob: true });
+      }
+      var o = z.OPP[s];
+      if (funcional) { for (var uu = -z.len(o) / 2 + 1.0; uu < z.len(o) / 2 - 1.0; uu += 4.0) z.put(o, uu, 0.1, 1.35, 1.45, eqRack(false), { solid: true }); }
+      else { var ou = z.span(o, 1.8, 0.6, {}); if (ou != null) z.put(o, ou, 0, 1.8, 0.6, eqDbRack(1.8), { solid: true }); }
+      z.decorate(0, seed);
+    }
+    function lockerRoom(z, seed) {
+      var s = z.best({ noWin: true }), H = Math.min(1.95, z.H - 0.4), used = [];
+      z.runs(s, 0.5, { tall: true }).slice(0, 2).forEach(function (rn) { var L = Math.min(rn[1] - rn[0] - 0.1, 6); if (L < 0.8) return; var u = (rn[0] + rn[1]) / 2; if (z.put(s, u, 0, L, 0.5, eqLockers(L, H), { tall: true, solid: true })) used.push([u, L]); });
+      used.forEach(function (q) { if (z.depth(s) > 2.6) z.put(s, q[0], 1.15, Math.max(0.8, q[1] * 0.7), 0.38, eqWoodBench(Math.max(0.8, q[1] * 0.7)), { solid: true }); });
+      var o = z.OPP[s], n = Math.min(4, Math.floor((z.len(o) - 0.4) / 1.0));
+      for (var i = 0; i < n; i++) { var g = new T.Group(); F.shower(g, 0.95, 1.1, z.H); z.put(o, -z.len(o) / 2 + 0.6 + i * 1.0, 0, 0.95, 1.1, g, { solid: true, noBlob: true }); }
+      var l = z.LEFT[s], vw = Math.min(2.4, z.len(l) - 0.8), lu = z.span(l, vw, 0.5, {}); if (vw > 0.8 && lu != null) z.put(l, lu, 0, vw, 0.5, F.vanity(vw, z.H), { solid: true });
+    }
+    function reception(z, seed, tienda) {
+      var s = z.best({ noWin: true }), w = clamp(z.len(s) * 0.45, 1.6, 3.6), u = z.span(s, w, 1.9, {});
+      if (u != null) { z.put(s, u, 1.1, w, 0.72, eqCounter(w), { solid: true }); var bl = Math.min(w + 0.8, z.len(s) - 0.4); if (tienda) z.put(s, u, 0, bl, 0.36, F.shelves(bl, 2.0, seed), { tall: true, solid: true }); }
+      var o = z.OPP[s], sw = clamp(z.len(o) - 1.2, 1.6, 2.6), ou = z.span(o, sw, 0.95, {}); if (ou != null) z.put(o, ou, 0.2, sw, 0.95, F.sofa(sw, M.charcoal), { solid: true });
+      if (tienda) { var t = z.LEFT[s], tu = z.span(t, 1.4, 0.4, { tall: true }); if (tu != null) z.put(t, tu, 0, 1.4, 0.36, F.shelves(1.4, 1.9, seed + 3), { tall: true, solid: true }); }
+      z.decorate(2, seed);
+    }
+    function waiting(z, seed) {
+      var s = z.best({ noWin: true }), w = clamp(z.len(s) * 0.35, 1.6, 3.2), u = z.span(s, w, 1.9, {}); if (u != null) z.put(s, u, 1.1, w, 0.72, eqCounter(w, M.lacquer), { solid: true });
+      [z.OPP[s], z.LEFT[s]].forEach(function (o) { var L = Math.min(z.len(o) - 1.2, 4.2); if (L < 1.2) return; var g = new T.Group(), n = Math.floor(L / 0.55); for (var i = 0; i < n; i++) { var c = F.chair(M.charcoal); c.position.x = -L / 2 + 0.28 + i * 0.55; g.add(c); } var ou = z.span(o, L, 0.55, {}); if (ou != null) z.put(o, ou, 0.05, L, 0.55, g, { solid: true }); });
+      z.decorate(2, seed);
+    }
+    function classroom(z, seed, pcs) {
+      var s = z.best({ noWin: true }), bl = Math.min(z.len(s) - 1.2, 4.2); if (bl > 1) z.wall(s, 0, bl, eqBoard(bl), 0.9);
+      var tu = z.span(s, 1.4, DESK_FP, { v: 0.9 }); if (tu != null) z.put(s, tu, 0.9, 1.4, DESK_FP, deskSet(1.4), { solid: true });
+      rows(z, s, 2.5, pcs ? 1.6 : 0.95, pcs ? 1.4 : 0.7, 1.2, 0.35, function () { return pcs ? deskSet(1.4) : eqStudentDesk(); });
+      z.decorate(1, seed);
+    }
+    function library(z, seed) {
+      ['N', 'S', 'W', 'E'].forEach(function (q) { z.runs(q, 0.4, { tall: true }).slice(0, 1).forEach(function (rn) { var L = Math.min(rn[1] - rn[0] - 0.1, 5); if (L > 1) z.put(q, (rn[0] + rn[1]) / 2, 0, L, 0.36, F.bookshelf(L, Math.min(2.3, z.H - 0.2), seed), { tall: true, solid: true }); }); });
+      for (var x = z.inner.x0 + 2.2; x < z.inner.x1 - 2.0; x += 3.2) for (var zz = z.inner.z0 + 2.2; zz < z.inner.z1 - 2.0; zz += 3.0) z.putAt(x, zz, 2.0, 1.9, eqTable(2.0, 0.9, M.oak, M.leather), 'N', { solid: true });
+    }
+    function meeting(z, seed) {
+      var horiz = z.w >= z.d, L = Math.max(z.w, z.d), ok = false;
+      [L - 2.2, L - 3.0, 1.6].forEach(function (w) { if (ok || w < 1.4) return; w = Math.min(5, w); [0, 0.5, -0.5, 1, -1].forEach(function (o) { if (ok) return; var x = z.cx + (horiz ? o : 0), zc = z.cz + (horiz ? 0 : o); ok = z.putAt(x, zc, w, 2.0, eqTable(w, 1.0, M.walnut, M.charcoal), horiz ? 'N' : 'W', { solid: true }); }); });
+      if (!ok) return study(z, seed); // sala angosta: escritorio y librero
+      var s = z.best({ noWin: true }), g = new T.Group(); F.tv(g, 1.4, 1.4); z.wall(s, 0, 1.5, g, 0); z.decorate(1, seed);
+    }
+    function consult(z, seed) {
+      var s = sideWin(z), u = z.span(s, 1.4, DESK_FP + 0.9, {}); if (u != null) { z.put(s, u, 0.3, 1.4, DESK_FP, deskSet(1.4), { solid: true }); }
+      var o = z.OPP[s], ou = z.span(o, 0.7, 2.1, { corner: 1 }); if (ou != null) z.put(o, ou, 0.1, 0.7, 2.1, eqExamBed(), { solid: true });
+      var l = z.LEFT[s], lu = z.span(l, 0.9, 0.45, { tall: true }); if (lu != null) z.put(l, lu, 0, 0.9, 0.45, F.shelves(0.9, 1.8, seed), { tall: true, solid: true });
+      z.decorate(1, seed);
+    }
+    function ward(z, seed) { var s = z.best({ noWin: true }); [s, z.OPP[s]].forEach(function (q) { for (var u = -z.len(q) / 2 + 1.0; u < z.len(q) / 2 - 0.9; u += 2.4) z.put(q, u, 0.05, 1.5, 2.15, eqHospBed(), { solid: true }); }); }
+    function operating(z, seed) { z.putAt(z.cx, z.cz, 2.4, 2.1, eqOpTable(), 'N', { solid: true }); var s = z.best({ noWin: true }), u = z.span(s, 1.6, 0.5, { tall: true }); if (u != null) z.put(s, u, 0, 1.6, 0.5, F.shelves(1.6, 1.9, seed), { tall: true, solid: true }); }
+    function nave(z, seed) {
+      var d = sideDoor(z), f = z.doors(d).length ? z.OPP[d] : z.best({ noWin: true }), L = z.len(f), cw = Math.min(4.2, (L - 1.6 - 1.2) / 2);
+      if (cw < 1.2) cw = L - 1.6;
+      for (var v = 1.8; v + 0.6 < z.depth(f) - 1.2; v += 0.95) { if (cw === L - 1.6) z.put(f, 0, v, cw, 0.6, eqPew(cw), { solid: true }); else [-1, 1].forEach(function (sg) { z.put(f, sg * (0.8 + cw / 2), v, cw, 0.6, eqPew(cw), { solid: true }); }); }
+    }
+    function presbiterio(z, seed) { var s = z.best({ noWin: true }), u = z.span(s, 2.3, 2.2, {}); if (u != null) z.put(s, u, 1.2, 2.3, 0.9, eqAltar(), { solid: true }); [-1, 1].forEach(function (sg) { var c = F.armchair(M.velvetNavy); z.put(s, (u || 0) + sg * 2.0, 0.2, 0.82, 0.82, c, { solid: true }); }); z.decorate(1, seed); }
+    function bar(z, seed) {
+      var s = z.best({ noWin: true }), L = Math.min(z.len(s) - 1.0, 6), u = z.span(s, L, 2.2, {});
+      if (u != null) { z.put(s, u, 0, L, 0.36, eqBottles(L), { tall: true, solid: true }); z.put(s, u, 0.9, L, 0.7, eqCounter(L, M.walnut), { solid: true }); for (var x = -L / 2 + 0.4; x < L / 2 - 0.3; x += 0.65) z.put(s, u + x, 1.75, 0.45, 0.45, F.stool(), { solid: false }); }
+      z.decorate(1, seed);
+    }
+    function storage(z, seed) { var s = z.best({ noWin: true }); z.runs(s, 0.5, { tall: true }).slice(0, 1).forEach(function (rn) { var L = Math.min(rn[1] - rn[0] - 0.1, 4); if (L > 0.8) z.put(s, (rn[0] + rn[1]) / 2, 0, L, 0.4, F.shelves(L, 2.0, seed), { tall: true, solid: true }); }); }
+    // Espacios de los tipos no habitacionales: por nombre del espacio; null = sigue la regla general
+    function furnishUso(R, z, n, seed) {
+      if (R.k === 'rec' && !/Recuperación/.test(n)) return null;
+      if (/Vestidores y regaderas|Vestidores de personal/.test(n)) return lockerRoom(z, seed);
+      if (/Área de pesas/.test(n)) return gymWeights(z, seed);
+      if (/^Cardio/.test(n)) return gymCardio(z, seed);
+      if (/^Salón de clases|Área funcional/.test(n)) return gymStudio(z, seed, /funcional/.test(n));
+      if (/Recepción y tienda/.test(n)) return reception(z, seed, true);
+      if (/Recepción y sala de espera|Sala de espera|Recepción y espera|Lobby y recepción|Central de enfermeras/.test(n)) return waiting(z, seed);
+      if (/^Aula|Sala de catequesis/.test(n)) return classroom(z, seed, false);
+      if (/Laboratorio y cómputo/.test(n)) return classroom(z, seed, true);
+      if (/Biblioteca/.test(n)) return library(z, seed);
+      if (/Sala de juntas|Sala de maestros/.test(n)) return meeting(z, seed);
+      if (/^Consultorio/.test(n)) return consult(z, seed);
+      if (/Urgencias|Recuperación/.test(n)) return ward(z, seed);
+      if (/Quirófano/.test(n)) return operating(z, seed);
+      if (/Nave principal|Capilla|Coro alto/.test(n)) return nave(z, seed);
+      if (/Presbiterio/.test(n)) return presbiterio(z, seed);
+      if (/Barra/.test(n)) return bar(z, seed);
+      if (R.k === 'com' && /Comedor|Restaurante/.test(n)) return foodcourt(z, seed);
+      if (R.k === 'serv' && /Bodega|Almacén|Cuarto de blancos|Lavandería/.test(n)) return storage(z, seed);
+      return null;
     }
     function outdoorZone(z, seed) {
       var r = RNG(seed);
