@@ -77,10 +77,11 @@
   /* Sugerencia automática: estilo según tipo y clima (latitud), elementos según niveles y estacionamiento. */
   function suggest(p, r) {
     var lat = r.city.lat, hot = lat < 21.5, fx, why = [];
-    var estilo = p.type === 'bodega' ? 'industrial' : p.type === 'comercial' || p.type === 'hotel' ? 'contemporaneo' : p.type === 'iglesia' ? 'colonial'
+    var TP = window.RinovaProyecto && window.RinovaProyecto.TIPOS[p.type];
+    var estilo = TP && TP.estilo ? TP.estilo : p.type === 'bodega' ? 'industrial' : p.type === 'comercial' || p.type === 'hotel' ? 'contemporaneo' : p.type === 'iglesia' ? 'colonial'
       : hot ? 'tropical' : (p.style === 'mediterraneo' ? 'mediterraneo' : p.style === 'renacentista' ? 'colonial' : 'contemporaneo');
     fx = presetFor(estilo); fx.on = true; fx.hora = 'tarde';
-    why.push('Estilo ' + ESTILOS[estilo].n.toLowerCase() + ' por ser ' + (p.tipoPropio ? String(p.tipoPropio.n).toLowerCase() : p.type === 'casa' ? 'vivienda' : p.type === 'deptos' ? 'edificio de departamentos' : p.type === 'comercial' ? 'inmueble comercial' : p.type === 'iglesia' ? 'iglesia' : p.type === 'hotel' ? 'hotel' : 'nave industrial') + (hot ? ' en clima cálido (' + r.city.name + ')' : ' en ' + r.city.name) + '.');
+    why.push('Estilo ' + ESTILOS[estilo].n.toLowerCase() + ' por ser ' + (p.tipoPropio ? String(p.tipoPropio.n).toLowerCase() : p.type === 'casa' ? 'vivienda' : p.type === 'deptos' ? 'edificio de departamentos' : p.type === 'comercial' ? 'inmueble comercial' : p.type === 'iglesia' ? 'iglesia' : p.type === 'hotel' ? 'hotel' : TP && TP.lead ? TP.lead.toLowerCase() : 'nave industrial') + (hot ? ' en clima cálido (' + r.city.name + ')' : ' en ' + r.city.name) + '.');
     if (hot) { fx.opts.celosia = true; why.push('Celosías al frente: en latitud ' + lat.toFixed(1) + '° bajan la ganancia solar y el gasto de aire acondicionado.'); }
     if (p.floors < 2) { fx.opts.balcones = false; fx.opts.celosia = fx.opts.celosia && true; }
     else if (p.type !== 'bodega') { fx.opts.balcones = true; why.push('Balcones con cristal en ' + (p.floors - 1) + ' nivel' + (p.floors > 2 ? 'es' : '') + ' superiores: ganan vista y terraza sin cerrar la fachada.'); }
