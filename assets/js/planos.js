@@ -14,7 +14,10 @@
   var FILL = { soc: '#FBF8EF', rec: '#F3F6FB', bano: '#EEF6FA', serv: '#F4F5F7', coch: '#F7F7F7', circ: '#FFFFFF', com: '#FBF8EF', alm: '#F6F6F4', ofi: '#F3F6FB', depto: '#FFFFFF', ext: '#F1F7F1' };
 
   /* ---------- Reparto de espacios (treemap ordenado "squarified") ---------- */
-  function squarify(items, x, y, w, h, out) {
+  // Ancho mínimo de una franja (m): en inmuebles no habitacionales un espacio chico (recepción, barra, consultorio)
+  // no se estira como pasillo a todo el fondo; se recorre al final, donde la franja restante ya es angosta.
+  var minStrip = 0;
+  function squarify(items, x, y, w, h, out, rot) {
     if (!items.length || w <= 0 || h <= 0) return;
     if (items.length === 1) { out.push(Object.assign({}, items[0], { x: x, y: y, w: w, h: h })); return; }
     var side = Math.min(w, h), row = [items[0]], i = 1;
@@ -22,6 +25,17 @@
     function worst(r) { var s = sum(r), mx = 0, mn = Infinity; r.forEach(function (a) { mx = Math.max(mx, a.area); mn = Math.min(mn, a.area); }); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); }
     while (i < items.length && worst(row.concat(items[i])) <= worst(row)) { row.push(items[i]); i++; }
     var s = sum(row), k;
+    rot = rot || 0;
+    if (minStrip && i < items.length && rot < items.length && s / Math.max(w, h) < minStrip && row.every(function (r) { return r.k !== 'circ' && r.k !== 'ext'; })) {
+      return squarify(items.slice(i).concat(row), x, y, w, h, out, rot + 1);
+    }
+    // lo que queda detrás de esta franja no debe quedar como rendija: se le da al menos el ancho mínimo
+    var restA = sum(items.slice(i)), side2 = w >= h ? h : w;
+    if (minStrip && restA > 0 && restA / side2 < minStrip && items.slice(i).every(function (r) { return r.k !== 'circ' && r.k !== 'ext'; })) {
+      var dA = Math.min(minStrip * side2 - restA, s * 0.35), kr = (s - dA) / s, kq = (restA + dA) / restA;
+      row = row.map(function (r) { return Object.assign({}, r, { area: r.area * kr }); });
+      items = row.concat(items.slice(i).map(function (r) { return Object.assign({}, r, { area: r.area * kq }); })); s = sum(row);
+    }
     if (w >= h) { var cw = s / h, yy = y; for (k = 0; k < row.length; k++) { var rh = row[k].area / cw; out.push(Object.assign({}, row[k], { x: x, y: yy, w: cw, h: rh })); yy += rh; } squarify(items.slice(i), x + cw, y, w - cw, h, out); }
     else { var rh2 = s / w, xx = x; for (k = 0; k < row.length; k++) { var ww = row[k].area / rh2; out.push(Object.assign({}, row[k], { x: xx, y: y, w: ww, h: rh2 })); xx += ww; } squarify(items.slice(i), x, y + rh2, w, h - rh2, out); }
   }
@@ -101,9 +115,11 @@
       var ba = lv.back.reduce(function (s, x) { return s + (x.flex ? 30 * (x.w || 1) : x.a); }, 0);
       var hF = !ba ? D : !fa ? 0 : Math.max(0.36, Math.min(0.68, fa / (fa + ba))) * D, hB = D - hF;
       var top = li === 0 ? (p.type === 'casa' ? 'Jardín' : 'Área común') : 'Terraza';
+      minStrip = /casa|deptos/.test(p.type) ? 0 : 2.6;
       squarify(fit(lv.back, W * hB, { n: top }), X0, 0, W, hB, cells);
       squarify(fit(lv.front, W * hF, { n: li === 0 ? (p.type === 'casa' ? 'Jardín frontal' : 'Plaza de acceso') : 'Terraza' }), X0, hB, W, hF, cells);
       cells.forEach(function (c) { c.band = c.y < hB - 0.01 ? 'back' : 'front'; c.wk = c.id || 'k:' + c.n + ':' + c.band; });
+      minStrip = 0;
       var removed = applyWalls(p, li, cells, W, D);
       cells.forEach(function (c) {
         c.m2 = c.w * c.h;
