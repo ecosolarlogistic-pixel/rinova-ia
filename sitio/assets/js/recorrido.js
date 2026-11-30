@@ -769,7 +769,7 @@
       var rooms = [], id = 0;
       lv.cells.forEach(function (c) {
         if (c.sub && c.sub.length) c.sub.forEach(function (s) { rooms.push({ id: id++, n: niceName(s.n), unit: c.n, k: s.k, x: s.x, y: s.y, w: s.w, h: s.h, use: s.use, fx: s.fx }); });
-        else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk });
+        else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk, ptype: type });
       });
       rooms.forEach(function (r) { r.ext = r.k === 'ext'; r.area = r.w * r.h; r.label = r.unit ? r.unit + ' · ' + r.n : r.n; });
       return { index: li, rooms: rooms, removed: lv.removed || [], H: hs[li], Hc: Math.max(2.4, hs[li] - (type === 'bodega' && li === 0 ? 0.6 : 0.28)), base: hs.slice(0, li).reduce(function (a, b) { return a + b; }, 0) };
@@ -1317,7 +1317,7 @@
     function floorMat(R) {
       if (R.ext) return null;
       if (R.k === 'bano') return M.floorBath;
-      if (/Área de pesas|^Cardio|Área funcional|Salón de clases/.test(R.n) && R.k !== 'rec') return M.gymFloor;
+      if ((/Área de pesas|^Cardio|Área funcional|Salón de clases/.test(R.n) || (R.ptype === 'gimnasio' && (R.k === 'alm' || R.k === 'com'))) && R.k !== 'rec') return M.gymFloor;
       if (R.k === 'coch' || R.k === 'alm' || (R.k === 'serv' && !/Cocina/.test(R.n))) return /Lav|Patio/.test(R.n) ? M.floorBath : M.concrete;
       if (/Cocina|Vestíbulo|Pasillo|Escalera|Sanitarios/.test(R.n) || R.k === 'com' || R.k === 'circ') return M.floorTile;
       return M.floorWood;
@@ -1721,6 +1721,12 @@
         if (R.fx && R.fx.length) extras(R, zone(rect), seed);
         return;
       }
+      if (R.ptype === 'gimnasio' && !gymKind(R, n) && !/Escalera|Pasillo|Vestíbulo|Sanitario|Baño|Oficina|Cuarto|Bodega de equipo/i.test(n) && (R.k === 'alm' || R.k === 'com' || R.k === 'soc') && R.w * R.h > 90) {
+        // planta libre de gimnasio: pesas, cardio y área funcional a lo largo del espacio
+        var hz = R.w >= R.h, Lg2 = hz ? R.w : R.h, pr = [0.45, 0.3, 0.25], fg = [gymWeights, gymCardio, function (zz, sd) { gymStudio(zz, sd, true); }], ac = 0;
+        pr.forEach(function (q, i2) { var a2 = ac, b2 = ac + q * Lg2; ac = b2; fg[i2](zone(hz ? { x0: R.x + a2, z0: R.y, x1: R.x + b2, z1: R.y + R.h } : { x0: R.x, z0: R.y + a2, x1: R.x + R.w, z1: R.y + b2 }), seed + i2); });
+        return;
+      }
       var z = zone(rect);
       furnishBase(R, z, n, seed);
       if (R.fx && R.fx.length) extras(R, z, seed);
@@ -2103,8 +2109,34 @@
     }
     function storage(z, seed) { var s = z.best({ noWin: true }); z.runs(s, 0.5, { tall: true }).slice(0, 1).forEach(function (rn) { var L = Math.min(rn[1] - rn[0] - 0.1, 4); if (L > 0.8) z.put(s, (rn[0] + rn[1]) / 2, 0, L, 0.4, F.shelves(L, 2.0, seed), { tall: true, solid: true }); }); }
     // Espacios de los tipos no habitacionales: por nombre del espacio; null = sigue la regla general
+    // Gimnasio leído de un croquis: los nombres vienen como los escribió el cliente («Pesas», «Spinning», «Yoga», «Lockers»…)
+    function gymKind(R, n) {
+      if (/vestidores|lockers?|regaderas/i.test(n)) return 'lockers';
+      if (/pesas|peso libre|musculaci|fuerza|m[aá]quinas de/i.test(n)) return 'pesas';
+      if (/cardio|caminadora|spinning|ciclismo|bicis/i.test(n)) return 'cardio';
+      if (/funcional|crossfit|cross|box|entrenamiento|training/i.test(n)) return 'func';
+      if (/^sal[oó]n de clases|yoga|pilates|zumba|baile|danza|aerobic|clases|estudio de/i.test(n)) return 'studio';
+      if (/recepci|tienda|lobby/i.test(n)) return 'recep';
+      return null;
+    }
+    // Tipo del proyecto → equipo para espacios genéricos (naves, áreas, locales o «bodega» de un croquis) cuando el inmueble no es bodega
+    function porTipo(R, z, n, seed) {
+      var t = R.ptype; if (!t || t === 'bodega' || t === 'casa' || t === 'deptos' || t === 'mixto') return null;
+      if (!(R.k === 'alm' || R.k === 'com' || (R.k === 'soc' && !/Sala|Estancia|Comedor|Cocina|Estudio|Vestíbulo|Pasillo/i.test(n)))) return null;
+      if (R.k === 'alm' && /bodega|almac[eé]n|guardado|blancos/i.test(n) && R.w * R.h < 60) return storage(z, seed);
+      if (t === 'gimnasio') { var g = gymKind(R, n); return g === 'pesas' ? gymWeights(z, seed) : g === 'cardio' ? gymCardio(z, seed) : g === 'func' ? gymStudio(z, seed, true) : g === 'studio' ? gymStudio(z, seed) : g === 'recep' ? reception(z, seed, true) : gymWeights(z, seed); }
+      if (t === 'restaurante') return foodcourt(z, seed);
+      if (t === 'escuela') return classroom(z, seed, false);
+      if (t === 'oficinas') return office(z, seed);
+      if (t === 'clinica') return R.w * R.h > 40 ? ward(z, seed) : consult(z, seed);
+      if (t === 'iglesia') return nave(z, seed);
+      if (t === 'hotel') return R.k === 'com' ? foodcourt(z, seed) : waiting(z, seed);
+      if (t === 'comercial') return store(z, seed);
+      return null;
+    }
     function furnishUso(R, z, n, seed) {
       if (R.k === 'rec' && !/Recuperación/.test(n)) return null;
+      if (R.ptype === 'gimnasio') { var gk = gymKind(R, n); if (gk === 'lockers' && R.k !== 'rec') return lockerRoom(z, seed); }
       if (/Vestidores y regaderas|Vestidores de personal/.test(n)) return lockerRoom(z, seed);
       if (/Área de pesas/.test(n)) return gymWeights(z, seed);
       if (/^Cardio/.test(n)) return gymCardio(z, seed);
@@ -2123,7 +2155,7 @@
       if (/Barra/.test(n)) return bar(z, seed);
       if (R.k === 'com' && /Comedor|Restaurante/.test(n)) return foodcourt(z, seed);
       if (R.k === 'serv' && /Bodega|Almacén|Cuarto de blancos|Lavandería/.test(n)) return storage(z, seed);
-      return null;
+      return porTipo(R, z, n, seed);
     }
     function outdoorZone(z, seed) {
       var r = RNG(seed);
