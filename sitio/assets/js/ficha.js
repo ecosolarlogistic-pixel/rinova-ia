@@ -59,9 +59,9 @@
     $('#fiGeoTxt').textContent = g && isFinite(g.lat) ? 'Ubicación exacta: ' + (g.lugar || g.direccion || (g.lat.toFixed(5) + ', ' + g.lng.toFixed(5))).toString().split(',').slice(0, 3).join(',') + (g.huella ? ' · huella en mapa ' + g.huella.frente + ' × ' + g.huella.fondo + ' m' : '') : 'Dirección, coordenadas, enlace de Maps, GPS de la foto o punto en el mapa: orienta el sol, el clima y mide el predio.';
   }
   function progUI() {
-    var t = baseType(), T = PR.TIPOS[t], res = t === 'casa' || t === 'deptos';
-    $('#fiFBeds').hidden = !res; $('#fiLBeds').textContent = t === 'deptos' ? 'Rec. / depto' : 'Recámaras';
-    $('#fiLBaths').textContent = res ? (t === 'deptos' ? 'Baños / depto' : 'Baños') : 'Sanitarios';
+    var t = baseType(), T = PR.TIPOS[t], res = t === 'casa' || t === 'deptos' || !!T.res, uni = t === 'deptos' || !!T.porUnidad;
+    $('#fiFBeds').hidden = !res; $('#fiLBeds').textContent = uni ? 'Rec. / depto' : 'Recámaras';
+    $('#fiLBaths').textContent = res ? (uni ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#fiFUnits').hidden = !T.unitsLabel; if (T.unitsLabel) { $('#fiLUnits').textContent = T.unitsLabel; $('#fiUnits').max = T.unitsMax; }
     var hs = PL.heights(Object.assign({}, p(), { type: t, floors: 2, ficha: null })).hs;
     $('#fiHpb').placeholder = 'Típica: ' + hs[0] + ' m'; $('#fiHent').placeholder = 'Típica: ' + hs[1] + ' m';
@@ -92,6 +92,7 @@
   function valid(s) {
     var err = '';
     if (s === 0 && !$('#fiName').value.trim()) err = 'Escribe el nombre del proyecto.';
+    else if (s === 0 && $('#fiType').value === '__nuevo') err = 'Escribe el nombre del tipo nuevo y pulsa «Agregar tipo», o elige uno de la lista.';
     if (s === 1) { var su = $('#fiSuelo').value.trim(); if (su && !(num(su) >= 20 && num(su) <= 1500)) err = 'La capacidad del suelo debe estar entre 20 y 1,500 kPa.'; }
     if (s === 2) {
       var fr = num($('#fiFront').value), fo = num($('#fiDepth').value), nv = num($('#fiFloors').value), hp = $('#fiHpb').value.trim(), he = $('#fiHent').value.trim();
@@ -124,7 +125,7 @@
     facFile = null; plFiles = [];
     $('#fiKicker').textContent = q.ficha && q.ficha.ok ? 'Ficha técnica · editar' : /^proyecto nuevo/i.test(q.name || '') ? 'Proyecto nuevo · ficha técnica' : 'Proyecto existente · completa la ficha técnica';
     $('#fiName').value = /^proyecto nuevo$/i.test(q.name || '') ? '' : q.name || '';
-    $('#fiType').innerHTML = PR.tipoOptions(false);
+    $('#fiType').innerHTML = PR.tipoOptions(true); $('#fiTypeNew').hidden = true;
     if (q.tipoPropio && !$('#fiType').querySelector('option[value="' + q.tipoPropio.id + '"]')) { var o = document.createElement('option'); o.value = q.tipoPropio.id; o.textContent = q.tipoPropio.n; $('#fiType').appendChild(o); }
     $('#fiType').value = q.tipoPropio ? q.tipoPropio.id : q.type;
     $('#fiFinish').value = q.finish;
@@ -146,7 +147,25 @@
   $('#fiCancel').addEventListener('click', close);
   $('#fiSteps').addEventListener('click', function (e) { var li = e.target.closest('li[data-s]'); if (!li) return; var k = +li.dataset.s; if (k < step) { show(k); return; } for (var i = step; i < k; i++) if (!valid(i)) { show(i); valid(i); return; } show(k); });
   $('#fiForm').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); if (step < N - 1) $('#fiNext').click(); } });
-  $('#fiType').addEventListener('change', progUI);
+  // «Otro / agregar tipo…»: el tipo nuevo se guarda para este y los siguientes proyectos y se planea como el tipo base elegido
+  var prevType = 'casa';
+  $('#fiTypeBase').innerHTML = PR.tipoBaseOptions(); $('#fiTypeBase').value = 'comercial';
+  $('#fiType').addEventListener('focus', function () { if (this.value !== '__nuevo') prevType = this.value; });
+  $('#fiType').addEventListener('change', function () {
+    if (this.value === '__nuevo') { $('#fiTypeNew').hidden = false; $('#fiTypeName').value = ''; setTimeout(function () { $('#fiTypeName').focus(); }, 30); return; }
+    prevType = this.value; $('#fiTypeNew').hidden = true; progUI();
+  });
+  function fiAddType() {
+    var n = $('#fiTypeName').value.trim();
+    if (!n) { $('#fiErr').textContent = 'Escribe el nombre del tipo de inmueble.'; $('#fiTypeName').focus(); return; }
+    var t = PR.agregarTipo(n, $('#fiTypeBase').value); if (!t) return;
+    $('#fiType').innerHTML = PR.tipoOptions(true); $('#fiType').value = t.id; prevType = t.id;
+    var pt = $('#pType'); if (pt) { var keep = pt.value; pt.innerHTML = PR.tipoOptions(true); pt.value = keep; }
+    $('#fiTypeNew').hidden = true; $('#fiErr').textContent = ''; progUI();
+  }
+  $('#fiTypeAdd').addEventListener('click', fiAddType);
+  $('#fiTypeName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fiAddType(); } });
+  $('#fiTypeCancel').addEventListener('click', function () { $('#fiTypeNew').hidden = true; $('#fiType').value = prevType; progUI(); });
   ['#fiFront', '#fiDepth', '#fiFloors'].forEach(function (s) { $(s).addEventListener('input', progUI); });
   $('#fiState').addEventListener('change', function () { fillCities($('#fiState').value); locHint(); });
   $('#fiCity').addEventListener('change', locHint); $('#fiSuelo').addEventListener('input', locHint);
@@ -163,6 +182,7 @@
     for (var i = 0; i < N - 1; i++) if (!valid(i)) { show(i); valid(i); return; }
     // 1) proyecto, ubicación, terreno y programa: por el mismo formulario del Estudio (mismas reglas y límites)
     setField('#pName', $('#fiName').value.trim().slice(0, 60));
+    var pt = $('#pType'); if (pt && !pt.querySelector('option[value="' + $('#fiType').value + '"]')) { pt.innerHTML = PR.tipoOptions(true); }
     setField('#pType', $('#fiType').value, 'change');
     setField('#pFinish', $('#fiFinish').value, 'change');
     if ($('#pState').value !== $('#fiState').value) setField('#pState', $('#fiState').value, 'change');
