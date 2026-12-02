@@ -763,5 +763,33 @@
     return normalize(fd);
   }
 
-  global.RinovaFachadaDetalle = { DIAGONALES: DIAGONALES, render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom, pisos: pisos };
+  /* ---------- Puertas de la fachada (las mismas que dibuja el alzado): para abrirlas y entrar en el recorrido ----------
+     Devuelve en metros, desde el borde izquierdo de la fachada y desde el piso: hoja (x0–x1, y0–y1, hasta el tímpano o
+     travesaño), alto total del vano (top), cuerpo y si es la principal. G: cuerpos ya medidos (geom o los del modelo 3D). */
+  function puertas(fd, G) {
+    fd = normalize(fd); G = G || geom(fd);
+    var gothic = fd.estilo === 'neogotico', classic = fd.estilo === 'neoclasico' || fd.estilo === 'colonial', out = [];
+    G.forEach(function (c) {
+      if (!c.portal || c.arco || c.tableros) return;
+      var x0 = c.x0, w = c.w, cx = x0 + w / 2;
+      if (c.cortina) { // muro cortina: puerta de vidrio a nivel de calle (con planta baja abierta el acceso es por la escalera)
+        if (fd.pbAbierta) return;
+        var nUp = Math.max(1, c.niveles), lh2 = c.top / nUp, slab = Math.min(0.75, lh2 * 0.14), dh = Math.min(3, lh2 * 0.7);
+        var spos = fd.escalera === 'izquierda' ? 0.22 : fd.escalera === 'derecha' ? 0.78 : 0.5, scx = x0 + w * spos;
+        out.push({ x0: scx - 1.6, x1: scx + 1.6, y0: slab, y1: slab + dh, top: slab + dh, cuerpo: c.i, main: true, vidrio: true });
+        return;
+      }
+      var lh = c.top / Math.max(1, c.niveles), n = w > 12 ? 3 : 1, gw = Math.min(w * (n === 3 ? 0.3 : 0.5), 5.2), gh = Math.min(lh * 0.86, gw * 1.9 + 1);
+      var tipo = c.vano === 'recto' && !classic ? 'recto' : gothic ? 'ojival' : 'medio_punto', by = fd.escalinata ? 0.6 : 0;
+      for (var k = 0; k < n; k++) {
+        var big = n === 1 || k === 1, ww = big ? gw : gw * 0.72, hh = big ? gh : gh * 0.8, px = n === 1 ? cx : x0 + w * (k === 0 ? 0.2 : k === 1 ? 0.5 : 0.8);
+        out.push({ x0: px - ww / 2, x1: px + ww / 2, y0: by, y1: by + hh * (tipo === 'recto' ? 0.78 : 0.66), top: by + hh, cuerpo: c.i, main: big, tipo: tipo });
+      }
+    });
+    // la principal primero (la del centro del portal)
+    out.sort(function (a, b) { return (b.main ? 1 : 0) - (a.main ? 1 : 0) || Math.abs((a.x0 + a.x1) / 2 - fd.ancho / 2) - Math.abs((b.x0 + b.x1) / 2 - fd.ancho / 2); });
+    return out;
+  }
+
+  global.RinovaFachadaDetalle = { DIAGONALES: DIAGONALES, render: render, activo: activo, monumental: monumental, escalar: escalar, mix: mix, ESTILOS: ESTILOS, REMATES: REMATES, VANOS: VANOS, normalize: normalize, svg: svg, fromCanvas: fromCanvas, fromAI: fromAI, toProject: toProject, geom: geom, puertas: puertas, pisos: pisos };
 })(window);
