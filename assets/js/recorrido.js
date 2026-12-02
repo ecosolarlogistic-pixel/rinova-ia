@@ -896,11 +896,35 @@
       if (bano) { var bw = Math.min(1.0, len * 0.5), bm = (e.lo + e.hi) / 2; e.open.push({ lo: bm - bw / 2, hi: bm + bw / 2, y0: 1.6, y1: 2.2, kind: 'win' }); return; }
       var n = len > 5 ? 2 : 1, ww = n === 1 ? Math.min(len * 0.62, 2.4) : Math.min((len - 1.4) / 2, 2.2), sill = isKitchen(R) ? 1.05 : R.k === 'soc' ? 0.45 : 0.9;
       for (var i = 0; i < n; i++) { var mm = e.lo + len * (i + 0.5) / n; e.open.push({ lo: mm - ww / 2, hi: mm + ww / 2, y0: sill, y1: 2.3, kind: 'win' }); }
-    });    if (FAC) facadeOpenings(L, li, FAC);
+    });    if (FAC) facadeOpenings(L, li, FAC); else if (FDD && li === 0) fdDoorOpenings(L);
   }
   /* Fachada principal según la fachada mejorada (RinovaFachada.spec): sus vanos sustituyen las ventanas
      calculadas del lado de la calle, con la misma posición, altura, cancelería, puerta y balcones. */
-  var FAC = null;
+  var FAC = null, FDD = null;
+  /* Fachada leída de una foto (templo, edificio, arco…): cada puerta de la portada es un acceso en el muro de fachada de la
+     planta baja, en la misma posición relativa (fracción del frente), para entrar por cualquiera desde el recorrido exterior. */
+  function fdDoorOpenings(L) {
+    var fe = frontEdges(L); if (!fe.length) return;
+    var xa = Math.min.apply(null, fe.map(function (e) { return e.lo; })), xb = Math.max.apply(null, fe.map(function (e) { return e.hi; })), placed = [];
+    var okR = function (R) { return R.k !== 'bano' && R.k !== 'coch'; };
+    FDD.forEach(function (q) {
+      var w = Math.max(1.1, Math.min(q.w, 3.6)), c = xa + q.f * (xb - xa), best = null, bd = 1e9;
+      fe.forEach(function (e) {
+        if (!okR(e.fR) || e.hi - e.lo < 1.2) return; var ww = Math.min(w, e.hi - e.lo - 0.3), x = clamp(c, e.lo + ww / 2 + 0.12, e.hi - ww / 2 - 0.12), d = Math.abs(x - c);
+        if (d < bd) { bd = d; best = { e: e, x: x, w: ww }; }
+      });
+      if (!best || best.w < 0.9 || bd > (xb - xa) * 0.25) return;
+      var lo = best.x - best.w / 2, hi = best.x + best.w / 2, e = best.e;
+      if (placed.some(function (p2) { return p2.e === e && lo < p2.hi + 0.4 && hi > p2.lo - 0.4; })) return;
+      if (e.open.some(function (h) { return (h.kind === 'none' || h.kind === 'open') && lo < h.hi && hi > h.lo; })) return;
+      e.open = e.open.filter(function (h) { return !(lo < h.hi + 0.15 && hi > h.lo - 0.15); });
+      var hole = { lo: lo, hi: hi, y0: 0, y1: Math.min(L.H - 0.15, Math.max(2.3, q.h)), kind: 'entry', fdf: q.f };
+      e.open.push(hole); placed.push({ e: e, lo: lo, hi: hi, main: q.main });
+    });
+    if (!placed.length) return;
+    L.edges.forEach(function (e) { e.open = e.open.filter(function (h) { return h.kind !== 'entry' || h.fdf != null; }); });
+    var m = placed.filter(function (p2) { return p2.main; })[0] || placed[0]; L.entry = m.e; L.start = m.e.fR;
+  }
   function frontEdges(L) {
     var ints = L.rooms.filter(isInt), fz = 0;
     ints.forEach(function (R) { fz = Math.max(fz, R.y + R.h); });
@@ -960,6 +984,15 @@
     var facDoor = has('entry'), facGar = has('gdoor'); // una sola puerta principal y un solo portón
     fe.forEach(function (e, i) {
       var keep = e.open.filter(function (h) { return h.kind === 'none' || h.kind === 'open' || h.kind === 'door' || (h.kind === 'entry' && !facDoor) || (h.kind === 'gdoor' && !facGar); });
+      // la puerta dibujada en la fachada manda: un portón calculado que la tape se recorta a sus lados (o se quita si no queda ancho de auto)
+      adds[i].forEach(function (q) {
+        if (q.kind !== 'entry') return;
+        keep = keep.reduce(function (acc, h) {
+          if (h.kind !== 'gdoor' || !(q.lo < h.hi + 0.1 && q.hi > h.lo - 0.1)) { acc.push(h); return acc; }
+          [{ lo: h.lo, hi: q.lo - 0.35 }, { lo: q.hi + 0.35, hi: h.hi }].forEach(function (p2) { if (p2.hi - p2.lo >= 2.2) acc.push(Object.assign({}, h, p2)); });
+          return acc;
+        }, []);
+      });
       var add = adds[i].filter(function (q) { return !keep.some(function (h) { return q.lo < h.hi + 0.1 && q.hi > h.lo - 0.1; }); });
       e.open = keep.concat(add);
       if (li === 0) add.forEach(function (q) { if (q.kind === 'entry') { L.entry = e; L.start = e.fR; } });
@@ -1008,7 +1041,7 @@
     for (var i = 0; i < NL; i++) { var pl = new T.PointLight('#FFD8A8', 0, 0, 2); pl.userData = { room: null, cur: 0, want: 0 }; scene.add(pl); pool.push(pl); }
     var outdoor = new T.Group(); scene.add(outdoor);
     var levelGroup = null, shellGroup = null, model = null, L = null, li = 0, hora = 'tarde', W = 10, D = 20, yard = null, sideM = 0, lot = null;
-    var floors = [], picks = [], solids = [], blockers = [], lightSpots = [], furn = [];
+    var floors = [], picks = [], solids = [], blockers = [], lightSpots = [], furn = [], gates = [], movG = null;
     var pos = new T.Vector3(), yaw = 0, pitch = -0.05, eye = 1.6, keys = {}, path = null, tour = null, dirty = true, running = false, raf = 0, lastT = 0, curRoom = null;
     var ring = new T.Mesh(new T.RingGeometry(0.16, 0.22, 32), new T.MeshBasicMaterial({ color: '#D4AF37', transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
     var ringT = 0;
@@ -1343,7 +1376,7 @@
       if (levelGroup && levelGroup !== c.group) scene.remove(levelGroup);
       if (shownNb != null && cache[shownNb]) scene.remove(cache[shownNb].group); shownNb = null;
       li = index; L = model[li];
-      floors = c.floors; picks = c.picks; solids = c.solids; blockers = c.blockers; furn = c.furn; lightSpots = c.lightSpots; reserved = c.reserved;
+      floors = c.floors; picks = c.picks; solids = c.solids; blockers = c.blockers; furn = c.furn; lightSpots = c.lightSpots; reserved = c.reserved; gates = c.gates;
       levelGroup = c.group; scene.add(c.group);
       if (!shellGroup) buildShells(); showShells();
       // sombras sólo cubren el nivel
@@ -1360,11 +1393,11 @@
       showShells(); renderer.shadowMap.needsUpdate = true; dirty = true;
     }
     function construct(index) {
-      var sv = { li: li, L: L, floors: floors, picks: picks, solids: solids, blockers: blockers, furn: furn, lightSpots: lightSpots, reserved: reserved };
+      var sv = { li: li, L: L, floors: floors, picks: picks, solids: solids, blockers: blockers, furn: furn, lightSpots: lightSpots, reserved: reserved, gates: gates, movG: movG };
       li = index; L = model[li];
       prepLevel(L, li);
       var g = new T.Group(), Hc = L.Hc, Hl = L.H, raw = new T.Group(), pick = new T.Group();
-      floors = []; picks = []; solids = []; blockers = []; furn = []; lightSpots = [];
+      floors = []; picks = []; solids = []; blockers = []; furn = []; lightSpots = []; gates = []; movG = new T.Group();
       var ext = L.rooms.filter(function (R) { return R.ext; }), ints = L.rooms.filter(isInt);
       // Pisos y plafones
       var hUp = holesUp(), hDn = holesDown();
@@ -1414,11 +1447,11 @@
         });
       });
       // Unir geometría por material (pocas llamadas de dibujo)
-      merge(raw, g); merge(pick, g, true);
+      merge(raw, g); merge(pick, g, true); g.add(movG);
       floors.forEach(function (f) { f.parent.remove(f); g.add(f); });
       g.position.y = L.base;
-      var out = { group: g, floors: floors, picks: picks, solids: solids, blockers: blockers, furn: furn, lightSpots: lightSpots, reserved: reserved };
-      li = sv.li; L = sv.L; floors = sv.floors; picks = sv.picks; solids = sv.solids; blockers = sv.blockers; furn = sv.furn; lightSpots = sv.lightSpots; reserved = sv.reserved;
+      var out = { group: g, floors: floors, picks: picks, solids: solids, blockers: blockers, furn: furn, lightSpots: lightSpots, reserved: reserved, gates: gates };
+      li = sv.li; L = sv.L; floors = sv.floors; picks = sv.picks; solids = sv.solids; blockers = sv.blockers; furn = sv.furn; lightSpots = sv.lightSpots; reserved = sv.reserved; gates = sv.gates; movG = sv.movG;
       return out;
     }
     function merge(src, dst, pickable) {
@@ -1490,7 +1523,7 @@
       });
       // Colisión
       var cur2 = e.lo, sol = [];
-      holes.forEach(function (h) { if (h.y0 < 0.3 && h.kind !== 'gdoor') { if (h.lo > cur2) sol.push([cur2, h.lo]); cur2 = h.hi; } });
+      holes.forEach(function (h) { if (h.y0 < 0.3) { if (h.lo > cur2) sol.push([cur2, h.lo]); cur2 = h.hi; } }); // puertas y portones: los cierra su hoja (gate) mientras está cerrada
       if (e.hi > cur2) sol.push([cur2, e.hi]);
       sol.forEach(function (s) { solids.push(seg(e, s[0], s[1], 0.15)); });
       holes.forEach(function (h) { joinery(raw, e, h, Hc); });
@@ -1515,9 +1548,13 @@
       var w = h.hi - h.lo, mid = (h.lo + h.hi) / 2, A = e.A, B = e.B, X = e.axis === 'x';
       function at(t, off) { return X ? [t, e.c + off] : [e.c + off, t]; }
       function bx(along, h2, across, mat, t, off, y0, o) { var q = at(t, off); return K.box(g, X ? along : across, h2, X ? across : along, mat, q[0], y0, q[1], o); }
-      if (h.kind === 'gdoor') { // portón seccional cerrado
-        for (var k = 0; k < 6; k++) bx(w, 0.39, 0.04, M.garage, mid, 0, k * 0.4 + 0.005);
+      if (h.kind === 'gdoor') { // portón seccional: cerrado; al acercarse se enrolla hacia arriba y deja pasar a la cochera
+        var gq = at(mid, 0), gg = new T.Group(), gtop = h.y1 - 0.05, np = Math.max(1, Math.round(gtop / 0.4)), ph2 = gtop / np;
+        for (var k = 0; k < np; k++) K.box(gg, X ? w : 0.04, ph2 - 0.01, X ? 0.04 : w, M.garage, 0, k * ph2 + 0.005 - gtop, 0, { noShadow: true });
+        gg.position.set(gq[0], gtop, gq[1]); movG.add(gg);
         bx(w + 0.1, 0.05, 0.12, M.black, mid, 0, h.y1 - 0.05);
+        var gt = { kind: 'gdoor', obj: gg, open: 0, x: X ? mid : e.c, z: X ? e.c : mid, r: 3.4, edge: e, hole: h };
+        gates.push(gt); solids.push(Object.assign(seg(e, h.lo, h.hi, 0.06), { gate: gt }));
         return;
       }
       if (h.kind === 'win' || h.kind === 'slide' || h.kind === 'entry') {
@@ -1525,15 +1562,22 @@
         bx(fw, y1 - y0, 0.1, M.alu, h.lo + fw / 2, 0, y0); bx(fw, y1 - y0, 0.1, M.alu, h.hi - fw / 2, 0, y0);
         bx(w, fw, 0.1, M.alu, mid, 0, y1 - fw); bx(w, 0.03, 0.12, h.y0 > 0 ? M.marble : M.alu, mid, 0, y0);
         if (h.kind === 'entry') {
-          // puerta pivotante de madera entreabierta hacia el vestíbulo
-          var st = L.start, inw = st === e.A ? -e.out : e.out, dw = w - 0.1, pv = at(h.lo + 0.3, 0), leaf = new T.Group();
-          var ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
+          // puerta de acceso: cerrada; al acercarse (desde fuera o desde dentro) se abre hacia el interior y deja pasar
+          var inR = isInt(e.A) && !isInt(e.B) ? e.A : isInt(e.B) && !isInt(e.A) ? e.B : (L.start === e.A || L.start === e.B ? L.start : e.B);
+          var inw = inR === e.A ? -e.out : e.out, ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
           if (h.tr) { bx(w, fw, 0.1, M.alu, mid, 0, h.tr); bx(w - 2 * fw, y1 - h.tr - fw * 2, 0.012, M.glass, mid, 0, h.tr + fw, { noShadow: true }); }
-          K.box(leaf, dw, ly - 0.06, 0.06, h.fac ? M.frontDoor : M.walnut, dw / 2 - 0.3, 0.02, 0);
-          for (var s = 0; s < 6; s++) K.box(leaf, 0.012, ly - 0.4, 0.01, M.black, -0.3 + 0.15 + s * (dw - 0.3) / 5, 0.2, 0.035, { noShadow: true });
-          K.box(leaf, 0.03, 1.1, 0.05, M.brass, dw - 0.45, 0.6, 0.06);
-          var th0 = X ? (inw > 0 ? -1.1 : 1.1) : (inw > 0 ? 1.1 : -1.1);
-          leaf.position.set(pv[0], 0, pv[1]); leaf.rotation.y = (X ? 0 : -Math.PI / 2) + th0; g.add(leaf);
+          var nLf = w > 1.7 ? 2 : 1, lw = (w - 2 * fw) / nLf;
+          for (var lf = 0; lf < nLf; lf++) {
+            var hingeT = lf === 0 ? h.lo + fw : h.hi - fw, sg = lf === 0 ? 1 : -1, pv = at(hingeT, 0), leaf = new T.Group(), lm = h.fac || h.fdf != null ? M.frontDoor : M.walnut;
+            K.box(leaf, lw - 0.01, ly - 0.06, 0.05, lm, sg * lw / 2, 0.02, 0, { noShadow: true });
+            for (var s = 0; s < 5; s++) K.box(leaf, 0.012, ly - 0.4, 0.008, M.black, sg * (0.15 + s * (lw - 0.3) / 4), 0.2, 0.03, { noShadow: true });
+            K.box(leaf, 0.03, 1.1, 0.08, M.brass, sg * (lw - 0.12), 0.6, 0, { noShadow: true });
+            var base = X ? 0 : -Math.PI / 2;
+            leaf.position.set(pv[0], 0, pv[1]); leaf.rotation.y = base; movG.add(leaf);
+            // hacia dentro: en muros en x gira con -inw; en muros en z con +inw (la hoja derecha, al revés)
+            gates.push({ kind: 'entry', obj: leaf, base: base, dir: (X ? -inw : inw) * sg, open: 0, x: X ? mid : e.c, z: X ? e.c : mid, r: 2.2, edge: e, hole: h });
+          }
+          solids.push(Object.assign(seg(e, h.lo, h.hi, 0.06), { gate: gates[gates.length - 1] }));
           return;
         }
         var panes = h.kind === 'slide' ? 2 : facPanes(h) || (w > 1.4 ? 2 : 1);
@@ -2616,6 +2660,7 @@
       var rad = 0.24;
       for (var it = 0; it < 3; it++) {
         solids.forEach(function (s) {
+          if (s.gate && s.gate.open > 0.55) return; // puerta o portón abierto: se pasa
           var dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz, t = l2 ? clamp(((nx - s.x0) * dx + (nz - s.z0) * dz) / l2, 0, 1) : 0;
           var cx = s.x0 + dx * t, cz = s.z0 + dz * t, ex = nx - cx, ez = nz - cz, d = Math.sqrt(ex * ex + ez * ez), m = rad + s.t;
           if (d < m) { if (d < 1e-4) { ex = 0.01; ez = 0; d = 0.01; } nx = cx + ex / d * m; nz = cz + ez / d * m; }
@@ -2630,12 +2675,14 @@
       return [nx, nz];
     }
     function doorPoints(A, Bm) { // punto medio del vano entre dos espacios
-      var e = L.edges.filter(function (e) { return ((e.A === A && e.B === Bm) || (e.A === Bm && e.B === A)) && e.open.some(function (o) { return o.y0 < 0.3 && o.kind !== 'win' && o.kind !== 'gdoor'; }); })[0];
-      if (!e) return null; var o = e.open.filter(function (o) { return o.y0 < 0.3 && o.kind !== 'win' && o.kind !== 'gdoor'; })[0], m = (Math.max(o.lo, e.lo) + Math.min(o.hi, e.hi)) / 2;
+      // también el portón de la cochera (se enrolla al acercarse), pero una puerta o vano va primero
+      function pas(o) { return o.y0 < 0.3 && o.kind !== 'win'; }
+      var e = L.edges.filter(function (e) { return ((e.A === A && e.B === Bm) || (e.A === Bm && e.B === A)) && e.open.some(pas); })[0];
+      if (!e) return null; var o = e.open.filter(pas).sort(function (a, b) { return (a.kind === 'gdoor' ? 1 : 0) - (b.kind === 'gdoor' ? 1 : 0); })[0], m = (Math.max(o.lo, e.lo) + Math.min(o.hi, e.hi)) / 2;
       var inA = (A === e.A ? -e.out : e.out) * 0.55;
       return e.axis === 'x' ? [[m, e.c + inA], [m, e.c - inA]] : [[e.c + inA, m], [e.c - inA, m]];
     }
-    function neighbors(R) { var out = []; L.edges.forEach(function (e) { if (!e.open.some(function (o) { return o.y0 < 0.3 && o.kind !== 'win' && o.kind !== 'gdoor'; })) return; if (e.A === R && e.B) out.push(e.B); else if (e.B === R) out.push(e.A); }); return out; }
+    function neighbors(R) { var out = []; L.edges.forEach(function (e) { if (!e.open.some(function (o) { return o.y0 < 0.3 && o.kind !== 'win'; })) return; if (e.A === R && e.B) out.push(e.B); else if (e.B === R) out.push(e.A); }); return out; }
     function route(from, to) {
       if (!from || !to || from === to) return [];
       var prev = {}, q = [from], seen = {}; seen[from.id] = true;
@@ -2740,12 +2787,26 @@
         tour.wait -= dt; yaw += Math.sin(tour.t += dt * 0.6) * dt * 0.25; moved = true;
         if (tour.wait <= 0) nextTour();
       }
+      if (stepGates(dt)) moved = true;
       if (ringT > 0) { ringT -= dt; ring.material.opacity = Math.min(0.9, ringT); if (ringT <= 0) ring.visible = false; moved = true; }
       if (moved && TR.length) { crossLevel(); updateNb(); }
       var R = roomAt(pos.x, pos.z); if (R !== curRoom) { curRoom = R; if (opts.onRoom) opts.onRoom(R, L); }
       return moved;
     }
     var lookTo = null, pitchTo = null;
+    // Puertas de acceso y portones: abren cuando alguien está cerca o el camino pasa por ellos; cierran al alejarse
+    function stepGates(dt) {
+      var mv = false;
+      gates.forEach(function (gt) {
+        var near = Math.hypot(pos.x - gt.x, pos.z - gt.z) < gt.r;
+        if (!near && path) for (var i = path.i; i < Math.min(path.pts.length, path.i + 3); i++) { var pp = path.pts[i]; if (Math.hypot(pp[0] - gt.x, pp[1] - gt.z) < 1.2 && Math.hypot(pos.x - gt.x, pos.z - gt.z) < gt.r + 2.5) { near = true; break; } }
+        var tg = near ? 1 : 0; if (Math.abs(tg - gt.open) < 0.001) return;
+        var sp = gt.kind === 'gdoor' ? 0.75 : 1.5; gt.open = tg > gt.open ? Math.min(1, gt.open + dt * sp) : Math.max(0, gt.open - dt * sp * 0.6); mv = true;
+        var e2 = gt.open * gt.open * (3 - 2 * gt.open);
+        if (gt.kind === 'gdoor') gt.obj.scale.y = 1 - 0.94 * e2; else gt.obj.rotation.y = gt.base + gt.dir * e2 * 1.55;
+      });
+      return mv;
+    }
     function nextTour() {
       if (!tour) return;
       var R = tour.list[tour.i++];
@@ -2804,7 +2865,7 @@
       camera.updateProjectionMatrix(); dirty = true;
     }
     var visible = true;
-    if (global.IntersectionObserver) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; dirty = true; }).observe(canvas);
+    if (global.IntersectionObserver) new IntersectionObserver(function (en) { visible = en[en.length - 1].isIntersecting; dirty = true; }) // el último cambio manda (llegan varios juntos al desplazar).observe(canvas);
     function frame(t) {
       raf = 0; if (!running) return;
       raf = requestAnimationFrame(frame);
@@ -2870,6 +2931,8 @@
         if (fc.cancel) M.alu.color.set(fc.cancel);
         if (fc.porton) M.garage.color.set(fc.porton);
         FAC = fc.spec && fc.spec.ops ? fc.spec : null;
+        var FDm = global.RinovaFachadaDetalle; FDD = null;
+        if (!FAC && fc.spec && fc.spec.fd && FDm && FDm.puertas) { var An = fc.spec.fd.ancho || 1; FDD = FDm.puertas(fc.spec.fd).filter(function (q) { return q.x1 - q.x0 > 0.9; }).map(function (q) { return { f: (q.x0 + q.x1) / 2 / An, w: q.x1 - q.x0, h: q.y1, main: q.main }; }); if (!FDD.length) FDD = null; }
         if (fc.puerta) M.frontDoor.color.set(fc.puerta);
         dirty = true;
       },
@@ -2879,6 +2942,18 @@
       snapshot: function () { camera.position.set(pos.x, L.base + hNow + eye, pos.z); camera.rotation.set(pitch, yaw, 0, 'YXZ'); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.92); },
       setStick: function (x, y) { stick.x = x; stick.y = y; if (x || y) { tour = null; hideHint(); } },
       state: function () { var u = Math.abs(hNow) < 0.3 ? nearStair(1, 2.6) : null, dn = Math.abs(hNow) < 0.3 ? nearStair(-1, 2.6) : null; return { x: pos.x, z: pos.z, yaw: yaw, level: li, room: curRoom, L: L, W: W, D: D, B: bounds(), h: hNow, near: { up: u ? li + 1 : null, down: dn ? li - 1 : null }, stairs: TR.length }; },
+      // Entrar por la puerta de fachada más cercana a la fracción f del frente (recorrido exterior de una fachada leída de foto)
+      enterAt: function (f) {
+        if (li !== 0) buildLevel(0); var best = null, bd = 1e9;
+        L.edges.forEach(function (e) { e.open.forEach(function (h) { if (h.fdf != null && Math.abs(h.fdf - f) < bd) { bd = Math.abs(h.fdf - f); best = { e: e, h: h }; } }); });
+        if (!best) return false; var e = best.e, h = best.h, inw = isInt(e.A) ? -e.out : e.out, m = (h.lo + h.hi) / 2, x = e.axis === 'x' ? m : e.c + inw * 1.1, z = e.axis === 'x' ? e.c + inw * 1.1 : m;
+        teleport(x, z, Math.atan2(-(e.axis === 'x' ? 0 : inw), -(e.axis === 'x' ? inw : 0))); pitch = -0.02; pitchTo = null; tour = null;
+        gates.forEach(function (gt) { if (gt.hole === h) { gt.open = 1; gt.obj.rotation.y = gt.base + gt.dir * 1.55; } });
+        return true;
+      },
+      // Fracción del frente de la puerta de fachada más cercana (para salir frente a ella)
+      doorFrac: function () { var best = null, bd = 1e9; if (L) L.edges.forEach(function (e) { e.open.forEach(function (h) { if (h.fdf == null) return; var m = (h.lo + h.hi) / 2, d = e.axis === 'x' ? Math.hypot(pos.x - m, pos.z - e.c) : Math.hypot(pos.x - e.c, pos.z - m); if (d < bd) { bd = d; best = h.fdf; } }); }); return best; },
+      gates: function () { return gates.map(function (gt) { return { kind: gt.kind, x: gt.x, z: gt.z, open: gt.open }; }); },
       view: function (x, z, yaw, p) { teleport(x, z, yaw); pitch = p || 0; pitchTo = null; dirty = true; },
       stairPlan: function () { return TR.map(function (Tt) { return { k: Tt.k, type: Tt.type, score: +Tt.score.toFixed(1), t: Tt.t, fw: Tt.fw, nR: Tt.nR, box: Tt.box, start: Tt.start, exit: Tt.exit, A: Tt.A, B: Tt.B, from: (roomAtL(model[Tt.k], Tt.start.x, Tt.start.z) || {}).n, to: (roomAtL(model[Tt.k + 1], Tt.exit.x, Tt.exit.z) || {}).n }; }); },
       stats: function () { return renderer.info; }

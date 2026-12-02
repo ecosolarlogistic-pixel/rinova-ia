@@ -451,6 +451,7 @@
     function collideW(nx, nz) {
       var rad = 0.35, cs = walk.info ? walk.info.colliders : [];
       for (var it = 0; it < 2; it++) cs.forEach(function (b) {
+        if (b.door && b.door.open < 0.5) return; // hoja cerrada: no estorba al lado de la jamba
         var cx = Math.max(b.x0, Math.min(b.x1, nx)), cz = Math.max(b.z0, Math.min(b.z1, nz)), ex = nx - cx, ez = nz - cz, d = Math.sqrt(ex * ex + ez * ez);
         if (d < rad) { if (d < 1e-4) { var dl = nx - b.x0, dr = b.x1 - nx, dt = nz - b.z0, db = b.z1 - nz, mn = Math.min(dl, dr, dt, db); if (mn === dl) nx = b.x0 - rad; else if (mn === dr) nx = b.x1 + rad; else if (mn === dt) nz = b.z0 - rad; else nz = b.z1 + rad; } else { nx = cx + ex / d * rad; nz = cz + ez / d * rad; } }
       });
@@ -459,8 +460,8 @@
     }
     // Ruta alrededor del edificio: si la línea recta lo cruza, se rodea por sus esquinas (el lado más corto)
     function routeW(ax, az, bx, bz) {
-      var I = walk.info, m = 4, R = { x0: I.X0 - m, x1: -I.X0 + m, z0: I.ZF - I.D - m, z1: I.ZF + m };
-      function hits(x1, z1, x2, z2) { for (var t = 0.02; t < 0.98; t += 0.02) { var x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (x > R.x0 + 0.5 && x < R.x1 - 0.5 && z > R.z0 + 0.5 && z < R.z1 - 0.5) return true; } return false; }
+      var I = walk.info, m = 4, R = { x0: I.X0 - m, x1: -I.X0 + m, z0: I.ZF - I.D - m, z1: I.ZF + m }, zH = I.ZF + 1.2; // frente: se cruza solo si de verdad pasa por el edificio
+      function hits(x1, z1, x2, z2) { for (var t = 0.02; t < 0.98; t += 0.02) { var x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t; if (x > R.x0 + 0.5 && x < R.x1 - 0.5 && z > R.z0 + 0.5 && z < zH) return true; } return false; }
       if (!hits(ax, az, bx, bz)) return [[bx, bz]];
       var C = [[R.x0, R.z1], [R.x0, R.z0], [R.x1, R.z0], [R.x1, R.z1]];
       function near(x, z) { var bi = 0, bd = 1e9; C.forEach(function (c, i) { var d = Math.hypot(c[0] - x, c[1] - z) + (hits(x, z, c[0], c[1]) ? 1e4 : 0); if (d < bd) { bd = d; bi = i; } }); return bi; }
@@ -474,6 +475,27 @@
     }
     function walkTo(x, z, look) { if (!walk.info) return; var q = collideW(x, z), pts = routeW(walk.x, walk.z, q[0], q[1]), len = 0, px = walk.x, pz = walk.z; pts.forEach(function (p) { len += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; });
       walk.path = { pts: pts, i: 0, look: look || null, v: Math.max(4.2, Math.min(32, len / 6)) }; state.dirty = true; } // llega en ~7 s aunque el edificio sea largo
+    // Ir a una puerta de la portada: hasta el frente y derecho por el vano (las hojas se abren al acercarse)
+    function walkToDoor(q) {
+      if (!walk.info) return; var ZF = walk.info.ZF, zo = ZF + Math.max(2.6, q.w / 2 + 1.1); // frente al vano, fuera del giro de las hojas abiertas
+      var pre = walk.z < ZF + 0.6 ? routeW(walk.x, walk.z, q.x, ZF + 4.6) : walk.z < zo && Math.abs(walk.x - q.x) > q.w / 2 - 0.3 ? [[walk.x, zo]] : [];
+      walk.path = { pts: pre.concat([[q.x, Math.max(zo, Math.min(walk.z, ZF + 6))], [q.x, ZF - 1.0]]), i: 0, door: q, v: 4.2 }; walk.lookT = walk.pitchT = null; walk.tour = null; state.dirty = true;
+    }
+    function doorAt(x, z) { var I = walk.info; return I && I.puertas ? I.puertas.filter(function (q) { return Math.abs(x - q.x) < q.w / 2 && z < I.ZF - 0.3 && z > I.ZF - q.R - 0.8; })[0] : null; }
+    // Hojas: abren hacia la plaza cuando alguien se acerca (o va hacia ellas) y cierran al alejarse
+    function stepDoors(dt) {
+      var I = walk.info; if (!I || !I.puertas || !I.puertas.length) return false; var mv = false;
+      I.puertas.forEach(function (q) {
+        var near = Math.abs(walk.x - q.x) < q.w / 2 + 3.2 && walk.z < I.ZF + 5.5 && walk.z > I.ZF - q.R - 1, tg = near || (walk.path && walk.path.door === q) ? 1 : 0;
+        if (Math.abs(tg - q.open) < 0.001) return;
+        q.open = tg > q.open ? Math.min(1, q.open + dt * 1.2) : Math.max(0, q.open - dt * 0.9); mv = true;
+        var e = q.open * q.open * (3 - 2 * q.open);
+        q.leaves.forEach(function (lf) { lf.g.rotation.y = -lf.sg * e * 1.55; });
+      });
+      var d = doorAt(walk.x, walk.z);
+      if (d && !walk.inDoor) { walk.inDoor = true; walk.path = null; if (opts.onDoor) opts.onDoor(d.i); } else if (!d) walk.inDoor = false;
+      return mv;
+    }
     function gotoPoi(i, go) {
       var I = walk.info; if (!I) return; var p = I.pois[i]; if (!p) return; var a = aimAt(p); walk.cur = i;
       if (go) walkTo(p.x, p.z, a); else { var q = collideW(p.x, p.z); walk.x = q[0]; walk.z = q[1]; walk.yaw = a.yaw; walk.pitch = a.pitch; walk.path = null; walk.lookT = walk.pitchT = null; }
@@ -501,6 +523,7 @@
       }
       if (walk.lookT != null) { var dy = angDiff(walk.lookT, walk.yaw); walk.yaw += dy * Math.min(1, dt * 2.5); if (Math.abs(dy) < 0.01) walk.lookT = null; moved = true; }
       if (walk.pitchT != null) { var dp = walk.pitchT - walk.pitch; walk.pitch += dp * Math.min(1, dt * 2.5); if (Math.abs(dp) < 0.005) walk.pitchT = null; moved = true; }
+      if (stepDoors(dt)) moved = true;
       if (walk.tour && !walk.path && walk.lookT == null) { walk.tour.wait -= dt; walk.yaw += Math.sin(walk.tour.t += dt * 0.5) * dt * 0.12; moved = true; if (walk.tour.wait <= 0) nextTourW(); }
       return moved;
     }
@@ -519,6 +542,9 @@
     function walkUp(e) {
       if (!wdrag || wdrag.id !== e.pointerId) return; var tap = wdrag.moved < 8 && performance.now() - wdrag.t < 450; wdrag = null; if (!tap) return;
       var rc = canvas.getBoundingClientRect(); wndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1); wray.setFromCamera(wndc, camera);
+      // tocar una puerta (o su vano): caminar hasta ella y entrar
+      var PU = walk.info && walk.info.puertas || [], dm = []; PU.forEach(function (q) { q.meshes.forEach(function (m) { m.userData.door = q; dm.push(m); }); });
+      if (dm.length) { var hd = wray.intersectObjects(dm, false)[0]; if (hd && hd.distance < 150) { walkToDoor(hd.object.userData.door); return; } }
       var o = wray.ray.origin, d = wray.ray.direction; if (d.y > -0.01) return; var t = -o.y / d.y; if (t > 260) return; walkTo(o.x + d.x * t, o.z + d.z * t);
     }
     function wVisible() { var r = canvas.getBoundingClientRect(); return r.bottom > 60 && r.top < innerHeight - 60 && r.width > 0; }
@@ -555,7 +581,7 @@
       camera.updateProjectionMatrix(); state.dirty = true;
     }
     var ro = global.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(canvas); else global.addEventListener('resize', resize);
-    var io = global.IntersectionObserver ? new IntersectionObserver(function (en) { state.visible = en[0].isIntersecting && !document.hidden; state.dirty = true; }) : null; if (io) io.observe(canvas);
+    var io = global.IntersectionObserver ? new IntersectionObserver(function (en) { state.visible = en[en.length - 1].isIntersecting && !document.hidden; state.dirty = true; }) : null; if (io) io.observe(canvas);
     document.addEventListener('visibilitychange', function () { state.visible = !document.hidden; });
     raf = requestAnimationFrame(frame);
 
@@ -612,6 +638,16 @@
       pois: function () { return walk && walk.info ? walk.info.pois.map(function (p) { return p.n; }) : []; },
       poi: function (i, go) { if (walk) gotoPoi(i, go); },
       walkTo: function (x, z) { if (walk) walkTo(x, z); },
+      // Puertas de la portada (recorrido): entrar por una y, al salir, quedar frente a ella mirando a la plaza
+      puertas: function () { return walk && walk.info && walk.info.puertas ? walk.info.puertas.map(function (q) { return { i: q.i, x: q.x, w: q.w, main: q.main }; }) : []; },
+      pose: function (x, z, yaw, pitch) { if (!walk) return; walk.x = x; walk.z = z; walk.yaw = yaw || 0; walk.pitch = pitch || 0; walk.path = null; walk.lookT = walk.pitchT = null; state.dirty = true; },
+      walkToDoor: function (i) { var q = walk && walk.info && walk.info.puertas && walk.info.puertas[i]; if (q) walkToDoor(q); },
+      atDoor: function (i) {
+        var I = walk && walk.info; if (!I) return; var q = I.puertas && I.puertas[i], x = q ? q.x : I.puerta ? I.puerta.x : 0;
+        walk.x = x; walk.z = I.ZF + 2.6; walk.yaw = Math.PI; walk.pitch = 0.02; walk.path = null; walk.lookT = walk.pitchT = null; walk.inDoor = false;
+        if (q) { q.open = 1; q.leaves.forEach(function (lf) { lf.g.rotation.y = -lf.sg * 1.55; }); }
+        state.dirty = true;
+      },
       tour: function (on) { if (!walk || !walk.info) return; if (!on) { walk.tour = null; return; } walk.tour = { i: 0, wait: 0, t: 0 }; nextTourW(); },
       setStick: function (x, y) { if (!walk) return; walk.stick.x = x; walk.stick.y = y; state.dirty = true; },
       walkState: function () { return walk ? { x: walk.x, z: walk.z, yaw: walk.yaw, info: walk.info, cur: walk.cur } : null; },
