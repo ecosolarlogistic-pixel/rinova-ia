@@ -30,7 +30,7 @@
   }
   function fdLayout(on) {
     $('#rvCanvas').style.display = on ? 'none' : ''; var c = $('#rvCanvasFd'); if (c) c.style.display = on ? '' : 'none';
-    var note = $('#pv-rv > .note'); if (note) { if (NOTE_RV == null) NOTE_RV = note.textContent; note.textContent = on ? 'Recorrido a pie por fuera de tu construcción: el mismo modelo vectorial del Render 3D. Camina hasta la puerta principal (o elige «Interior») para entrar: el interior sale de tus planos, nivel por nivel. Arrastra para mirar y toca el piso para caminar.' : fdIn ? 'Interior desde tus planos: muros, puertas, escaleras y mobiliario de cada nivel. Sal por la puerta principal o elige «Exterior» para volver a la plaza.' : NOTE_RV; }
+    var note = $('#pv-rv > .note'); if (note) { if (NOTE_RV == null) NOTE_RV = note.textContent; note.textContent = on ? 'Recorrido a pie por fuera de tu construcción: el mismo modelo vectorial del Render 3D. Toca una puerta de la portada o camina hasta ella: se abre y al cruzarla entras al interior de tus planos (o elige «Interior»). Arrastra para mirar y toca el piso para caminar.' : fdIn ? 'Interior desde tus planos: muros, puertas, escaleras y mobiliario de cada nivel. Sal por la puerta principal o elige «Exterior» para volver a la plaza.' : NOTE_RV; }
     if (on) { $('#rvLevels').style.display = 'none'; $('#rvStairs').innerHTML = ''; }
     zonaUi();
   }
@@ -41,18 +41,27 @@
     z.hidden = !on || (fdOpen && !hayInterior());
     $$('#rvZona button').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.z === 'dentro') === fdIn); });
   }
-  function entrar() {
-    if (!fdMode() || fdIn) return; fdIn = true; fdOpen = false; if (fdc) fdc.stop(); setTour(false);
+  // Se entra por la puerta que se cruzó (i): adentro se aparece detrás de esa misma puerta del muro de fachada
+  var doorF = null;
+  function entrar(i) {
+    if (!fdMode() || fdIn) return; fdIn = true; fdOpen = false; doorF = null;
+    if (i == null && fdc && fdc.puertas().length) i = 0; // «Interior»: por la puerta principal
+    if (fdc && i != null) { var st = fdc.walkState(), I = st && st.info, q = I && I.puertas && I.puertas[i]; if (q) doorF = (q.x - I.X0) / I.W; }
+    if (fdc) fdc.stop(); setTour(false);
     show();
-    E.toast('Entraste por la puerta principal: el interior sale de tus planos');
+    E.toast(doorF != null && fdc && fdc.puertas().length > 1 ? 'Entraste por una de las puertas de la portada: el interior sale de tus planos' : 'Entraste por la puerta principal: el interior sale de tus planos');
   }
   function salir() {
-    if (!fdIn) return; fdIn = false; if (ctl) ctl.stop(); setTour(false);
+    if (!fdIn) return; fdIn = false; var f = ctl && ctl.doorFrac ? ctl.doorFrac() : null; if (ctl) ctl.stop(); setTour(false);
     showFd();
-    setTimeout(function () { if (!fdc) return; var I = fdc.walkState().info; if (!I) return; var k = I.pois.map(function (q) { return !!q.puerta; }).indexOf(true); if (k >= 0) fdc.poi(k, false); $('#rvChip').textContent = 'Exterior · Acceso'; }, 60);
+    setTimeout(function () {
+      if (!fdc) return; var I = fdc.walkState().info; if (!I) return;
+      if (f != null && I.puertas && I.puertas.length) { var bi = 0, bd = 1e9; I.puertas.forEach(function (q, k2) { var d = Math.abs((q.x - I.X0) / I.W - f); if (d < bd) { bd = d; bi = k2; } }); fdc.atDoor(bi); $('#rvChip').textContent = 'Exterior · Acceso'; return; }
+      var k = I.pois.map(function (q) { return !!q.puerta; }).indexOf(true); if (k >= 0) fdc.poi(k, false); $('#rvChip').textContent = 'Exterior · Acceso';
+    }, 60);
   }
   function cercaPuerta(x, z) {
-    var st = fdc && fdc.walkState(), I = st && st.info, P = I && I.puerta; if (!P || fdIn) return;
+    var st = fdc && fdc.walkState(), I = st && st.info, P = I && I.puerta; if (!P || fdIn || (I.puertas && I.puertas.length)) return; // con vanos pasantes entra al cruzarlos (onDoor)
     if (Math.abs(x - P.x) < P.w / 2 + 0.3 && z < P.z + 1.05 && z > P.z - 1 && performance.now() - doorT > 2500) { doorT = performance.now(); entrar(); }
   }
   function fdData() { var FU = window.RinovaFachadaUI, o = FU.geoOpts(); o.hora = hora; return [FU.spec(), o]; }
@@ -65,7 +74,7 @@
     window.RinovaRender3D.load().then(function () {
       fdc = window.RinovaRender3D.create(fdCanvas(), {
         walk: true, onInteract: function () { $('#rvHint').classList.add('off'); }, onTour: function (on) { setTour(on); },
-        onPoi: function (pt) { $('#rvChip').textContent = 'Exterior · ' + pt.n; }, onMove: function (x, z) { drawMapFd(); cercaPuerta(x, z); }
+        onPoi: function (pt) { $('#rvChip').textContent = 'Exterior · ' + pt.n; }, onMove: function (x, z) { drawMapFd(); cercaPuerta(x, z); }, onDoor: function (i) { entrar(i); }
       });
       var d = fdData(); fdc.update(d[0], d[1]); fdc.resize(); $('#rvLoad').hidden = true; fdUi();
       setTimeout(function () { $('#rvHint').classList.add('off'); }, 9000);
@@ -86,7 +95,7 @@
     fdFit = { s: sc, ox: ox, oy: oy };
     g.clearRect(0, 0, n, n);
     g.fillStyle = 'rgba(217,211,198,.25)'; g.fillRect(ox + (I.X0 - 15) * sc, oy + I.ZF * sc, (I.W + 30) * sc, I.PL * sc);
-    I.colliders.forEach(function (b, i) { var big = (b.x1 - b.x0) * (b.z1 - b.z0) > 4; g.fillStyle = big ? 'rgba(243,245,247,.55)' : 'rgba(120,160,110,.55)'; g.fillRect(ox + b.x0 * sc, oy + b.z0 * sc, (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); });
+    I.colliders.forEach(function (b, i) { if (b.door) return; var big = (b.x1 - b.x0) * (b.z1 - b.z0) > 4; g.fillStyle = big ? 'rgba(243,245,247,.55)' : 'rgba(120,160,110,.55)'; g.fillRect(ox + b.x0 * sc, oy + b.z0 * sc, (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); });
     g.strokeStyle = '#D4AF37'; g.lineWidth = 2; g.beginPath(); g.moveTo(ox + I.X0 * sc, oy + I.ZF * sc + 2); g.lineTo(ox - I.X0 * sc, oy + I.ZF * sc + 2); g.stroke();
     var x = ox + st.x * sc, y = oy + st.z * sc, a = -st.yaw - Math.PI / 2;
     g.fillStyle = 'rgba(212,175,55,.28)'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 30, a - 0.6, a + 0.6); g.closePath(); g.fill();
@@ -125,7 +134,7 @@
   }
   // la fachada mejorada cambia el frente del recorrido: si cambió desde la última vez, se reconstruye
   var lastFac = '';
-  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length]); } catch (e) { return ''; } }
+  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.fd ? [sp.fd.ancho, sp.fd.cuerpos, sp.fd.escalinata] : 0, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length]); } catch (e) { return ''; } }
   function hide() { open = false; fdOpen = false; fdIn = false; if (fdc) fdc.stop(); if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
   function rebuild(keep) {
     var d = data(); stale = false; nLevels = d.levels.length;
@@ -148,6 +157,7 @@
   // (en templos y salones grandes, el espacio principal: la nave; si no, el vestíbulo de acceso)
   function adentro() {
     if (ctl.state().level !== 0) ctl.level(0); var L = ctl.state().L; if (!L) return;
+    if (doorF != null && ctl.enterAt && ctl.enterAt(doorF)) { doorF = null; return; }
     var big = L.rooms.filter(function (R) { return !R.ext && !/Escalera|Sanitario|Bodega|Baño/i.test(R.n); }).sort(function (a, b) { return b.area - a.area; })[0];
     var R = big && (!L.start || big.area > L.start.area * 2.5) ? big : L.start; if (R) ctl.gotoRoom(R.id, false);
   }

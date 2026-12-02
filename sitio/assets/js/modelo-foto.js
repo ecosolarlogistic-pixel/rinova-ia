@@ -138,6 +138,15 @@
     });
     var H = Math.max.apply(null, G.map(function (c) { return c.apex; }));
     var colliders = [], arcos = [];
+    /* Puertas de la portada (las mismas del alzado): vano pasante con jambas, hojas que abren hacia la plaza y,
+       al cruzarlas, el interior de los planos. Solo con piel (foto o alzado): sin ella aún no hay dónde recortarlas. */
+    var FDm = global.RinovaFachadaDetalle, RD = 1.4, doors = [];
+    if (ph && FDm && FDm.puertas && fd.tipo !== 'monumento') {
+      var gTorre = function (c) { return c.torre || /aguja|campanario/.test(c.remate); };
+      doors = FDm.puertas(fd, G).filter(function (q) { var c = G.filter(function (b) { return b.i === q.cuerpo; })[0]; return c && !gTorre(c) && q.x1 - q.x0 > 0.9; })
+        .map(function (q, i) { var hb = Math.max(2.1, Math.min(q.y1, Hp - 0.5)); return { i: i, x0: X0 + q.x0, x1: X0 + q.x1, x: X0 + (q.x0 + q.x1) / 2, w: q.x1 - q.x0, y0: q.y0, h: hb, z: ZF, R: RD, main: !!q.main, vidrio: !!q.vidrio, cuerpo: q.cuerpo, open: 0, leaves: [], meshes: [] }; });
+    }
+    function bodyDoors(c) { return doors.filter(function (q) { return q.cuerpo === c.i; }).sort(function (a, b) { return a.x0 - b.x0; }); }
     function mesh(g, m, x, y, z, noShadow) { var o = new T.Mesh(track(g), m); o.position.set(x, y, z); o.castShadow = !noShadow; o.receiveShadow = true; root.add(o); return o; }
     function box(m, w, h, d, x, y, z) { if (w > 0 && h > 0 && d > 0) return mesh(new T.BoxGeometry(w, h, d), m, x, y, z); }
     function plane(m, w, h, x, y, z, ry, rep) {
@@ -230,6 +239,17 @@
         box(mWin, w * 0.5, pbh, d * 0.5, cx, pbh / 2, ZF - d * 0.6);
         var nc = Math.max(2, Math.round(w / 7.5) + 1), nz = Math.max(2, Math.round(d / 7.5) + 1);
         for (var ci = 0; ci < nc; ci++) for (var cz = 0; cz < nz; cz++) box(mCol, 0.6, pbh, 0.6, cx - w / 2 + 0.5 + (w - 1) * ci / (nc - 1), pbh / 2, ZF - 0.5 - (d - 1) * cz / (nz - 1));
+      } else if (bodyDoors(c).length && d > RD + 1) {
+        // Portada con vanos pasantes: muro de fachada con jambas (fondo RD) y el cuerpo detrás; la colisión deja libre cada vano
+        var bd = bodyDoors(c), mJamb = M({ color: dk(C.moldura), roughness: 0.85 }), xa = cx - w / 2, zs = ZF - RD / 2;
+        box(mat, w, top, d - RD, cx, top / 2, ZF - RD - (d - RD) / 2);
+        colliders.pop(); colliders.push({ x0: cx - w / 2 - 0.2, x1: cx + w / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF - RD });
+        bd.forEach(function (q) {
+          if (q.x0 - xa > 0.01) { box(mJamb, q.x0 - xa, top, RD, (xa + q.x0) / 2, top / 2, zs); colliders.push({ x0: xa - (xa === cx - w / 2 ? 0.2 : 0), x1: q.x0, z0: ZF - RD, z1: ZF + 0.5 }); }
+          box(mJamb, q.w, top - q.h, RD, q.x, q.h + (top - q.h) / 2, zs);
+          xa = q.x1;
+        });
+        if (cx + w / 2 - xa > 0.01) { box(mJamb, cx + w / 2 - xa, top, RD, (xa + cx + w / 2) / 2, top / 2, zs); colliders.push({ x0: xa, x1: cx + w / 2 + 0.2, z0: ZF - RD, z1: ZF + 0.5 }); }
       } else box(mat, w, top, d, cx, top / 2, zc);
       if (ph && !vec) box(mMold, w + 0.3, 0.45, d + 0.1, cx, top - 0.2, ZF - 0.15 - (d + 0.1) / 2); else box(mMold, w + 0.3, 0.45, d + 0.3, cx, top - 0.2, zc); // cornisa (con foto, detrás de la imagen: la cornisa real ya está en ella)
       if (mBay) { // costados (los que quedan ocultos dentro del vecino no se ven) y parte posterior con la crujía de la foto
@@ -271,6 +291,43 @@
       fg.fill(); fg.globalCompositeOperation = 'source-over'; mFront = photoMat(fc, true);
     } else if (ph) mFront = photoMat(ph.canvas, true);
     else { var tex = track(new T.CanvasTexture(s.texCanvas)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; mFront = M({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.85, color: dk('#ffffff', 0.6), side: T.DoubleSide }); s.onTexMat = tex; }
+    // Vanos de las puertas: se recortan de la piel del frente; la piel original (con las puertas dibujadas) viste las hojas
+    if (doors.length && ph) {
+      var skin = mFront.map && mFront.map.image ? mFront.map.image : ph.canvas, dc = document.createElement('canvas'); dc.width = skin.width; dc.height = skin.height;
+      var dg = dc.getContext('2d'); dg.drawImage(skin, 0, 0); dg.globalCompositeOperation = 'destination-out';
+      var kxd = dc.width / W, kyd = dc.height / Hp;
+      doors.forEach(function (q) { dg.fillRect((q.x0 - X0) * kxd, dc.height - q.h * kyd, q.w * kxd, q.h * kyd + 2); });
+      dg.globalCompositeOperation = 'source-over';
+      var mLeafSkin = photoMat(skin, true); mFront = photoMat(dc, true);
+      var mWood = M({ color: dk(C.puerta || '#5B3A22'), roughness: 0.6 }), mGlassL = M({ color: dk('#2B3440'), roughness: 0.2, metalness: 0.4 }), mFloorIn = M({ color: night ? 0x3a3530 : 0xCFC6B6, roughness: 0.7 });
+      // Asomo del interior: nave en penumbra cálida al fondo del vano
+      var ic = document.createElement('canvas'); ic.width = 256; ic.height = 256; var ig = ic.getContext('2d'), gr = ig.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, '#120c08'); gr.addColorStop(0.5, night ? '#5a3e1f' : '#3d2b1b'); gr.addColorStop(1, night ? '#b38a52' : '#7d6448'); ig.fillStyle = gr; ig.fillRect(0, 0, 256, 256);
+      var lg = ig.createRadialGradient(128, 118, 4, 128, 118, 70); lg.addColorStop(0, 'rgba(255,222,160,.85)'); lg.addColorStop(1, 'rgba(255,222,160,0)'); ig.fillStyle = lg; ig.fillRect(0, 0, 256, 256); // luz del fondo de la nave
+      ig.fillStyle = 'rgba(255,226,170,.22)'; ig.beginPath(); ig.moveTo(70, 256); ig.lineTo(116, 150); ig.lineTo(140, 150); ig.lineTo(186, 256); ig.fill(); // pasillo central
+      if (fd.tipo === 'iglesia') { // nave: columnas y bancas
+      ig.fillStyle = 'rgba(20,12,6,.75)'; [[0.08, 1], [0.24, 0.62], [0.34, 0.42]].forEach(function (c2) { var hw = 9 * c2[1] + 2; [c2[0] * 256, 256 - c2[0] * 256 - hw].forEach(function (x) { ig.fillRect(x, 150 - 130 * c2[1], hw, 106 + 130 * c2[1]); }); }); // columnas
+      ig.fillStyle = 'rgba(40,24,12,.6)'; for (var bi = 0; bi < 5; bi++) { var yy = 250 - bi * 18, ww2 = 54 - bi * 8; ig.fillRect(64 - (54 - ww2) * 0.2 + bi * 9, yy, ww2, 7); ig.fillRect(256 - 64 - ww2 + (54 - ww2) * 0.2 - bi * 9, yy, ww2, 7); } // bancas
+      }
+      var it = track(new T.CanvasTexture(ic)); it.colorSpace = T.SRGBColorSpace;
+      var mIn = M({ map: it, emissiveMap: it, emissive: new T.Color('#ffffff'), emissiveIntensity: night ? 0.9 : 0.55, color: 0x111111, roughness: 1 });
+      doors.forEach(function (q) {
+        box(mFloorIn, q.w + 0.02, 0.08 + q.y0, RD + 0.12, q.x, 0.03 + q.y0 / 2, ZF - RD / 2);
+        q.meshes.push(mesh(new T.PlaneGeometry(q.w, q.h), mIn, q.x, q.h / 2, ZF - RD + 0.02, true));
+        // Hojas: dos (una si el vano es angosto), con bisagra en la jamba; abren hacia la plaza
+        var nL = q.w > 1.5 ? 2 : 1, lw = q.w / nL, yb = q.y0, lh = q.h - yb;
+        for (var k = 0; k < nL; k++) {
+          var left = k === 0, hx = left ? q.x0 : q.x1, sg = left ? 1 : -1, piv = new T.Group(); piv.position.set(hx, 0, ZF + 0.075); root.add(piv);
+          var bk = new T.Mesh(track(new T.BoxGeometry(lw - 0.02, lh, 0.07)), q.vidrio ? mGlassL : mWood); bk.position.set(sg * lw / 2, yb + lh / 2, -0.04); bk.castShadow = true; piv.add(bk);
+          var fg = track(new T.PlaneGeometry(lw - 0.02, lh)), uv = fg.attributes.uv, pp = fg.attributes.position;
+          for (var vi = 0; vi < uv.count; vi++) { var lx = pp.getX(vi) + sg * lw / 2, ly = pp.getY(vi) + yb + lh / 2; uv.setXY(vi, (hx + lx - X0) / W, ly / Hp); }
+          var fm = new T.Mesh(fg, mLeafSkin); fm.position.set(sg * lw / 2, yb + lh / 2, 0); piv.add(fm);
+          q.leaves.push({ g: piv, sg: sg }); q.meshes.push(bk, fm);
+          // hoja abierta: estorba junto a la jamba (solo cuenta abierta)
+          colliders.push({ x0: hx - (left ? 0.08 : 0.02), x1: hx + (left ? 0.02 : 0.08), z0: ZF + 0.05, z1: ZF + lw, door: q });
+        }
+      });
+    }
     var front = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF + 0.06, true); front.receiveShadow = !ph || vec;
     if (vec && arcos.length) { var back2 = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF - D - 0.06, true); back2.rotation.y = Math.PI; }
     if (ph && !vec && arcos.length) { var back = mesh(new T.PlaneGeometry(W, Hp), mFront, 0, Hp / 2, ZF - D - 0.06, true); back.rotation.y = Math.PI; } // arco pasante: la otra cara es simétrica
@@ -287,7 +344,7 @@
     for (var lp = 0; lp < 4; lp++) { var lx = (lp % 2 ? 1 : -1) * (W / 2 + 2.5), lz = ZF + PL * (lp < 2 ? 0.3 : 0.78); box(mPost, 0.12, 3.6, 0.12, lx, 1.8, lz); box(mLamp, 0.36, 0.5, 0.36, lx, 3.8, lz); }
     var mBench = M({ color: night ? 0x3b2e22 : 0x7A5A3E, roughness: 0.8 });
     [-1, 1].forEach(function (sd) { box(mBench, 2.2, 0.45, 0.6, sd * W * 0.22, 0.25, ZF + PL * 0.72 - 1.2); });
-    if (s.jardineras) [-1, 1].forEach(function (sd) { var jx = sd * W * 0.32; box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, jx, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, jx, 0.8, ZF + 2.2); colliders.push({ x0: jx - W * 0.125, x1: jx + W * 0.125, z0: ZF + 1.5, z1: ZF + 2.9 }); });
+    if (s.jardineras) [-1, 1].forEach(function (sd) { var jx = sd * W * 0.32; if (doors.some(function (q) { return q.x1 + 1.2 > jx - W * 0.125 && q.x0 - 1.2 < jx + W * 0.125; })) return; box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, jx, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, jx, 0.8, ZF + 2.2); colliders.push({ x0: jx - W * 0.125, x1: jx + W * 0.125, z0: ZF + 1.5, z1: ZF + 2.9 }); });
     var mP = [0x2E3A4C, 0x7A4B3A, 0x44506A, 0x5B6B4A].map(function (c) { return M({ color: night ? 0x11151b : c, roughness: 0.8 }); });
     [[-0.12, 4], [0.1, 6], [0.3, 3.2], [-0.32, 7.5]].forEach(function (q, i) { var px = q[0] * W, pz = ZF + q[1]; box(mP[i], 0.45, 1.25, 0.3, px, 0.95, pz); mesh(new T.SphereGeometry(0.13, 12, 8), mP[i], px, 1.72, pz); });
     // Paneles solares en la azotea (acomodo de la lámina FV-01 llevado al ancho y fondo del modelo) sobre los cuerpos de cubierta plana
@@ -336,11 +393,12 @@
       { n: 'Esquina derecha', x: -X0 + Math.max(12, far * 0.45), z: ZF + Math.max(16, far * 0.7), tx: -X0 - W * 0.35, ty: H * 0.35, tz: ZF - D * 0.3 }
     ];
     // Acceso al interior: la puerta de la portada (un arco pasante no tiene interior; un monumento tampoco)
-    var puerta = !portal.arco && fd.tipo !== 'monumento' ? { x: pxc, z: ZF, w: Math.max(1.6, Math.min(portal.w * 0.45, 6)) } : null;
+    var puerta = doors.length ? { x: doors[0].x, z: ZF, w: doors[0].w, i: 0 } : !portal.arco && fd.tipo !== 'monumento' ? { x: pxc, z: ZF, w: Math.max(1.6, Math.min(portal.w * 0.45, 6)) } : null;
+    if (doors.length) pxc = doors[0].x;
     if (evPos) pois.push({ n: 'Cargadores para autos eléctricos', x: evPos.x - 4, z: evPos.z + 9, tx: evPos.x, ty: 0.9, tz: evPos.z - 1.5 });
     if (pvN) pois.push({ n: 'Paneles solares en azotea', x: X0 - Math.max(14, far * 0.5), z: ZF + Math.max(20, far * 0.8), tx: 0, ty: H, tz: ZF - D * 0.5 });
     if (puerta) pois.splice(2, 0, { n: 'Acceso · puerta principal', x: pxc, z: ZF + 3.2, tx: pxc, ty: 2.2, tz: ZF, puerta: true });
-    return { pvN: pvN, evN: evN, W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta,
+    return { pvN: pvN, evN: evN, W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta, puertas: doors,
       bounds: { x0: X0 - 40, x1: -X0 + 40, z0: ZF - D - 40, z1: ZF + PL + 30 } };
   }
 
