@@ -632,9 +632,92 @@
       if (cur2 && (!best || cur2.b - cur2.a > best.b - best.a)) best = cur2;
       if (!best) return null;
       var bw = (best.b - best.a + 1) / BW, cxx = (best.a + best.b) / 2 / BW;
-      return bw > 0.12 && bw < 0.62 && Math.abs(cxx - 0.5) < 0.2 && (yb - best.ymin) > base * 0.3 ? { a: best.a, b: best.b, alto: yb - best.ymin } : null;
+      if (!(bw > 0.12 && bw < 0.62 && Math.abs(cxx - 0.5) < 0.2 && (yb - best.ymin) > base * 0.3)) return null;
+      // El vano de un arco es cielo continuo: la mayoría de sus filas son azul de lado a lado. El vidrio de un muro cortina
+      // también refleja el cielo, pero cortado por losas, parteluces y estructura: eso no es un arco (p. ej. un gimnasio de vidrio)
+      var tot = 0, bl = 0, llenas = 0, filas = 0;
+      for (var yy2 = best.ymin; yy2 < yb; yy2++) {
+        var rb = 0, rn = 0;
+        for (var xx2 = best.a; xx2 <= best.b; xx2++) { var i2 = yy2 * w + xa + xx2; rn++; if (B[i2] > R[i2] + 18 && B[i2] > Gc[i2] && L(i2) > 80) rb++; }
+        tot += rn; bl += rb; filas++; if (rb / rn > 0.6) llenas++;
+      }
+      if (bl / tot < 0.35 || llenas / filas < 0.3) return null;
+      return { a: best.a, b: best.b, alto: yb - best.ymin };
     })();
     if (arco) return monumentoArco();
+    var vidrio = muroCortina();
+    if (vidrio) return vidrio;
+    // Arquitectura contemporánea: una franja alta y continua de vidrio (muro cortina) con losas oscuras; si encima corre
+    // una estructura de color en diagonal (zigzag), se lee también con su color y número de módulos
+    function muroCortina() {
+      var y0 = Math.max(0, Math.round(yb - base)), filas = [], x, yy;
+      function glass(i) { var l = L(i); return B[i] > R[i] + 8 && B[i] >= Gc[i] - 6 && l > 35 && l < 210; }
+      function accent(i) { return B[i] < Math.min(R[i], Gc[i]) - 35 && Math.max(R[i], Gc[i]) > 90; }
+      for (yy = y0; yy < yb; yy++) {
+        var n3 = 0, gl = 0, dk = 0;
+        for (x = xa; x <= xb; x++) { var i3 = yy * w + x; if (sky[i3]) continue; n3++; if (glass(i3)) gl++; if (L(i3) < 60) dk++; }
+        filas.push({ y: yy, g: n3 ? gl / n3 : 0, d: n3 ? dk / n3 : 0 });
+      }
+      // Franja de vidrio más larga (admite huecos cortos: losas delgadas, cables)
+      var mejor = null, ini = -1, hueco = 0;
+      filas.forEach(function (fl, k) {
+        if (fl.g >= 0.45) { if (ini < 0) ini = k; hueco = 0; if (!mejor || k - ini > mejor.b - mejor.a) mejor = { a: ini, b: k }; }
+        else if (ini >= 0 && fl.g >= 0.2 && ++hueco <= 3) { /* sigue la franja */ }
+        else { ini = -1; hueco = 0; }
+      });
+      if (!mejor || (mejor.b - mejor.a + 1) < filas.length * 0.3 || (mejor.b - mejor.a + 1) < 12) return null;
+      var band = filas.slice(mejor.a, mejor.b + 1), gProm = band.reduce(function (a2, fl) { return a2 + fl.g; }, 0) / band.length;
+      if (gProm < 0.5) return null;
+      // Niveles: tramos de vidrio separados por franjas oscuras (losas)
+      var tramos = 0, largo = 0, minT = Math.max(3, band.length * 0.12);
+      band.concat([{ d: 1 }]).forEach(function (fl) { if (fl.d < 0.3) largo++; else { if (largo >= minT) tramos++; largo = 0; } });
+      var nUp = Math.max(1, Math.min(8, tramos)), yA = band[0].y, yB = band[band.length - 1].y, lvl = (yB - yA + 1) / nUp;
+      // ¿Hay un nivel más debajo de la franja (planta baja)?
+      var debajo = filas.filter(function (fl) { return fl.y > yB && fl.y <= yB + lvl * 1.2; }), pb = debajo.length > lvl * 0.6 && debajo.some(function (fl) { return fl.g > 0.25; });
+      var niveles = nUp + (pb ? 1 : 0), pie = pb ? Math.min(yb, yB + lvl) : yB;
+      // Colores: marco (oscuro), vidrio y estructura de acento
+      var dS = [0, 0, 0, 0], gS = [0, 0, 0, 0], aS = [0, 0, 0, 0], mask = [];
+      for (yy = yA; yy <= yB; yy++) {
+        var fila = [];
+        for (x = xa; x <= xb; x++) {
+          var i4 = yy * w + x, a3 = !sky[i4] && accent(i4); fila.push(a3 ? 1 : 0);
+          if (sky[i4]) continue;
+          var acc = a3 ? aS : glass(i4) ? gS : L(i4) < 60 ? dS : null;
+          if (acc) { acc[0] += R[i4]; acc[1] += Gc[i4]; acc[2] += B[i4]; acc[3]++; }
+        }
+        mask.push(fila);
+      }
+      function avg(S, d0) { return S[3] ? hex([S[0] / S[3], S[1] / S[3], S[2] / S[3]]) : d0; }
+      // Diagonal: la máscara de acento se repite desplazada de una fila a otra (las líneas verticales no se desplazan)
+      var diag = 'ninguna', mod = 0, frac = aS[3] / Math.max(1, (yB - yA + 1) * (xb - xa + 1));
+      if (frac > 0.02 && mask.length > 8) {
+        var dd = 3, sc = {};
+        for (var sh = -5; sh <= 5; sh++) {
+          var sum = 0;
+          for (var r3 = 0; r3 + dd < mask.length; r3++) for (x = 5; x < mask[r3].length - 5; x++) if (mask[r3][x] && mask[r3 + dd][x + sh]) sum++;
+          sc[sh] = sum;
+        }
+        var izq = Math.max(sc[-2], sc[-3], sc[-4]), der = Math.max(sc[2], sc[3], sc[4]);
+        if (izq > sc[0] * 0.9 && der > sc[0] * 0.9 && Math.min(izq, der) > Math.max(izq, der) * 0.4) {
+          diag = 'zigzag';
+          var cruces = mask.map(function (fila) { var c4 = 0, pr = 0; fila.forEach(function (v) { if (v && !pr) c4++; pr = v; }); return c4; }).sort(function (p1, p2) { return p1 - p2; });
+          mod = Math.max(2, Math.min(16, cruces[cruces.length >> 1]));
+        }
+      }
+      var techo = Math.round(tm.slice(xa, xb + 1).slice().sort(function (p1, p2) { return p1 - p2; })[(xb - xa) >> 1]);
+      var cornisa = hint.alto || Math.round(niveles * 4.2 * 10) / 10, mpp = cornisa / Math.max(4, pie - Math.min(techo, yA));
+      var ancho3 = Math.round(BW * mpp), tipoP = hint.proyecto && TIPOS_OK.indexOf(hint.proyecto) > -1 && ['iglesia', 'monumento', 'casa'].indexOf(hint.proyecto) < 0 ? hint.proyecto : 'oficinas';
+      var marco = avg(dS, '#24272B'), est = avg(aS, '#C9D23A');
+      // La foto apaga el color de la estructura (sombra, reflejos): se aviva para que se lea como en la realidad
+      est = (function (c5) { var v = [1, 3, 5].map(function (k) { return parseInt(c5.substr(k, 2), 16); }), m = (v[0] + v[1] + v[2]) / 3; return hex(v.map(function (q) { return m + (q - m) * 1.5 + 18; })); })(est);
+      return normalize({
+        tipo: tipoP, estilo: 'moderno', ancho: Math.max(8, Math.min(200, ancho3)),
+        cuerpos: [{ ancho: 1, alto: cornisa, remate: 'plano', remateAlto: 1, niveles: niveles, vanos: 0, vano: 'recto', portal: true, mat: 'muro', cortina: true, diagonal: diag, modDiag: mod }],
+        colores: { muro: marco, acento: marco, moldura: shade(marco, 12), vitral: avg(gS, '#2D4767'), estructura: diag !== 'ninguna' ? est : marco },
+        basamento: false, contrafuertes: false, pinaculos: false, cruz: false, by: 'lectura en el navegador',
+        descripcion: 'Lectura automática: edificio contemporáneo de muro cortina' + (diag !== 'ninguna' ? ' con estructura diagonal expuesta (' + mod + ' módulos)' : '') + ', ' + niveles + ' niveles; ancho estimado ' + Math.max(8, ancho3) + ' m. Ubica la construcción en el mapa para ajustar las medidas.'
+      });
+    }
     function monumentoArco() {
       var cw = Math.min(BW * 0.7, (arco.b - arco.a + 1) * 1.3), ca = Math.max(1, Math.round((arco.a + arco.b) / 2 - cw / 2)), cb = Math.min(BW - 2, Math.round(ca + cw));
       var top0 = base, esc0 = runs.filter(function (r) { var m = (r.a + r.b) / 2; return m >= ca && m <= cb; })[0];
