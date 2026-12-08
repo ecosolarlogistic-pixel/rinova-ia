@@ -87,6 +87,106 @@
     }
     return levels;
   }
+
+  /* ---------- Planta baja de estacionamiento ----------
+     Cajones a 90° de 2.50 × 5.00 m con pasillo de circulación de 6.00 m (doble sentido); con un frente angosto el pasillo
+     baja hasta 3.50 m (un sentido). Las franjas corren de la calle al fondo: [cajones][pasillo][cajones] cada 16 m de
+     frente; si hay más de un pasillo, una circulación transversal al fondo los une (y con fondo suficiente, otra fila de
+     cajones detrás). La entrada vehicular abre el pasillo más cercano al lado elegido (p.pbAccV) y el acceso peatonal
+     (vestíbulo, escalera y elevador, servicios) va en la franja más cercana a p.pbAccP, siempre al frente y a la calle.
+     Un cajón para personas con discapacidad (3.80 m) queda junto al vestíbulo. Medidas en m desde la esquina posterior
+     izquierda del desplante (y crece hacia la calle), como el resto de las plantas. */
+  var CAJ = { w: 2.5, l: 5, pas: 6, pasMin: 3.5, pcd: 3.8, ent: 3 };
+  function ladoX(l, W) { return l === 'izq' ? 0 : l === 'der' ? W : W / 2; }
+  function parkingPlan(p, W, D) {
+    var out = { cells: [], removed: [], cars: 0, pcd: 0, ok: false, W: W, D: D };
+    if (!(W >= CAJ.l + CAJ.pasMin) || !(D >= 12)) { out.msg = 'El desplante (' + n1(W) + ' × ' + n1(D) + ' m) no alcanza para cajones a 90°: se necesitan al menos ' + n1(CAJ.l + CAJ.pasMin) + ' m de frente y 12 m de fondo construidos.'; return out; }
+    // 1 · Franjas a lo ancho: S = cajones (5 m), A = pasillo (6 m), V = servicios
+    var seq = [], rest = W;
+    while (rest >= 2 * CAJ.l + CAJ.pas) { seq.push({ t: 'S', w: CAJ.l }, { t: 'A', w: CAJ.pas }, { t: 'S', w: CAJ.l }); rest -= 2 * CAJ.l + CAJ.pas; }
+    if (rest >= CAJ.l + CAJ.pas) { seq.push({ t: 'A', w: CAJ.pas }, { t: 'S', w: CAJ.l }); rest -= CAJ.l + CAJ.pas; }
+    else if (!seq.length) { var a0 = Math.min(rest - CAJ.l, CAJ.pas); seq.push({ t: 'S', w: CAJ.l }, { t: 'A', w: a0, uno: a0 < CAJ.pas - 0.01 }); rest -= CAJ.l + a0; }
+    if (rest >= 2.5) seq.push({ t: 'V', w: rest });
+    else if (rest > 0.01) { var nA0 = seq.filter(function (q) { return q.t === 'A'; }).length; seq.forEach(function (q) { if (q.t === 'A') q.w += rest / nA0; }); }
+    var vx = ladoX(p.pbAccV || 'der', W), px = ladoX(p.pbAccP || 'izq', W);
+    function place(list) { var x = 0; return list.map(function (q) { var o = Object.assign({}, q, { x0: x, x1: x + q.w }); x += q.w; return o; }); }
+    function mid(q) { return (q.x0 + q.x1) / 2; }
+    // la entrada vehicular toma el pasillo más cercano a su lado; el acceso peatonal, la franja de cajones o servicios más cercana al suyo
+    function pick(list) {
+      var A = list.filter(function (q) { return q.t === 'A'; }).sort(function (a, b) { return Math.abs(mid(a) - vx) - Math.abs(mid(b) - vx); })[0];
+      var C = list.filter(function (q) { return q.t === 'V' ? q.w >= 4 : q.t === 'S'; }).sort(function (a, b) { return Math.abs(mid(a) - px) - Math.abs(mid(b) - px); })[0];
+      return { L: list, A: A, C: C, sc: Math.abs(mid(A) - vx) + Math.abs(mid(C) - px) };
+    }
+    var c1 = pick(place(seq)), c2 = pick(place(seq.slice().reverse())), P = c2.sc < c1.sc - 0.01 ? c2 : c1, strips = P.L;
+    // cajón PCD junto al vestíbulo: en la misma franja o, si el núcleo va en la franja de servicios, en la de cajones vecina
+    var ci = strips.indexOf(P.C), pcdS = P.C.t === 'S' ? P.C : [strips[ci - 1], strips[ci + 1]].filter(function (q) { return q && q.t === 'S'; })[0];
+    var aisles = strips.filter(function (q) { return q.t === 'A'; }), cross = aisles.length > 1, y1 = 0, cells = out.cells, no = 0;
+    function cell(o) { o.m2 = o.w * o.h; o.area = o.m2; o.band = o.y + o.h > D - 0.01 ? 'front' : 'back'; o.wk = o.id; cells.push(o); return o; }
+    // filas de cajones: slots a lo largo del eje («y» = franja de la calle al fondo, «x» = fila posterior)
+    function stalls(x, y, w, h, axis, face, pcdEnd) {
+      var len = axis === 'y' ? h : w, slots = [], a = 0, b = len;
+      if (pcdEnd && len >= CAJ.pcd) { slots.push({ a0: len - CAJ.pcd, a1: len, pcd: true }); b = len - CAJ.pcd; out.pcd++; }
+      var n = Math.floor((b - a) / CAJ.w + 1e-6), st = b - n * CAJ.w; // los cajones se cargan hacia el vestíbulo / la calle
+      for (var i = 0; i < n; i++) slots.push({ a0: st + i * CAJ.w, a1: st + (i + 1) * CAJ.w });
+      if (!slots.length) return null;
+      slots.sort(function (q, r2) { return q.a0 - r2.a0; });
+      var first = out.cars + 1; out.cars += slots.length;
+      slots.forEach(function (q, k) { q.no = first + k; });
+      return cell({ n: 'Cajones ' + (slots.length > 1 ? first + '–' + (first + slots.length - 1) : first), k: 'coch', pk: 'cajones', id: 'estac-caj-' + (++no), x: x, y: y, w: w, h: h, axis: axis, face: face, slots: slots, cars: slots.length });
+    }
+    // 2 · Circulación transversal al fondo (une los pasillos) y fila posterior de cajones
+    if (cross) {
+      var back = D >= 2 * CAJ.l + CAJ.pas + 6;
+      if (back) stalls(0, 0, W, CAJ.l, 'x', 'S');
+      var yb = back ? CAJ.l : 0;
+      cell({ n: 'Circulación vehicular', k: 'coch', pk: 'pasillo', id: 'estac-pas-fondo', x: 0, y: yb, w: W, h: CAJ.pas, dir: 'x' });
+      y1 = yb + CAJ.pas;
+    }
+    // 3 · Franjas de la calle al fondo
+    strips.forEach(function (q, i) {
+      var H = D - y1;
+      if (q.t === 'A') {
+        var ent = q === P.A;
+        if (ent) {
+          cell({ n: q.uno ? 'Entrada vehicular (un sentido)' : 'Entrada y salida vehicular', k: 'coch', pk: 'entrada', id: 'estac-entrada', x: q.x0, y: D - CAJ.ent, w: q.w, h: CAJ.ent, dir: 'y', uno: !!q.uno });
+          out.entrada = { x0: q.x0, x1: q.x1, uno: !!q.uno };
+        }
+        cell({ n: 'Circulación vehicular', k: 'coch', pk: 'pasillo', id: 'estac-pas-' + i, x: q.x0, y: y1, w: q.w, h: H - (ent ? CAJ.ent : 0), dir: 'y', uno: !!q.uno });
+        return;
+      }
+      var face = strips[i + 1] && strips[i + 1].t === 'A' ? 'E' : 'W', top = D;
+      if (q === P.C) {
+        // acceso peatonal: vestíbulo a la calle, escalera y elevador, servicios; cajón PCD junto al vestíbulo
+        var core = [['Vestíbulo', 'circ', 'vestibulo', 3], ['Escalera y elevador', 'circ', 'estac-escalera', Math.max(3.6, 18 / q.w)], ['Cuarto de máquinas', 'serv', 'estac-maquinas', 2.5]];
+        if (p.type === 'deptos') core.push(['Basura y medidores', 'serv', 'estac-basura', 2.5]);
+        if (p.type === 'oficinas') core.push(['Cuarto de datos (site)', 'serv', 'estac-site', 2.5]);
+        core.forEach(function (c, k) {
+          if (k > 1 && top - c[3] < y1 + (q.t === 'S' ? CAJ.pcd : 0)) return; // con poco fondo, los servicios ceden
+          top -= c[3]; cell({ n: c[0], k: c[1], id: c[2], x: q.x0, y: top, w: q.w, h: c[3] });
+        });
+        out.peatonal = { x0: q.x0, x1: q.x1 };
+      }
+      if (top - y1 < 0.5) return;
+      if (q.t === 'V') { cell({ n: q === P.C ? 'Bodega' : 'Servicios y bodega', k: 'serv', id: 'estac-bodega-' + i, x: q.x0, y: y1, w: q.w, h: top - y1 }); return; }
+      if (!stalls(q.x0, y1, q.w, top - y1, 'y', face, q === pcdS) && top - y1 > 0.5) cell({ n: 'Bodega', k: 'serv', id: 'estac-bodega-' + i, x: q.x0, y: y1, w: q.w, h: top - y1 });
+    });
+    // sin muros entre cajones y circulaciones: es una sola planta abierta
+    var ck = cells.filter(function (c) { return c.k === 'coch'; });
+    ck.forEach(function (a, i) { ck.slice(i + 1).forEach(function (b) { out.removed.push({ a: a.wk, b: b.wk }); }); });
+    out.ok = out.cars > 0;
+    if (!out.ok) out.msg = 'El desplante no alcanza para cajones después del vestíbulo y la circulación.';
+    out.aisles = aisles.length;
+    // columnas del estacionamiento: en los paños de los pasillos y muros (nunca dentro de la circulación)
+    var cx = [0, W]; aisles.forEach(function (q) { cx.push(q.x0, q.x1); });
+    out.colX = cx.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+    out.crossY = cross ? [y1 - CAJ.pas, y1] : null;
+    return out;
+  }
+  function parkingLevel(p, r) {
+    var pk = parkingPlan(p, r.W, r.D);
+    if (!pk.ok) return null;
+    return { cells: pk.cells.map(function (c) { return Object.assign({}, c); }), yMid: r.D / 2, note: 'Estacionamiento en planta baja', removed: pk.removed.slice(), parking: pk };
+  }
   function layoutLevels(p, r) {
     if (hasSketch(p)) return sketchLevels(p, r);
     var prog = PR.program(p), levels = [];
@@ -101,7 +201,9 @@
       if (s0 < 1.1) s0 = 0; if (r.D - (s0 + sh) < 1.1) sh = r.D - s0;
       core = { w: 2.6, y0: s0, y1: s0 + sh };
     }
+    var pkL = PR.pbEstac(p) ? parkingLevel(p, r) : null;
     prog.forEach(function (lv, li) {
+      if (lv.parking) { levels.push(pkL || { cells: [{ n: 'Estacionamiento', k: 'coch', id: 'estac', x: 0, y: 0, w: r.W, h: r.D, m2: r.W * r.D, area: r.W * r.D, band: 'front', wk: 'estac', cars: 1 }], yMid: r.D / 2, note: lv.note, removed: [] }); return; }
       var X0 = 0, cells = [], W = r.W, D = r.D;
       if (core) {
         var st = lv.front.concat(lv.back).filter(isStair)[0];
@@ -293,7 +395,9 @@
     if (on.arq || on.est) {
       var cs = Math.max(6, Math.min(14, (r.col.s[0] / 100) * s));
       o.push('<g fill="' + INK + '" data-cad-layer="E-COLUMNAS">');
-      for (i = 0; i <= p.bays; i++) for (j = 0; j <= r.rows; j++) o.push('<rect x="' + f(X(bx * i) - cs / 2) + '" y="' + f(Y(r.D / r.rows * j) - cs / 2) + '" width="' + f(cs) + '" height="' + f(cs) + '"/>');
+      var pkC = lv.parking && lv.parking.colX;
+      if (pkC) for (j = 0; j <= r.rows; j++) { var yy = r.D / r.rows * j, cr = lv.parking.crossY; if (cr && yy > cr[0] + 0.3 && yy < cr[1] - 0.3) continue; pkC.forEach(function (xx) { o.push('<rect x="' + f(X(xx) - cs / 2) + '" y="' + f(Y(yy) - cs / 2) + '" width="' + f(cs) + '" height="' + f(cs) + '"/>'); }); }
+      else for (i = 0; i <= p.bays; i++) for (j = 0; j <= r.rows; j++) o.push('<rect x="' + f(X(bx * i) - cs / 2) + '" y="' + f(Y(r.D / r.rows * j) - cs / 2) + '" width="' + f(cs) + '" height="' + f(cs) + '"/>');
       o.push('</g>');
     }
     // Puertas y ventanas
@@ -400,6 +504,8 @@
           var r1 = Math.min(0.22 * s, m * 0.16);
           o.push('<ellipse cx="' + f(x + w - r1 - 6) + '" cy="' + f(y + r1 * 1.4 + 6) + '" rx="' + f(r1) + '" ry="' + f(r1 * 1.3) + '"/><rect x="' + f(x + 6) + '" y="' + f(y + 6) + '" width="' + f(Math.min(0.5 * s, w * 0.3)) + '" height="' + f(Math.min(0.4 * s, h * 0.25)) + '" rx="3"/>');
           if (c.n.indexOf('Medio') < 0 && c.n !== '½ B' && h > 50) o.push('<rect x="' + f(x + 6) + '" y="' + f(y + h - Math.min(0.9 * s, h * 0.4) - 6) + '" width="' + f(Math.min(0.9 * s, w * 0.45)) + '" height="' + f(Math.min(0.9 * s, h * 0.4)) + '"/><path d="M' + f(x + 6) + ' ' + f(y + h - 6) + 'l' + f(Math.min(0.9 * s, w * 0.45)) + ' ' + f(-Math.min(0.9 * s, h * 0.4)) + '"/>');
+        } else if (c.pk) {
+          parkingMarks(o, c, x, y, w, h, s);
         } else if (c.k === 'coch') {
           var cars = c.cars || 1, cw = 2.5 * s, ch = 5 * s, nfit = Math.max(1, Math.floor(w / cw)), rowsC = Math.max(1, Math.floor(h / (ch + (h > ch * 2 + 6 * s ? 0 : 0))));
           var cap = Math.min(cars, nfit * Math.min(rowsC, 2));
@@ -432,6 +538,50 @@
     });
     o.push('</g>');
     return o.join('');
+  }
+
+  // Estacionamiento: rayas de cajones con su número, cajón PCD con franja de transferencia, flechas de circulación y de entrada
+  function parkingMarks(o, c, x, y, w, h, s) {
+    function arrow(x1, y1, x2, y2, col) {
+      var a = Math.atan2(y2 - y1, x2 - x1), L = 7;
+      o.push('<g stroke="' + (col || INK) + '" stroke-width="1.4"><line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '"/><path d="M' + f(x2 - L * Math.cos(a - 0.45)) + ' ' + f(y2 - L * Math.sin(a - 0.45)) + 'L' + f(x2) + ' ' + f(y2) + 'L' + f(x2 - L * Math.cos(a + 0.45)) + ' ' + f(y2 - L * Math.sin(a + 0.45)) + '"/></g>');
+    }
+    if (c.pk === 'cajones') {
+      var ax = c.axis === 'x', depth = (ax ? c.h : c.w) * s;
+      c.slots.forEach(function (q) {
+        var a0 = q.a0 * s, a1 = q.a1 * s, sx = ax ? x + a0 : x, sy = ax ? y : y + a0, sw = ax ? a1 - a0 : w, sh = ax ? h : a1 - a0;
+        o.push('<rect x="' + f(sx) + '" y="' + f(sy) + '" width="' + f(sw) + '" height="' + f(sh) + '" stroke="#4A5466" stroke-width="1.1"/>');
+        if (q.pcd) { // franja de transferencia de 1.30 m achurada y símbolo de accesibilidad
+          var fw = 1.3 * s, fx0 = ax ? sx + sw - fw : sx, fy0 = ax ? sy : sy + sh - fw;
+          o.push('<g stroke="' + TECH + '" stroke-width=".8">');
+          for (var t = fw; t <= (ax ? sh : sw); t += 6) o.push(ax ? '<line x1="' + f(fx0) + '" y1="' + f(sy + t) + '" x2="' + f(fx0 + fw) + '" y2="' + f(sy + t - fw) + '"/>' : '<line x1="' + f(sx + t) + '" y1="' + f(fy0) + '" x2="' + f(sx + t - fw) + '" y2="' + f(fy0 + fw) + '"/>');
+          o.push('</g>');
+          var ccx = ax ? sx + (sw - fw) / 2 : sx + sw / 2, ccy = ax ? sy + sh / 2 : sy + (sh - fw) / 2;
+          o.push('<rect x="' + f(ccx - 11) + '" y="' + f(ccy - 11) + '" width="22" height="22" rx="3" fill="' + TECH + '" stroke="none"/><circle cx="' + f(ccx) + '" cy="' + f(ccy - 5) + '" r="2.2" fill="#fff" stroke="none"/><path d="M' + f(ccx) + ' ' + f(ccy - 2) + 'v5h5l2 5M' + f(ccx - 2) + ' ' + f(ccy) + 'a5.5 5.5 0 1 0 7 6.5" stroke="#fff" stroke-width="1.5" fill="none"/>');
+          return;
+        }
+        // auto en planta (punteado), con el frente hacia el muro y la cajuela al pasillo
+        var cl = Math.min(depth * 0.86, 4.4 * s), cw = Math.min((a1 - a0) * 0.72, 1.8 * s), inset = depth * 0.06;
+        var toward = c.face === 'E' || c.face === 'S' ? 1 : -1; // lado del pasillo
+        var bx = ax ? sx + (sw - cw) / 2 : (toward > 0 ? x + inset : x + w - inset - cl), by = ax ? (toward > 0 ? y + inset : y + h - inset - cl) : sy + (sh - cw) / 2;
+        o.push('<rect x="' + f(bx) + '" y="' + f(by) + '" width="' + f(ax ? cw : cl) + '" height="' + f(ax ? cl : cw) + '" rx="' + f(Math.min(cw, cl) * 0.22) + '" stroke-dasharray="3 2" opacity=".75"/>');
+        var tx = ax ? sx + sw / 2 : (toward > 0 ? x + w - 12 : x + 12), ty = ax ? (toward > 0 ? y + h - 8 : y + 14) : sy + sh / 2 + 3.5;
+        o.push('<text x="' + f(tx) + '" y="' + f(ty) + '" font-size="8.5" font-weight="700" text-anchor="middle" fill="' + TECH + '" stroke="none">' + q.no + '</text>');
+      });
+    } else if (c.pk === 'pasillo') {
+      var hz = c.dir === 'x', cxm = x + w / 2, cym = y + h / 2;
+      o.push('<line x1="' + f(hz ? x + 10 : cxm) + '" y1="' + f(hz ? cym : y + 10) + '" x2="' + f(hz ? x + w - 10 : cxm) + '" y2="' + f(hz ? cym : y + h - 10) + '" stroke="' + GOLD + '" stroke-dasharray="10 6" stroke-width="1.2"/>');
+      var L = hz ? w : h, step = Math.max(80, L / 4);
+      for (var k = step / 2; k < L - 20; k += step) {
+        if (hz) { arrow(x + k - 14, cym - 0.9 * s, x + k + 14, cym - 0.9 * s, GOLD); arrow(x + k + 14, cym + 0.9 * s, x + k - 14, cym + 0.9 * s, GOLD); }
+        else if (!c.uno && c.w > 3.9) { arrow(cxm - 0.9 * s, y + k + 14, cxm - 0.9 * s, y + k - 14, GOLD); arrow(cxm + 0.9 * s, y + k - 14, cxm + 0.9 * s, y + k + 14, GOLD); }
+        else arrow(cxm, y + k + 14, cxm, y + k - 14, GOLD);
+      }
+    } else if (c.pk === 'entrada') {
+      var em = x + w / 2;
+      if (c.uno) arrow(em, y + h - 4, em, y + 6, GOLD);
+      else { arrow(em - 0.9 * s, y + h - 4, em - 0.9 * s, y + 6, GOLD); arrow(em + 0.9 * s, y + 6, em + 0.9 * s, y + h - 4, GOLD); }
+    }
   }
   // Puertas y ventanas de una distribución leída del croquis
   function skOpenings(lv, X, Y, s, li, r) {
@@ -479,7 +629,7 @@
       if (main && main.o === 'h') ax = X(main.x + main.w / 2);
       else { var acc = cells.filter(function (c) { return c.y + c.h >= r.D - 0.02 && (c.k === 'soc' || c.k === 'circ'); }).sort(function (a, b) { return (b.k === 'circ') - (a.k === 'circ') || b.m2 - a.m2; })[0] || cells[0]; ax = X(acc.x + acc.w / 2); }
       if (!main) o.push('<rect x="' + f(ax - dw * 0.7) + '" y="' + f(ay - 4) + '" width="' + f(dw * 1.4) + '" height="8" fill="#fff"/>');
-      o.push('<path d="M' + ax + ' ' + f(ay + 26) + 'v-16" stroke="' + GOLD + '" stroke-width="2"/><path d="M' + f(ax - 5) + ' ' + f(ay + 14) + 'l5 -6l5 6" fill="none" stroke="' + GOLD + '" stroke-width="2"/><text x="' + ax + '" y="' + f(ay + 38) + '" font-size="10" font-weight="700" text-anchor="middle" fill="' + GOLD + '">ACCESO</text>');
+      o.push('<path d="M' + ax + ' ' + f(ay + 26) + 'v-16" stroke="' + GOLD + '" stroke-width="2"/><path d="M' + f(ax - 5) + ' ' + f(ay + 14) + 'l5 -6l5 6" fill="none" stroke="' + GOLD + '" stroke-width="2"/><text x="' + ax + '" y="' + f(ay + 38) + '" font-size="10" font-weight="700" text-anchor="middle" fill="' + GOLD + '">' + (lv.parking ? 'ACCESO PEATONAL' : 'ACCESO') + '</text>');
     }
     return o.join('');
   }
@@ -515,9 +665,16 @@
     if (li === 0) { // acceso principal
       var acc = lv.cells.filter(function (c) { return c.band === 'front' && c.k !== 'coch' && c.k !== 'ext'; })[0] || lv.cells[0];
       var ax = X(acc.x + acc.w / 2) - dw * 0.7, ay = Y(r.D);
-      o.push('<rect x="' + f(ax) + '" y="' + f(ay - 4) + '" width="' + f(dw * 1.4) + '" height="8" fill="#fff"/><path d="M' + f(ax + dw * 0.7) + ' ' + f(ay + 26) + 'v-16" stroke="' + GOLD + '" stroke-width="2"/><path d="M' + f(ax + dw * 0.7 - 5) + ' ' + f(ay + 14) + 'l5 -6l5 6" fill="none" stroke="' + GOLD + '" stroke-width="2"/><text x="' + f(ax + dw * 0.7) + '" y="' + f(ay + 38) + '" font-size="10" font-weight="700" text-anchor="middle" fill="' + GOLD + '">ACCESO</text>');
-      var coch = lv.cells.filter(function (c) { return c.k === 'coch'; })[0];
-      if (coch) { var gx = X(coch.x + coch.w * 0.1), gw = coch.w * s * 0.8; o.push('<rect x="' + f(gx) + '" y="' + f(ay - 4) + '" width="' + f(gw) + '" height="8" fill="#fff"/><line x1="' + f(gx) + '" y1="' + f(ay) + '" x2="' + f(gx + gw) + '" y2="' + f(ay) + '" stroke="' + MUTED + '" stroke-dasharray="6 3"/>'); }
+      o.push('<rect x="' + f(ax) + '" y="' + f(ay - 4) + '" width="' + f(dw * 1.4) + '" height="8" fill="#fff"/><path d="M' + f(ax + dw * 0.7) + ' ' + f(ay + 26) + 'v-16" stroke="' + GOLD + '" stroke-width="2"/><path d="M' + f(ax + dw * 0.7 - 5) + ' ' + f(ay + 14) + 'l5 -6l5 6" fill="none" stroke="' + GOLD + '" stroke-width="2"/>' + (lv.parking ? '<text x="' + f(ax + dw * 0.7 + 10) + '" y="' + f(ay + 24) + '" font-size="9.5" font-weight="700" fill="' + GOLD + '">ACCESO PEATONAL</text>' : '<text x="' + f(ax + dw * 0.7) + '" y="' + f(ay + 38) + '" font-size="10" font-weight="700" text-anchor="middle" fill="' + GOLD + '">ACCESO</text>'));
+      // del estacionamiento al vestíbulo: puerta en el muro que comparten
+      if (lv.parking) lv.cells.filter(function (c) { return c.id === 'vestibulo'; }).forEach(function (v) {
+        var nb = lv.cells.filter(function (c) { return c.k === 'coch' && c.y < v.y + v.h - 0.5 && c.y + c.h > v.y + 0.5 && (Math.abs(c.x - (v.x + v.w)) < 0.03 || Math.abs(c.x + c.w - v.x) < 0.03); })[0];
+        if (!nb) return; var right = Math.abs(nb.x - (v.x + v.w)) < 0.03, ex = X(right ? v.x + v.w : v.x), ey = Y(Math.max(v.y, nb.y) + 0.3), dir2 = right ? -1 : 1;
+        o.push('<rect x="' + f(ex - 3) + '" y="' + f(ey) + '" width="6" height="' + f(dw) + '" fill="#fff"/><path d="M' + f(ex) + ' ' + f(ey) + ' h' + f(dir2 * dw) + ' A' + f(dw) + ' ' + f(dw) + ' 0 0 ' + (dir2 > 0 ? 1 : 0) + ' ' + f(ex) + ' ' + f(ey + dw) + '" fill="none" stroke="' + MUTED + '" stroke-width="1"/>');
+      });
+      var coch = lv.cells.filter(function (c) { return c.pk === 'entrada'; })[0] || lv.cells.filter(function (c) { return c.k === 'coch' && !c.pk; })[0];
+      if (coch && coch.pk) { var vx0 = X(coch.x + 0.3), vw = coch.w * s - 0.6 * s; o.push('<rect x="' + f(vx0) + '" y="' + f(ay - 4) + '" width="' + f(vw) + '" height="8" fill="#fff"/><line x1="' + f(vx0) + '" y1="' + f(ay) + '" x2="' + f(vx0 + vw) + '" y2="' + f(ay) + '" stroke="' + MUTED + '" stroke-dasharray="6 3"/><path d="M' + f(vx0 + vw / 2 - 5) + ' ' + f(ay + 10) + 'l5 -6l5 6M' + f(vx0 + vw / 2) + ' ' + f(ay + 4) + 'v14" fill="none" stroke="' + GOLD + '" stroke-width="2"/><text x="' + f(vx0 + vw / 2 + 10) + '" y="' + f(ay + 18) + '" font-size="9.5" font-weight="700" fill="' + GOLD + '">' + (coch.uno ? 'ENTRADA VEHICULAR' : 'ENTRADA / SALIDA VEHICULAR') + '</text>'); }
+      else if (coch) { var gx = X(coch.x + coch.w * 0.1), gw = coch.w * s * 0.8; o.push('<rect x="' + f(gx) + '" y="' + f(ay - 4) + '" width="' + f(gw) + '" height="8" fill="#fff"/><line x1="' + f(gx) + '" y1="' + f(ay) + '" x2="' + f(gx + gw) + '" y2="' + f(ay) + '" stroke="' + MUTED + '" stroke-dasharray="6 3"/>'); }
     }
     return o.join('');
   }
@@ -674,6 +831,8 @@
     var hs = [], i;
     var TA = PR.TIPOS[p.type] && PR.TIPOS[p.type].alturas;
     for (i = 0; i < p.floors; i++) hs.push(TA ? TA[i === 0 ? 0 : 1] : p.type === 'bodega' ? (i === 0 ? 9 : 3.5) : p.type === 'comercial' ? 4.5 : p.type === 'iglesia' ? (i === 0 ? 12 : 4.5) : p.type === 'hotel' ? (i === 0 ? 4.5 : 3.2) : i === 0 ? 3.2 : 3.0);
+    // Planta baja de estacionamiento: 3.00 m piso a piso (2.20 m libres bajo vigas como mínimo); el gimnasio conserva su doble altura arriba
+    if (PR.pbEstac(p)) { hs[0] = 3.0; if (p.type === 'gimnasio' && TA && hs.length > 1) hs[1] = TA[0]; }
     // Alturas reales de la ficha técnica (piso a piso): planta baja y entrepisos
     var fi = p.ficha || {};
     for (i = 0; i < hs.length; i++) { if (i === 0 && fi.alturaPB > 0) hs[i] = Math.max(2.4, Math.min(30, +fi.alturaPB)); else if (i > 0 && fi.entrepiso > 0) hs[i] = Math.max(2.4, Math.min(12, +fi.entrepiso)); }
@@ -831,5 +990,5 @@
     var rear = p.depth * 0.03, setback = p.depth - r.D - rear, surf = setback >= 5 ? Math.floor((p.front - 1) / 2.5) : 0;
     return { surface: surf };
   }
-  window.RinovaPlanos = { build: build, parkingCapacity: parkingCapacity, heights: heights, layoutLevels: layoutLevels, hasSketch: hasSketch, wallSegments: wallSegments, siteSheet: function (p, r) { return siteSheet({ p: p, r: r }); }, frame: frame, VW: VW, VH: VH, TB: TB };
+  window.RinovaPlanos = { build: build, parkingCapacity: parkingCapacity, parkingPlan: parkingPlan, parkingLevel: parkingLevel, heights: heights, layoutLevels: layoutLevels, hasSketch: hasSketch, wallSegments: wallSegments, siteSheet: function (p, r) { return siteSheet({ p: p, r: r }); }, frame: frame, VW: VW, VH: VH, TB: TB };
 })();
