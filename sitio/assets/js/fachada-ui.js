@@ -374,7 +374,7 @@
       var lec = readFacade(canvas);
       // Lectura detallada (torres, remates, cuerpos): si la construcción es monumental, la propuesta y el 3D salen de ella
       var p0 = proj(), fdLec = null; FD = FD || window.RinovaFachadaDetalle;
-      if (FD) { try { fdLec = FD.fromCanvas(canvas, { tipo: p0.type === 'iglesia' || p0.type === 'hotel' ? p0.type : null }); } catch (e) { fdLec = null; } }
+      if (FD) { try { fdLec = FD.fromCanvas(canvas, { tipo: p0.type === 'iglesia' || p0.type === 'hotel' ? p0.type : null, proyecto: p0.type }); } catch (e) { fdLec = null; } }
       // forzarFd (ficha técnica): toda fachada de referencia se desarrolla como alzado vectorial fiel a la foto, sea casa o monumento
       if (fdLec && (opts.forzarFd || FD.monumental(fdLec, p0.type))) { if (FD.pisos && p0.ficha && p0.ficha.ok && p0.floors) fdLec = FD.pisos(fdLec, p0.floors); fdLec.nombre = file.name; fdLec.on = true; p0.fd = fdLec; } else if (p0.fd && p0.fd.desdeFx) delete p0.fd;
       if (p0.fd && fdLec && p0.fd === fdLec) p0.fd.desdeFx = true;
