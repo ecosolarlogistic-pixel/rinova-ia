@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261235">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261236">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -1219,6 +1219,30 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
         <label class="fi-drop" id="fiPlDrop"><input type="file" id="fiPl" accept="image/*,application/pdf,.pdf,.heic" multiple class="sr"><span id="fiPlTxt"><b>Elegir planos o croquis</b><small>Planta baja, planta alta… puedes elegir varios</small></span></label>
         <ul class="fi-files" id="fiPlList"></ul>
         <label class="fi-chk"><input type="checkbox" id="fiNoPl"> No tengo planos: RINOVAIA propone la distribución con el programa capturado</label>
+        <!-- Sin planos: medidas del terreno donde se hará la obra (la distribución se dibuja sobre ellas) -->
+        <div class="fi-terr" id="fiTerr" hidden>
+          <div><b class="fi-sub">Medidas del terreno donde se hará la obra</b><p class="hint" style="margin:2px 0 0">Sin planos, RINOVAIA dibuja la distribución sobre el terreno real. Tómalas de las escrituras, la boleta predial o mídelas en sitio.</p></div>
+          <div class="fi-g2">
+            <div class="field"><label for="fiTForma">Forma del terreno</label><select class="input" id="fiTForma"><option value="rect">Rectangular</option><option value="irreg">Irregular (lados distintos)</option></select></div>
+            <div class="field"><label for="fiTRumbo">La fachada mira hacia</label><select class="input" id="fiTRumbo"><option value="">No sé</option><option value="0">Norte</option><option value="45">Noreste</option><option value="90">Oriente</option><option value="135">Sureste</option><option value="180">Sur</option><option value="225">Suroeste</option><option value="270">Poniente</option><option value="315">Noroeste</option></select></div>
+          </div>
+          <div class="fi-g2">
+            <div class="field"><label for="fiTFront">Frente a la calle (m)</label><input class="input num" id="fiTFront" type="number" min="8" max="120" step="0.01" required inputmode="decimal"></div>
+            <div class="field"><label for="fiTDepth" id="fiLTDepth">Fondo (m)</label><input class="input num" id="fiTDepth" type="number" min="10" max="120" step="0.01" required inputmode="decimal"></div>
+          </div>
+          <div class="fi-g2" id="fiTIrreg" hidden>
+            <div class="field"><label for="fiTDer">Fondo lado derecho (m)</label><input class="input num" id="fiTDer" type="number" min="5" max="120" step="0.01" inputmode="decimal"></div>
+            <div class="field"><label for="fiTBack">Lindero posterior (m)</label><input class="input num" id="fiTBack" type="number" min="3" max="120" step="0.01" inputmode="decimal"></div>
+          </div>
+          <div class="field"><label for="fiTSup">Superficie según escrituras (m²) · opcional</label><input class="input num" id="fiTSup" type="number" min="40" max="20000" step="0.01" inputmode="decimal"></div>
+          <div><b class="fi-sub">Restricciones del reglamento · opcional</b><p class="hint" style="margin:2px 0 0">Lo que la licencia de uso de suelo obliga a dejar libre. Vacío = sin restricción.</p></div>
+          <div class="fi-g3">
+            <div class="field"><label for="fiTRf">Al frente (m)</label><input class="input num" id="fiTRf" type="number" min="0" max="20" step="0.1" inputmode="decimal" placeholder="0"></div>
+            <div class="field"><label for="fiTRb">Al fondo (m)</label><input class="input num" id="fiTRb" type="number" min="0" max="20" step="0.1" inputmode="decimal" placeholder="0"></div>
+            <div class="field"><label for="fiTRl">A cada lado (m)</label><input class="input num" id="fiTRl" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0"></div>
+          </div>
+          <p class="hint" id="fiTArea" aria-live="polite" style="margin:0"></p>
+        </div>
       </section>
       <!-- 5 · Revisión -->
       <section class="fi-step" data-s="5" hidden>
@@ -1294,31 +1318,31 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261235"></script>
-<script src="assets/js/proyecto.js?v=20261235"></script>
-<script src="assets/js/planos.js?v=20261235"></script>
-<script src="assets/js/fachada.js?v=20261235"></script>
-<script src="assets/js/svg-multiformato.js?v=20261235"></script>
-<script src="assets/js/exportar-plano.js?v=20261235"></script>
-<script src="assets/js/geoubicacion.js?v=20261235"></script>
-<script src="assets/js/estudio.js?v=20261235"></script>
-<script src="assets/js/visor-pantalla.js?v=20261235"></script>
-<script src="assets/js/modelo-foto.js?v=20261235"></script>
-<script src="assets/js/render3d.js?v=20261235"></script>
-<script src="assets/js/fachada-ui.js?v=20261235"></script>
-<script src="assets/js/fachada-detalle.js?v=20261235"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261235"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261235"></script>
-<script src="assets/js/recorrido.js?v=20261235"></script>
-<script src="assets/js/recorrido-ui.js?v=20261235"></script>
-<script src="assets/js/espacios.js?v=20261235"></script>
-<script src="assets/js/lectura-plano.js?v=20261235"></script>
-<script src="assets/js/croquis.js?v=20261235"></script>
-<script src="assets/js/ficha.js?v=20261235"></script>
-<script src="assets/js/plataforma.js?v=20261235"></script>
+<script src="assets/js/facade.js?v=20261236"></script>
+<script src="assets/js/proyecto.js?v=20261236"></script>
+<script src="assets/js/planos.js?v=20261236"></script>
+<script src="assets/js/fachada.js?v=20261236"></script>
+<script src="assets/js/svg-multiformato.js?v=20261236"></script>
+<script src="assets/js/exportar-plano.js?v=20261236"></script>
+<script src="assets/js/geoubicacion.js?v=20261236"></script>
+<script src="assets/js/estudio.js?v=20261236"></script>
+<script src="assets/js/visor-pantalla.js?v=20261236"></script>
+<script src="assets/js/modelo-foto.js?v=20261236"></script>
+<script src="assets/js/render3d.js?v=20261236"></script>
+<script src="assets/js/fachada-ui.js?v=20261236"></script>
+<script src="assets/js/fachada-detalle.js?v=20261236"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261236"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261236"></script>
+<script src="assets/js/recorrido.js?v=20261236"></script>
+<script src="assets/js/recorrido-ui.js?v=20261236"></script>
+<script src="assets/js/espacios.js?v=20261236"></script>
+<script src="assets/js/lectura-plano.js?v=20261236"></script>
+<script src="assets/js/croquis.js?v=20261236"></script>
+<script src="assets/js/ficha.js?v=20261236"></script>
+<script src="assets/js/plataforma.js?v=20261236"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261235"></script>
-<script src="assets/js/nube.js?v=20261235"></script>
-<script src="pwa.js?v=20261235" defer></script>
+<script src="assets/js/sesion.js?v=20261236"></script>
+<script src="assets/js/nube.js?v=20261236"></script>
+<script src="pwa.js?v=20261236" defer></script>
 </body>
 </html>

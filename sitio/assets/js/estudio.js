@@ -39,6 +39,7 @@
     // Ficha técnica (datos reales del proyecto antes del primer boceto): suelo, alturas y referencias
     if (o.ficha && typeof o.ficha !== 'object') delete o.ficha;
     if (o.ficha) { ['suelo', 'alturaPB', 'entrepiso'].forEach(function (k) { var v = +o.ficha[k]; if (!(v > 0)) delete o.ficha[k]; }); }
+    if (o.ficha && o.ficha.terreno && typeof o.ficha.terreno !== 'object') delete o.ficha.terreno;
     o.energy = PR.energyOpts(o);
     return o;
   }
@@ -68,6 +69,8 @@
     // Capacidad de carga del estudio de mecánica de suelos (ficha técnica): sustituye al valor típico de la ciudad
     if (p.ficha && p.ficha.suelo > 0) city = Object.assign({}, city, { q: p.ficha.suelo, qFicha: true });
     var W = p.front * 0.92, D = p.depth * 0.82;
+    // Sin planos: el desplante cabe en el terreno medido (lindero más corto menos las restricciones del reglamento)
+    var TR = PR.terreno(p); if (TR) { W = Math.min(W, TR.W); D = Math.min(D, TR.D); }
     // El desplante se ajusta al programa: si sobra terreno, el fondo construido se reduce y el resto queda libre.
     var need = 0, flex = false;
     PR.program(p).forEach(function (lv) { var a = 0; lv.front.concat(lv.back).forEach(function (x) { if (x.flex) flex = true; else a += x.a; }); need = Math.max(need, a); });
@@ -674,7 +677,7 @@
     if (aiRes) { box.hidden = false; $('#aiStale').hidden = aiSig === sig(); $('#aiBody').innerHTML = md(aiRes.texto || ''); $('#aiMeta').textContent = aiRes.meta || ''; }
   }
   function aiSummary(r) {
-    return { proyecto: { nombre: p.name, tipo: PR.tipoNombre(p), estado: r.city.stateName, ciudad: r.city.short, latitud: r.city.lat, frente_m: p.front, fondo_m: p.depth, niveles: p.floors,
+    return { proyecto: { nombre: p.name, tipo: PR.tipoNombre(p), estado: r.city.stateName, ciudad: r.city.short, latitud: r.city.lat, frente_m: p.front, fondo_m: p.depth, medidas_terreno: (function (t) { return t ? { forma: t.irr ? 'irregular' : 'rectangular', frente_m: t.fr, fondo_izq_m: t.izq, fondo_der_m: t.der, lindero_posterior_m: t.back, superficie_m2: Math.round(t.area * 10) / 10, superficie_escrituras_m2: t.sup, restriccion_frente_m: t.rf, restriccion_fondo_m: t.rb, restriccion_lados_m: t.rl, util_m: [Math.round(t.W * 100) / 100, Math.round(t.D * 100) / 100], fachada_mira_a_grados: t.rumbo } : null; })(PR.terreno(p)), niveles: p.floors,
       recamaras: p.beds, banos: p.baths, medios_banos: p.halfBaths, estacionamiento: p.parking, unidades_por_piso: p.units, distribucion: PR.DISTRIBUCION[p.layout], pisos: PR.PISOS[p.flooring].n, acabados: r.fin.name, estilo: STYLE_NAME[p.style],
         ubicacion_exacta: p.geo ? { lat: p.geo.lat, lng: p.geo.lng, lugar: p.geo.lugar || '', fachada_mira_a_grados: p.geo.rumbo, altitud_m: p.geo.alt, clima_ultimo_anio: p.geo.clima ? { tipo: p.geo.clima.tipo, media_c: p.geo.clima.media, max_c: p.geo.clima.maxCalida, min_c: p.geo.clima.minFria, lluvia_mm: p.geo.clima.lluvia } : null, huella_mapa: p.geo.huella ? { frente_m: p.geo.huella.frente, fondo_m: p.geo.huella.fondo } : null } : null },
       resultados: { area_construida_m2: Math.round(r.area), desplante_m2: Math.round(r.footprint), costo_total_mxn: Math.round(r.total), costo_m2_mxn: Math.round(r.unit), zona_sismica: r.city.zone, coef_sismico: r.city.c, suelo_kpa: r.city.q,

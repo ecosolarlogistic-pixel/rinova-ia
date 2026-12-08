@@ -250,6 +250,15 @@
   }
   // Patio posterior: dónde queda la casa en el terreno y dónde va cada elemento del jardín.
   // x se mide desde el lindero izquierdo; y desde el muro posterior de la casa hacia el fondo del terreno.
+  /* Medidas del terreno capturadas en la ficha cuando no hay planos (p.ficha.terreno): forma, linderos,
+     superficie de escrituras, orientación y restricciones. Devuelve el área real y el rectángulo útil para desplantar. */
+  function terreno(p) {
+    var t = p && p.ficha && p.ficha.terreno; if (!t || !(p.front > 0 && p.depth > 0)) return null;
+    var irr = t.forma === 'irreg', fr = p.front, izq = p.depth, der = irr && t.der > 0 ? t.der : izq, back = irr && t.back > 0 ? t.back : fr;
+    var rf = t.rf > 0 ? t.rf : 0, rb = t.rb > 0 ? t.rb : 0, rl = t.rl > 0 ? t.rl : 0;
+    return { irr: irr, fr: fr, izq: izq, der: der, back: back, area: irr ? (fr + back) / 2 * (izq + der) / 2 : fr * izq,
+      W: Math.max(4, Math.min(fr, back) - 2 * rl), D: Math.max(5, Math.min(izq, der) - rf - rb), rf: rf, rb: rb, rl: rl, sup: t.sup > 0 ? t.sup : null, rumbo: t.rumbo != null && isFinite(t.rumbo) ? +t.rumbo : null };
+  }
   function siteYard(p, r) {
     var items = gardenItems(p), free = Math.max(0, p.depth - r.D);
     if (!items.length) return null;
@@ -471,7 +480,7 @@
      hallazgos (ok/warn/bad), tablas y recomendaciones, con una calificación por área. */
   function analyze(p, r, sheetsInfo, ctx) {
     var nf0 = ctx.nf0, nf1 = ctx.nf1, money = ctx.money, L = r.city, T = TIPOS[p.type] || TIPOS.casa;
-    var lotA = p.front * p.depth, cos = r.footprint / lotA, cus = r.area / lotA;
+    var TR0 = terreno(p), lotA = TR0 ? TR0.area : p.front * p.depth, cos = r.footprint / lotA, cus = r.area / lotA;
     var out = { score: 0, sections: [], summary: '', recs: [] };
     var scores = [];
     function sec(title, items, extra) { out.sections.push(Object.assign({ title: title, items: items }, extra || {})); }
@@ -539,6 +548,7 @@
     cItems.push(it('ok', 'Orientación recomendada: áreas sociales al sur o sureste, recámaras al oriente (sol de mañana), servicios y escaleras al poniente como colchón térmico.'));
     // Con la geoubicación: asoleamiento real de la fachada principal y clima medido del último año
     var GEO = window.RinovaGeo, gg = p.geo;
+    if (GEO && !(gg && gg.rumbo != null) && TR0 && TR0.rumbo != null) gg = Object.assign({}, gg || {}, { lat: gg && isFinite(gg.lat) ? gg.lat : L.lat, rumbo: TR0.rumbo });
     if (GEO && gg && gg.rumbo != null) {
       var ao = GEO.asoleamiento(gg.lat, gg.rumbo);
       cItems.push(it(ao.nivel === 'alto' ? 'warn' : 'ok', 'Fachada principal hacia el ' + GEO.dirName(gg.rumbo).toLowerCase() + ' (' + Math.round(gg.rumbo) + '°): ' + nf1.format(ao.dias[0].horas) + ' h de sol directo en junio, ' + nf1.format(ao.dias[1].horas) + ' h en equinoccios y ' + nf1.format(ao.dias[2].horas) + ' h en diciembre. ' + (ao.recs[0] || '')));
@@ -666,6 +676,6 @@
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
     FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout,
-    useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, deptoArea: deptoArea, minFor: minFor
+    useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, deptoArea: deptoArea, minFor: minFor
   };
 })();
