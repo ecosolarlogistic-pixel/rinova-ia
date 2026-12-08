@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261236">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261237">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -375,6 +375,9 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .energy .en-tog{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:36px}
 .energy .en-tog input{width:18px;height:18px;accent-color:var(--gold)}
 .energy .hint{margin:0}
+.es-pk{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 10px;font-size:14px}.es-pk dt{color:var(--muted,#5A6475)}.es-pk dd{margin:0;font-weight:600}
+.fi-pb-si{display:flex;gap:18px;flex-wrap:wrap}
+.fi-pb-si .fi-chk{align-items:center;cursor:pointer;min-height:36px}.fi-pb-si input{width:18px;height:18px;accent-color:var(--gold)}
 .en-card{margin-top:18px}.en-card h4{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .en-figs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
 .en-figs div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}.en-figs b{display:block;font-size:18px}.en-figs span{font-size:12px;color:var(--muted)}
@@ -756,6 +759,14 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
               <div class="field"><label for="pParking" title="Cajones de estacionamiento">Estacionamiento</label><input class="input num" id="pParking" type="number" min="0" max="400" step="1" inputmode="numeric"></div>
               <div class="field" id="fUnits" hidden><label for="pUnits" id="lUnits">Unidades por piso</label><input class="input num" id="pUnits" type="number" min="0" max="40" step="1" inputmode="numeric"></div>
             </div>
+            <fieldset class="energy" id="fPbEstac" hidden><legend>Planta baja</legend>
+              <label class="lay en-tog"><input type="checkbox" id="pPbEstac"> La planta baja es de estacionamiento</label>
+              <div class="row" id="fPbAcc" hidden>
+                <div class="field"><label for="pPbAccV" title="Lado del frente por donde entran y salen los autos">Entrada vehicular</label><select class="input" id="pPbAccV"><option value="izq">Izquierda</option><option value="centro">Centro</option><option value="der">Derecha</option></select></div>
+                <div class="field"><label for="pPbAccP" title="Lado del frente del vestíbulo, la escalera y el elevador">Entrada peatonal</label><select class="input" id="pPbAccP"><option value="izq">Izquierda</option><option value="centro">Centro</option><option value="der">Derecha</option></select></div>
+              </div>
+              <p class="hint" id="pbHint">Si la marcas, se generan solos los cajones, la circulación y la entrada vehicular según el frente y el fondo.</p>
+            </fieldset>
             <div class="field" id="fLayout"><label for="pLayout">Distribución</label>
               <select class="input" id="pLayout"><option value="abierto">Concepto abierto</option><option value="tradicional">Tradicional (espacios separados)</option><option value="rec-pb">Con recámara en planta baja</option><option value="planta-libre">Planta libre</option></select>
             </div>
@@ -1204,6 +1215,15 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
           <div class="field"><label for="fiParking">Estacionamiento</label><input class="input num" id="fiParking" type="number" min="0" max="400" step="1" inputmode="numeric"></div>
           <div class="field" id="fiFUnits"><label for="fiUnits" id="fiLUnits">Unidades por piso</label><input class="input num" id="fiUnits" type="number" min="0" max="40" step="1" inputmode="numeric"></div>
         </div>
+        <div class="fi-terr" id="fiPb" hidden>
+          <span class="fi-sub"><b>¿La primera planta (planta baja) es de estacionamiento?</b></span>
+          <div class="fi-pb-si"><label class="fi-chk"><input type="radio" name="fiPbEstac" value="si" id="fiPbSi"> Sí, planta baja de estacionamiento</label><label class="fi-chk"><input type="radio" name="fiPbEstac" value="no" id="fiPbNo"> No</label></div>
+          <div class="fi-g2" id="fiPbAcc" hidden>
+            <div class="field"><label for="fiPbAccV">Entrada vehicular</label><select class="input" id="fiPbAccV"><option value="izq">Izquierda</option><option value="centro">Centro</option><option value="der">Derecha</option></select></div>
+            <div class="field"><label for="fiPbAccP">Entrada peatonal</label><select class="input" id="fiPbAccP"><option value="izq">Izquierda</option><option value="centro">Centro</option><option value="der">Derecha</option></select></div>
+          </div>
+          <small class="hint" id="fiPbHint">Con «Sí» se dibujan solos los cajones (2.50 × 5.00 m), la circulación de 6.00 m y la entrada vehicular a partir del frente y el fondo; el resto del programa sube a los niveles de arriba.</small>
+        </div>
         <p class="hint" id="fiArea"></p>
       </section>
       <!-- 3 · Fachada de referencia -->
@@ -1318,31 +1338,31 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261236"></script>
-<script src="assets/js/proyecto.js?v=20261236"></script>
-<script src="assets/js/planos.js?v=20261236"></script>
-<script src="assets/js/fachada.js?v=20261236"></script>
-<script src="assets/js/svg-multiformato.js?v=20261236"></script>
-<script src="assets/js/exportar-plano.js?v=20261236"></script>
-<script src="assets/js/geoubicacion.js?v=20261236"></script>
-<script src="assets/js/estudio.js?v=20261236"></script>
-<script src="assets/js/visor-pantalla.js?v=20261236"></script>
-<script src="assets/js/modelo-foto.js?v=20261236"></script>
-<script src="assets/js/render3d.js?v=20261236"></script>
-<script src="assets/js/fachada-ui.js?v=20261236"></script>
-<script src="assets/js/fachada-detalle.js?v=20261236"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261236"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261236"></script>
-<script src="assets/js/recorrido.js?v=20261236"></script>
-<script src="assets/js/recorrido-ui.js?v=20261236"></script>
-<script src="assets/js/espacios.js?v=20261236"></script>
-<script src="assets/js/lectura-plano.js?v=20261236"></script>
-<script src="assets/js/croquis.js?v=20261236"></script>
-<script src="assets/js/ficha.js?v=20261236"></script>
-<script src="assets/js/plataforma.js?v=20261236"></script>
+<script src="assets/js/facade.js?v=20261237"></script>
+<script src="assets/js/proyecto.js?v=20261237"></script>
+<script src="assets/js/planos.js?v=20261237"></script>
+<script src="assets/js/fachada.js?v=20261237"></script>
+<script src="assets/js/svg-multiformato.js?v=20261237"></script>
+<script src="assets/js/exportar-plano.js?v=20261237"></script>
+<script src="assets/js/geoubicacion.js?v=20261237"></script>
+<script src="assets/js/estudio.js?v=20261237"></script>
+<script src="assets/js/visor-pantalla.js?v=20261237"></script>
+<script src="assets/js/modelo-foto.js?v=20261237"></script>
+<script src="assets/js/render3d.js?v=20261237"></script>
+<script src="assets/js/fachada-ui.js?v=20261237"></script>
+<script src="assets/js/fachada-detalle.js?v=20261237"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261237"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261237"></script>
+<script src="assets/js/recorrido.js?v=20261237"></script>
+<script src="assets/js/recorrido-ui.js?v=20261237"></script>
+<script src="assets/js/espacios.js?v=20261237"></script>
+<script src="assets/js/lectura-plano.js?v=20261237"></script>
+<script src="assets/js/croquis.js?v=20261237"></script>
+<script src="assets/js/ficha.js?v=20261237"></script>
+<script src="assets/js/plataforma.js?v=20261237"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261236"></script>
-<script src="assets/js/nube.js?v=20261236"></script>
-<script src="pwa.js?v=20261236" defer></script>
+<script src="assets/js/sesion.js?v=20261237"></script>
+<script src="assets/js/nube.js?v=20261237"></script>
+<script src="pwa.js?v=20261237" defer></script>
 </body>
 </html>

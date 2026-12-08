@@ -66,8 +66,14 @@
     $('#fiFBeds').hidden = !res; $('#fiLBeds').textContent = uni ? 'Rec. / depto' : 'Recámaras';
     $('#fiLBaths').textContent = res ? (uni ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#fiFUnits').hidden = !T.unitsLabel; if (T.unitsLabel) { $('#fiLUnits').textContent = T.unitsLabel; $('#fiUnits').max = T.unitsMax; }
+    var pbSi0 = PR.pbEstacTipo(t) && $('#fiPbSi').checked;
     var hs = PL.heights(Object.assign({}, p(), { type: t, floors: 2, ficha: null })).hs;
-    $('#fiHpb').placeholder = 'Típica: ' + hs[0] + ' m'; $('#fiHent').placeholder = 'Típica: ' + hs[1] + ' m';
+    $('#fiHpb').placeholder = 'Típica: ' + (pbSi0 ? 3 : hs[0]) + ' m'; $('#fiHent').placeholder = 'Típica: ' + hs[1] + ' m';
+    // Edificios (departamentos u oficinas) y gimnasios: ¿la planta baja es de estacionamiento? y dónde entran autos y peatones
+    var pbT = PR.pbEstacTipo(t), pbSi = pbT && $('#fiPbSi').checked;
+    $('#fiPb').hidden = !pbT; $('#fiPbAcc').hidden = !pbSi;
+    $('#fiParking').disabled = pbSi; $('#fiParking').title = pbSi ? 'Se calcula solo con la planta baja de estacionamiento' : '';
+    $('#fiParking').placeholder = pbSi ? 'Automático' : ''; if (pbSi) $('#fiParking').value = '';
     var fr = num($('#fiFront').value), fo = num($('#fiDepth').value), nv = num($('#fiFloors').value);
     $('#fiArea').textContent = fr > 0 && fo > 0 ? 'Terreno ' + E.nf1.format(fr * fo) + ' m²' + (nv > 0 ? ' · hasta ' + E.nf0.format(fr * fo * 0.75 * nv) + ' m² de construcción con desplante del 75 %' : '') : '';
   }
@@ -138,6 +144,8 @@
       else if (!(nv >= 1 && nv <= 8 && nv === Math.round(nv))) err = 'Indica de 1 a 8 niveles.';
       else if (hp && !(num(hp) >= 2.4 && num(hp) <= 30)) err = 'La altura de planta baja debe estar entre 2.40 y 30 m.';
       else if (he && !(num(he) >= 2.4 && num(he) <= 12)) err = 'La altura de entrepiso debe estar entre 2.40 y 12 m.';
+      else if (PR.pbEstacTipo(baseType()) && !$('#fiPbSi').checked && !$('#fiPbNo').checked) err = 'Indica si la planta baja es de estacionamiento.';
+      else if (PR.pbEstacTipo(baseType()) && $('#fiPbSi').checked && nv < 2) err = 'Con planta baja de estacionamiento se necesitan al menos 2 niveles: el estacionamiento y uno arriba.';
     }
     if (s === 3 && !facFile && !fotoPrevia() && !$('#fiNoFac').checked) err = 'Sube la foto de la fachada de referencia o marca que aún no la tienes.';
     if (s === 4 && !plFiles.length && !planosPrevios() && !$('#fiNoPl').checked) err = 'Sube los planos o croquis de referencia o marca que no los tienes.';
@@ -166,6 +174,7 @@
       ['Terreno', E.nf1.format(num($('#fiFront').value)) + ' × ' + E.nf1.format(num($('#fiDepth').value)) + ' m'],
       null,
       ['Niveles y alturas', nv + (nv === 1 ? ' nivel' : ' niveles') + ' · PB ' + (hp > 0 ? hp + ' m' : '<span class="est">típica</span>') + (nv > 1 ? ' · entrepiso ' + (he > 0 ? he + ' m' : '<span class="est">típico</span>') : '')],
+      PR.pbEstacTipo(baseType()) ? ['Planta baja', $('#fiPbSi').checked ? 'Estacionamiento · entrada vehicular a la ' + PR.LADOS[$('#fiPbAccV').value].toLowerCase() + ' · entrada peatonal a la ' + PR.LADOS[$('#fiPbAccP').value].toLowerCase() : 'Sin estacionamiento (programa normal)'] : null,
       ['Fachada', facFile ? 'Foto: ' + esc(facFile.name) + ' → alzado vectorial' : $('#fiNoFac').checked ? 'Propuesta nueva · estilo ' + esc($('#fiStyle').options[$('#fiStyle').selectedIndex].text.toLowerCase()) : fotoPrevia() ? 'Foto actual del proyecto → alzado vectorial' : '—'],
       ['Planos', plFiles.length ? plFiles.length + (plFiles.length === 1 ? ' archivo' : ' archivos') + ' · sus cotas mandan' : planosPrevios() ? 'Planos ya leídos (' + planosPrevios() + ' niveles)' : $('#fiNoPl').checked ? 'Distribución propuesta por RINOVAIA con el programa' : '—']
     ];
@@ -187,6 +196,7 @@
     $('#fiFront').value = q.front; $('#fiDepth').value = q.depth; $('#fiFloors').value = q.floors;
     $('#fiHpb').value = F.alturaPB || ''; $('#fiHent').value = F.entrepiso || '';
     $('#fiBeds').value = q.beds; $('#fiBaths').value = q.baths; $('#fiHalf').value = q.halfBaths; $('#fiParking').value = q.parking; $('#fiUnits').value = q.units;
+    $('#fiPbSi').checked = q.pbEstac === true; $('#fiPbNo').checked = q.pbEstac === false; $('#fiPbAccV').value = q.pbAccV || 'der'; $('#fiPbAccP').value = q.pbAccP || 'izq';
     $('#fiNoFac').checked = F.fachada === 'sin'; $('#fiStyle').value = F.estilo || q.style; $('#fiNoPl').checked = F.planos === 'sin';
     $('#fiFac').value = ''; $('#fiPl').value = '';
     var TT = F.terreno || {}, rb0 = TT.rumbo != null ? TT.rumbo : q.geo && q.geo.rumbo != null ? Math.round(q.geo.rumbo / 45) % 8 * 45 : '';
@@ -223,6 +233,7 @@
   $('#fiTypeName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fiAddType(); } });
   $('#fiTypeCancel').addEventListener('click', function () { $('#fiTypeNew').hidden = true; $('#fiType').value = prevType; progUI(); });
   ['#fiFront', '#fiDepth', '#fiFloors'].forEach(function (s) { $(s).addEventListener('input', progUI); });
+  ['#fiPbSi', '#fiPbNo'].forEach(function (s) { $(s).addEventListener('change', function () { $('#fiErr').textContent = ''; progUI(); }); });
   $('#fiState').addEventListener('change', function () { fillCities($('#fiState').value); locHint(); });
   $('#fiCity').addEventListener('change', locHint); $('#fiSuelo').addEventListener('input', locHint);
   $('#fiGeo').addEventListener('click', function () { var b = $('#pGeoBtn'); if (b) b.click(); });
@@ -248,6 +259,10 @@
     setField('#pCity', $('#fiCity').value, 'change');
     setField('#pFront', num($('#fiFront').value)); setField('#pDepth', num($('#fiDepth').value)); setField('#pFloors', num($('#fiFloors').value));
     [['#pBeds', '#fiBeds'], ['#pBaths', '#fiBaths'], ['#pHalf', '#fiHalf'], ['#pParking', '#fiParking'], ['#pUnits', '#fiUnits']].forEach(function (k) { if (!$(k[1]).closest('[hidden]')) setField(k[0], num($(k[1]).value)); });
+    if (PR.pbEstacTipo(baseType())) {
+      setField('#pPbAccV', $('#fiPbAccV').value, 'change'); setField('#pPbAccP', $('#fiPbAccP').value, 'change');
+      var pc = $('#pPbEstac'); pc.checked = $('#fiPbSi').checked; pc.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     var q = p(), noFac = $('#fiNoFac').checked;
     var TV = !plFiles.length && $('#fiNoPl').checked ? terrVals() : null, pos = function (v) { return v > 0 ? Math.round(v * 100) / 100 : null; };
     var terr = TV ? { forma: TV.forma, der: TV.forma === 'irreg' ? pos(TV.der) : null, back: TV.forma === 'irreg' ? pos(TV.back) : null, sup: pos(TV.sup), rumbo: TV.rumbo, rf: pos(TV.rf), rb: pos(TV.rb), rl: pos(TV.rl) } : null;

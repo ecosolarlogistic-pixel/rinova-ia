@@ -293,6 +293,8 @@
     M.mirror = std({ color: '#D8DCDF', metalness: 1, roughness: 0.03 }, 2.6);
     M.screen = phys({ color: '#07080A', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
     M.carPaint = phys({ color: '#9AA2AE', metalness: 0.6, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06 }, 2);
+    M.carPaints = [M.carPaint].concat(['#1F2A44', '#F1F1EE', '#7A1E22', '#2B2D30', '#B9BDC2'].map(function (c) { return phys({ color: c, metalness: 0.55, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06 }, 2); }));
+    M.lineWhite = std({ color: '#F3F2EC', roughness: 0.7 }); M.lineYellow = std({ color: '#E2C21B', roughness: 0.6 }); M.pcdBlue = std({ color: '#2F5FA8', roughness: 0.7 });
     M.rubber = std({ color: '#151515', roughness: 0.9 });
     // Equipamiento por uso (gimnasio, aulas, clínica, templo)
     M.gymFloor = std({ color: '#26282B', map: cn.map, roughness: 0.92 });
@@ -723,9 +725,9 @@
       }
       return g;
     };
-    F.car = function () {
+    F.car = function (paint) {
       var g = grp();
-      rbox(g, 1.82, 0.62, 4.5, 0.26, M.carPaint, 0, 0.3, 2.25);
+      rbox(g, 1.82, 0.62, 4.5, 0.26, paint || M.carPaint, 0, 0.3, 2.25);
       rbox(g, 1.6, 0.5, 2.4, 0.22, M.glassDark, 0, 0.82, 2.45);
       [[-1, 0.8], [1, 0.8], [-1, 3.7], [1, 3.7]].forEach(function (p) { cyl(g, 0.34, 0.34, 0.24, M.rubber, p[0] * 0.8, 0.34, p[1], 24, { rz: Math.PI / 2 }); cyl(g, 0.21, 0.21, 0.25, M.steel, p[0] * 0.8, 0.34, p[1], 16, { rz: Math.PI / 2 }); });
       box(g, 1.5, 0.05, 0.02, M.led, 0, 0.72, 4.5, { noShadow: true }); box(g, 1.6, 0.06, 0.02, M.tail, 0, 0.78, 0.0, { noShadow: true });
@@ -769,7 +771,7 @@
       var rooms = [], id = 0;
       lv.cells.forEach(function (c) {
         if (c.sub && c.sub.length) c.sub.forEach(function (s) { rooms.push({ id: id++, n: niceName(s.n), unit: c.n, k: s.k, x: s.x, y: s.y, w: s.w, h: s.h, use: s.use, fx: s.fx }); });
-        else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk, ptype: type });
+        else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk, ptype: type, pk: c.pk, slots: c.slots, axis: c.axis, face: c.face, dir: c.dir, uno: c.uno });
       });
       rooms.forEach(function (r) { r.ext = r.k === 'ext'; r.area = r.w * r.h; r.label = r.unit ? r.unit + ' · ' + r.n : r.n; });
       return { index: li, rooms: rooms, removed: lv.removed || [], H: hs[li], Hc: Math.max(2.4, hs[li] - (type === 'bodega' && li === 0 ? 0.6 : 0.28)), base: hs.slice(0, li).reduce(function (a, b) { return a + b; }, 0) };
@@ -882,7 +884,7 @@
       if (en) { var ew = Math.min(1.2, shared(en) - 0.3), em = (en.lo + en.hi) / 2; en.open.push({ lo: em - ew / 2, hi: em + ew / 2, y0: 0, y1: 2.4, kind: 'entry' }); L.entry = en; }
     }
     // Portón de cochera hacia la calle
-    rooms.filter(function (R) { return R.k === 'coch'; }).forEach(function (R) {
+    rooms.filter(function (R) { return R.k === 'coch' && (!R.pk || R.pk === 'entrada'); }).forEach(function (R) {
       var e = edges.filter(function (e) { return (e.A === R || e.B === R) && !isInt(other(e, R)) && e.axis === 'x' && Math.abs(e.c - (R.y + R.h)) < 0.03 && !e.open.length; }).sort(function (a, b) { return shared(b) - shared(a); })[0];
       if (!e) return; var w = Math.min(shared(e) - 0.6, (R.cars || 1) * 2.8), m = (e.lo + e.hi) / 2; if (w < 2.2) return;
       e.open.push({ lo: m - w / 2, hi: m + w / 2, y0: 0, y1: 2.4, kind: 'gdoor' });
@@ -1749,6 +1751,7 @@
       var roomOcc = []; function zone(rc) { var z = Zone(R, rc, zoneSides(R, sides, rc), roomOcc); z.g = grp2; z.H = Hc; return z; }
       if (R.outer) return;
       if (R.ext) return outdoorZone(zone(rect), seed);
+      if (R.pk) return parkingZone(R, grp2, seed);
       if (R.w < 0.9 || R.h < 0.9) return;
       if (/Sala · comedor|Estancia · comedor · cocina/.test(n) || (n === 'Estancia' && R.unit)) {
         var horiz = R.w >= R.h, Lx = horiz ? R.w : R.h, kit = /cocina/i.test(n) || (n === 'Estancia' && R.unit), parts = kit ? [0.3, 0.27, 0.43] : [0.42, 0.58];
@@ -1973,6 +1976,41 @@
       z.decorate(0, seed);
     }
     function upperShelves(w) { var g = new T.Group(); K.box(g, w, 0.02, 0.3, M.oak, 0, 0, 0.15); K.box(g, w, 0.02, 0.3, M.oak, 0, 0.4, 0.15); [0, 0.42].forEach(function (y) { for (var x = -w / 2 + 0.15; x < w / 2 - 0.1; x += 0.28) K.rbox(g, 0.24, 0.18, 0.26, 0.02, M.linen, x, y + 0.02, 0.15); }); return g; }
+    /* Planta baja de estacionamiento: rayas de cajones, cajón PCD azul, autos de frente al muro y flechas de circulación */
+    function parkingZone(R, g, seed) {
+      var rnd = RNG(seed + 7), ln = function (w, d, x, z, m) { K.box(g, w, 0.012, d, m || M.lineWhite, x, 0.006, z, { noShadow: true }); };
+      if (R.pk === 'cajones') {
+        var ax = R.axis === 'x', depth = ax ? R.h : R.w;
+        R.slots.forEach(function (q) {
+          var a0 = (ax ? R.x : R.y) + q.a0, a1 = (ax ? R.x : R.y) + q.a1, am = (a0 + a1) / 2, cx = ax ? am : R.x + R.w / 2, cz = ax ? R.y + R.h / 2 : am;
+          [a0, a1].forEach(function (a) { if (ax) ln(0.1, depth * 0.94, a, cz); else ln(depth * 0.94, 0.1, cx, a); });
+          if (q.pcd) {
+            if (ax) K.box(g, a1 - a0 - 1.3 - 0.1, 0.01, depth * 0.9, M.pcdBlue, a0 + (a1 - a0 - 1.3) / 2, 0.004, cz, { noShadow: true });
+            else K.box(g, depth * 0.9, 0.01, a1 - a0 - 1.3 - 0.1, M.pcdBlue, cx, 0.004, a0 + (a1 - a0 - 1.3) / 2, { noShadow: true });
+            for (var t = 0.3; t < depth - 0.3; t += 0.6) { if (ax) ln(1.1, 0.12, a1 - 0.65, (ax ? R.y : R.x) + t); else ln(0.12, 1.1, R.x + t, a1 - 0.65); }
+            return;
+          }
+          if (rnd() > 0.72) return; // algunos cajones vacíos
+          var car = F.car(M.carPaints[Math.floor(rnd() * M.carPaints.length)]), RYc = { N: 0, S: Math.PI, W: Math.PI / 2, E: -Math.PI / 2 }, sd = R.face || 'E';
+          car.position.set(cx, 0, cz); car.rotation.y = RYc[sd]; car.translateZ(-2.25 + (rnd() - 0.5) * 0.3); g.add(car);
+          var hw = ax ? 0.95 : 2.3, hd = ax ? 2.3 : 0.95; blockers.push({ x0: cx - hw, z0: cz - hd, x1: cx + hw, z1: cz + hd });
+        });
+        return;
+      }
+      // circulación y entrada: eje punteado amarillo y flechas en el sentido de circulación
+      var hz = R.dir === 'x', L = hz ? R.w : R.h, mx = R.x + R.w / 2, mz = R.y + R.h / 2;
+      for (var u = 0.6; u < L - 0.6; u += 1.6) { if (hz) ln(0.9, 0.12, R.x + u + 0.45, mz, M.lineYellow); else ln(0.12, 0.9, mx, R.y + u + 0.45, M.lineYellow); }
+      function arrow(x, z, dx, dz) {
+        var a = new T.Group(); K.box(a, 0.18, 0.012, 1.2, M.lineWhite, 0, 0.006, 0, { noShadow: true });
+        [-1, 1].forEach(function (sg) { var b = new T.Group(); K.box(b, 0.16, 0.012, 0.7, M.lineWhite, 0, 0.006, 0.35, { noShadow: true }); b.rotation.y = sg * 0.6; b.position.set(0, 0, -0.6); a.add(b); });
+        a.position.set(x, 0, z); a.rotation.y = Math.atan2(dx, dz) + Math.PI; g.add(a);
+      }
+      var side = (hz ? R.h : R.w) > 4.5 ? 1.4 : 0;
+      for (var v = 2.5; v < L - 1.5; v += 7) {
+        if (hz) { arrow(R.x + v, mz - side, 1, 0); if (side) arrow(R.x + v, mz + side, -1, 0); }
+        else { arrow(mx + side, R.y + v, 0, 1); if (side) arrow(mx - side, R.y + v, 0, -1); }
+      }
+    }
     function garage(z, seed, cars) {
       var s = z.w >= z.d ? 'S' : 'E', horiz = s === 'S' || s === 'N', across = z.len(s), n = Math.max(1, Math.min(cars, Math.floor(across / 2.6), 4));
       for (var i = 0; i < n; i++) { var u = -across / 2 + across * (i + 0.5) / n; var cv = Math.max(0.02, (z.depth(s) - 4.5) / 2); if (!z.put(s, u, cv, 1.82, 4.5, F.car(), { solid: true })) z.put(s, u, cv, 1.82, 4.5, F.car(), { solid: true, force: true }); }
