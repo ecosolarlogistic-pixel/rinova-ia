@@ -74,6 +74,7 @@
     // El desplante se ajusta al programa: si sobra terreno, el fondo construido se reduce y el resto queda libre.
     var need = 0, flex = false;
     PR.program(p).forEach(function (lv) { var a = 0; lv.front.concat(lv.back).forEach(function (x) { if (x.flex) flex = true; else a += x.a; }); need = Math.max(need, a); });
+    if (PR.pbEstac(p)) flex = true; // el estacionamiento ocupa todo el desplante disponible
     if (!flex && need) D = Math.min(D, Math.max(7, need * 1.2 / W));
     // Con un croquis o plano leído, el desplante es exactamente el del dibujo (sus cotas mandan).
     var sk = PL.hasSketch(p);
@@ -82,6 +83,9 @@
     var gNeed = sk ? 0 : PR.gardenNeed(p);
     if (gNeed) { var Dg = p.depth - Math.min(3, p.depth * 0.15) - gNeed - 0.4; if (Dg < D) D = Math.max(Dg, Math.min(D, need * 1.05 / W), 6); }
     var surf = PL.parkingCapacity(p, { D: D }).surface;
+    // Planta baja de estacionamiento: los cajones se generan solos con el frente y el fondo construidos
+    var pbPark = !sk && PR.pbEstac(p) ? PL.parkingPlan(p, W, D) : null;
+    if (pbPark && pbPark.ok) p.parking = pbPark.cars + surf;
     var footprint = W * D, area = footprint * p.floors;
     var L = W / p.bays;                       // claro en fachada
     var rows = Math.max(2, Math.round(D / 5.5));
@@ -190,7 +194,7 @@
 
     return { city: city, fin: fin, W: W, D: D, L: L, Ly: Ly, rows: rows, footprint: footprint, area: area, Wu: Wu, CV: CV, V: V,
       elements: elements, worst: worst, beam: beam, col: col, circ: circ, kw: kw, kwd: kwd, tri: tri, main: main, unit: unit, total: total, parts: parts, drift: drift,
-      type: T, parkSurface: surf, amen: amen, energy: energy, yard: PR.siteYard(p, { W: W, D: D }), parkFit: surf + (p.type === 'casa' ? Math.min(p.parking, 3) : p.type === 'deptos' && p.floors > 1 ? Math.floor(W * D * 0.55 / 25) : 0) };
+      type: T, parkSurface: surf, pbPark: pbPark, amen: amen, energy: energy, yard: PR.siteYard(p, { W: W, D: D }), parkFit: pbPark && pbPark.ok ? surf + pbPark.cars : surf + (p.type === 'casa' ? Math.min(p.parking, 3) : p.type === 'deptos' && p.floors > 1 ? Math.floor(W * D * 0.55 / 25) : 0) };
   }
   function pick(list, capFn, dem) {
     for (var i = 0; i < list.length; i++) { var cap = capFn(list[i]); if (dem / cap <= 0.82) return { s: list[i], cap: cap }; }
@@ -363,7 +367,7 @@
     var chip = $('#tabStructChip'); chip.className = 'chip ' + st; chip.textContent = st === 'bad' ? 'Revisar' : 'OK';
     $('#kElec').textContent = r.circ.length + ' circuitos';
     $('#kElecS').textContent = (r.tri ? 'Trifásica' : 'Bifásica') + ' · principal ' + r.main + ' A';
-    energyHint(r);
+    energyHint(r); pbHint(r);
     renderFacade(r); renderVariants(r); renderStructure(r);
     buildPlans(r); renderPlan(); renderUnifilar(r); renderCosts(r); renderAnalysis(r);
     save();
@@ -415,10 +419,26 @@
     var T = PR.TIPOS[p.type], res = p.type === 'casa' || p.type === 'deptos' || !!T.res, uni = p.type === 'deptos' || !!T.porUnidad;
     $('#fUnits').hidden = !T.unitsLabel; if (T.unitsLabel) { $('#lUnits').textContent = T.unitsLabel; $('#pUnits').max = T.unitsMax; }
     $('#fBeds').hidden = !res; $('#fLayout').hidden = !res;
+    pbUI();
     $('#lBaths').textContent = res ? (uni ? 'Baños / depto' : 'Baños') : 'Sanitarios';
     $('#lHalf').textContent = 'Medios baños';
     $('#lBeds').textContent = uni ? 'Rec. / depto' : 'Recámaras';
     var locs = PR.loc(p.state, p.city), gl = p.geo && isFinite(p.geo.lat); $('#locHint').textContent = 'Zona sísmica ' + locs.zone.toLowerCase() + ' · suelo ' + (p.ficha && p.ficha.suelo > 0 ? p.ficha.suelo + ' kPa (estudio)' : '~' + locs.q + ' kPa') + ' · lat. ' + (gl ? p.geo.lat.toFixed(4) + '° (exacta)' : locs.lat.toFixed(2) + '°');
+  }
+  function pbUI() {
+    var ok = PR.pbEstacTipo(p.type), on = ok && !!p.pbEstac;
+    $('#fPbEstac').hidden = !ok; $('#pPbEstac').checked = on; $('#fPbAcc').hidden = !on;
+    $('#pPbAccV').value = p.pbAccV || 'der'; $('#pPbAccP').value = p.pbAccP || 'izq';
+    $('#pParking').disabled = on; $('#pParking').title = on ? 'Se calcula solo con la planta baja de estacionamiento' : 'Cajones de estacionamiento';
+  }
+  function pbHint(r) {
+    var el = $('#pbHint'); if (!el) return;
+    var k = r.pbPark;
+    if (!PR.pbEstacTipo(p.type) || !p.pbEstac) { el.textContent = 'Si la marcas, se generan solos los cajones, la circulación y la entrada vehicular según el frente y el fondo.'; return; }
+    if (PL.hasSketch(p)) { el.textContent = 'Con planos subidos, la planta baja se dibuja como en tus planos.'; return; }
+    if (!k || !k.ok) { el.textContent = k ? k.msg : ''; return; }
+    el.textContent = k.cars + ' cajones en planta baja' + (k.pcd ? ' (1 PCD)' : '') + (r.parkSurface ? ' + ' + r.parkSurface + ' al frente del terreno' : '') + ' · ' + (k.entrada && k.entrada.uno ? 'pasillo de un sentido' : k.aisles + (k.aisles > 1 ? ' pasillos' : ' pasillo') + ' de 6.00 m') + ' · ' + (p.type === 'gimnasio' ? 'el gimnasio empieza' : p.type === 'deptos' ? 'los departamentos empiezan' : 'las oficinas empiezan') + ' en el nivel 1.';
+    $('#pParking').value = p.parking;
   }
   function energyUI() {
     var e = PR.energyOpts(p);
@@ -474,6 +494,9 @@
     ['#pBattery', 'change', function (e) { p.energy = Object.assign({}, p.energy, { battery: e.target.value }); energyUI(); }],
     ['#pChargers', 'input', function (e) { p.energy = Object.assign({}, p.energy, { chargers: clamp(e.target.value, 0, 40, 0) | 0 }); }],
     ['#pFlooring', 'change', function (e) { p.flooring = e.target.value; }],
+    ['#pPbEstac', 'change', function (e) { p.pbEstac = e.target.checked; if (p.pbEstac && p.floors < 2) p.floors = 2; syncForm(); }],
+    ['#pPbAccV', 'change', function (e) { p.pbAccV = e.target.value; }],
+    ['#pPbAccP', 'change', function (e) { p.pbAccP = e.target.value; }],
     ['#pState', 'change', function (e) { p.state = e.target.value; fillCities(); p.city = PR.ESTADOS[p.state].cities[0].id; $('#pCity').value = p.city; typeUI(); }],
     ['#pFinish', 'change', function (e) { p.finish = e.target.value; }],
     ['#pCity', 'change', function (e) { p.city = e.target.value; typeUI(); }],
@@ -644,7 +667,7 @@
 
   /* ---------- Análisis experto ---------- */
   var aiRes = null, aiSig = '';
-  function sig() { return JSON.stringify([p.energy, p.type, p.state, p.city, p.front, p.depth, p.floors, p.beds, p.baths, p.halfBaths, p.parking, p.layout, p.flooring, p.units, p.finish, p.style, p.bays, p.rooms, p.extra, p.garden, p.walls]); }
+  function sig() { return JSON.stringify([p.energy, p.type, p.state, p.city, p.front, p.depth, p.floors, p.beds, p.baths, p.halfBaths, p.parking, p.layout, p.flooring, p.units, p.finish, p.style, p.bays, p.rooms, p.extra, p.garden, p.walls, p.pbEstac, p.pbAccV, p.pbAccP]); }
   var ST_ICON = { ok: '✓', warn: '!', bad: '×' };
   function md(t) {
     var html = [], list = false;

@@ -218,7 +218,17 @@
   }
   function isAdded(id) { return p().extra.some(function (x) { return x.id === id; }); }
 
+  // Planta baja de estacionamiento: resumen de lo generado y accesos (se cambian en el formulario)
+  function parkingSide() {
+    var k = E.result().pbPark, q = p(); if (!k) return '';
+    if (!k.ok) return '<p class="note">' + esc(k.msg) + '</p>';
+    var L = PR.LADOS, rows = [['Cajones', k.cars + ' de 2.50 × 5.00 m' + (k.pcd ? ' · ' + k.pcd + ' PCD de 3.80 m' : '')], ['Circulación', k.entrada && k.entrada.uno ? 'Un sentido' : (k.aisles > 1 ? k.aisles + ' pasillos de 6.00 m unidos al fondo' : 'Pasillo de 6.00 m, doble sentido')],
+      ['Entrada vehicular', L[q.pbAccV || 'der']], ['Entrada peatonal', L[q.pbAccP || 'izq'] + ' · vestíbulo, escalera y elevador']];
+    return '<div class="es-ttl"><h4>Estacionamiento · Planta baja</h4><small>generado</small></div><dl class="es-pk">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+      '<p class="hint">Los cajones se acomodan solos con el frente y el fondo. Cambia el lado de cada entrada en «Planta baja» del formulario.</p>';
+  }
   function levelSide() {
+    if (lvl === 0 && PR.pbEstac(p()) && !PL.hasSketch(p())) return parkingSide();
     if (!editable()) return '<p class="note">La configuración por espacio está disponible para casas y departamentos. En ' + esc(PR.TIPOS[p().type].n.toLowerCase()) + ' los espacios se reparten con locales, andenes y circulaciones.</p>';
     var list = roomsOf(lvl), dep = p().type === 'deptos';
     var h = '<div class="es-ttl"><h4>' + (dep ? 'Departamento tipo' : 'Espacios · ' + lvName(lvl)) + '</h4><small>' + list.length + ' espacios</small></div>';

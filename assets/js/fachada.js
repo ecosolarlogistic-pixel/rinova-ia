@@ -281,7 +281,27 @@
   function lotOf(p, r, D) { var y = global.RinovaProyecto && global.RinovaProyecto.siteYard && global.RinovaProyecto.siteYard(p, r); return { W: p.front, D: p.depth, setback: y ? Math.max(1, y.front) : Math.max(1.5, (p.depth - D) * 0.7) }; }
 
   /* ---------- Especificación geométrica (metros, origen en esquina inferior izquierda del frente) ---------- */
+  /* Planta baja de estacionamiento: la fachada de planta baja se rehace con la planta generada (RinovaPlanos.parkingPlan):
+     portón en la entrada vehicular, puerta en el vestíbulo del acceso peatonal y ventilación alta corrida sobre los cajones. */
   function spec(p, r, fx) {
+    var s = spec0(p, r, fx);
+    var PRj = global.RinovaProyecto;
+    if (!PRj || !PRj.pbEstac || !PRj.pbEstac(p) || !PL.parkingPlan || (PL.hasSketch && PL.hasSketch(p))) return s;
+    var pk = PL.parkingPlan(p, s.W, r.D);
+    if (!pk.ok || !pk.entrada || !pk.peatonal) return s;
+    var gH = s.levels[0].h, ops = s.ops.filter(function (o) { return o.lvl !== 0; });
+    var ew = Math.min(pk.entrada.x1 - pk.entrada.x0 - 0.5, pk.entrada.uno ? 3.2 : 5.6);
+    var garage = { x: r1((pk.entrada.x0 + pk.entrada.x1 - ew) / 2), w: r1(ew), y: 0, h: r1(Math.min(2.5, gH - 0.35)), lvl: 0, kind: 'garage' };
+    var dw = Math.min(pk.peatonal.x1 - pk.peatonal.x0 - 0.8, 1.8);
+    var door = { x: r1((pk.peatonal.x0 + pk.peatonal.x1 - dw) / 2), w: r1(dw), y: 0, h: r1(Math.min(2.45, gH - 0.4)), lvl: 0, kind: 'door', bay: 0 };
+    ops.push(garage, door);
+    // ventilación natural alta (celosía) en el resto del frente, separada del portón y de la puerta
+    var busy = [[garage.x - 0.5, garage.x + garage.w + 0.5], [door.x - 0.6, door.x + door.w + 0.6]].sort(function (a, b) { return a[0] - b[0]; }), x = 0.4;
+    busy.concat([[s.W - 0.4, s.W]]).forEach(function (b) { if (b[0] - x >= 1.2) ops.push({ x: r1(x), w: r1(b[0] - x), y: r1(gH - 1.0), h: 0.6, lvl: 0, kind: 'win', strip: true }); x = Math.max(x, b[1]); });
+    return Object.assign({}, s, { ops: ops, door: door, porch: null, steps: null, pbEstac: true,
+      volado: s.volado ? Object.assign({}, s.volado, { x: r1(Math.max(-0.1, door.x - 0.9)), w: r1(door.w + 1.8) }) : s.volado });
+  }
+  function spec0(p, r, fx) {
     fx = normalize(fx, p);
     if (fx.estilo === 'referencia' && fx.ref) return specRef(p, r, fx);
     var E = ESTILOS[fx.estilo], hs = PL.heights(p).hs.slice(), W = r.W, D = r.D, bays = p.bays, bw = W / bays;
