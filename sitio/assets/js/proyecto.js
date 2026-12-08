@@ -280,7 +280,27 @@
     return { list: list, total: list.reduce(function (s, x) { return s + x.v; }, 0), circ: kw };
   }
 
+  /* Planta baja de estacionamiento (edificios de departamentos u oficinas y gimnasios): la ficha pregunta si la
+     primera planta es de estacionamiento; si sí, ese nivel se genera con cajones, circulación vehicular, entrada
+     vehicular y acceso peatonal (RinovaPlanos.parkingPlan) y el programa del edificio queda en los niveles de arriba.
+     p.pbEstac = true · p.pbAccV / p.pbAccP = 'izq' | 'centro' | 'der' (entrada vehicular y peatonal sobre el frente). */
+  var PB_ESTAC_TIPOS = ['deptos', 'oficinas', 'gimnasio'];
+  function pbEstacTipo(t) { return PB_ESTAC_TIPOS.indexOf(t) > -1; }
+  function pbEstac(p) { return !!(p && p.pbEstac && pbEstacTipo(p.type) && (p.floors | 0) >= 2); }
+  var LADOS = { izq: 'Izquierda', centro: 'Centro', der: 'Derecha' };
   function program(p) {
+    if (pbEstac(p)) {
+      var pk = { front: [], back: [], note: 'Estacionamiento en planta baja', parking: true }, up;
+      if (p.type === 'gimnasio') {
+        // el gimnasio completo sube un nivel: recepción, pesas, cardio y vestidores quedan en el primer nivel
+        up = program(Object.assign({}, p, { floors: Math.max(1, (p.floors | 0) - 1), pbEstac: false }));
+        if (!up[0].front.concat(up[0].back).some(function (x) { return /^Escalera/.test(x.n); })) up[0].back.push(R('Escalera', 10, 'circ'));
+        return [pk].concat(up);
+      }
+      up = program(Object.assign({}, p, { pbEstac: false }));
+      up[0] = pk; // vestíbulo, escalera y servicios se dibujan dentro del estacionamiento
+      return up;
+    }
     var F = Math.max(1, p.floors), lv = [], i, t = p.type || 'casa';
     var beds = Math.max(0, p.beds | 0), baths = Math.max(0, p.baths | 0), half = Math.max(0, p.halfBaths | 0), park = Math.max(0, p.parking | 0);
     var units = Math.max(1, p.units | 0);
@@ -537,7 +557,8 @@
     nItems.push(it(cus <= 3 ? 'ok' : 'warn', 'CUS (construcción / terreno) de ' + nf1.format(cus) + ' veces el terreno, con ' + nf0.format(r.area) + ' m² en ' + p.floors + ' niveles.'));
     nItems.push(it(1 - cos >= 0.2 ? 'ok' : 'warn', 'Área libre de ' + nf0.format((1 - cos) * 100) + ' %. Se recomienda al menos 20 % para absorción de agua pluvial (o pozos de absorción).'));
     nItems.push(it(p.parking >= reqP ? 'ok' : 'bad', 'Estacionamiento: ' + p.parking + ' cajón(es) propuestos contra ' + reqP + ' requeridos como referencia para ' + T.n.toLowerCase() + ' de ' + nf0.format(r.area) + ' m².' + (p.parking < reqP ? ' Es la causa más común de rechazo de licencia.' : '')));
-    if (r.parkFit != null && r.parkFit < p.parking && p.type !== 'casa') nItems.push(it('warn', 'En el terreno caben unos ' + r.parkFit + ' cajones en superficie; los demás requieren sótano, semisótano o estacionamiento en planta baja.'));
+    if (r.pbPark) nItems.push(r.pbPark.ok ? it('ok', 'Planta baja de estacionamiento: ' + r.pbPark.cars + ' cajones de 2.50 × 5.00 m' + (r.pbPark.pcd ? ' (' + r.pbPark.pcd + ' para personas con discapacidad, 3.80 m)' : '') + ', ' + (r.pbPark.entrada && r.pbPark.entrada.uno ? 'pasillo de un sentido de ' + (r.pbPark.entrada.x1 - r.pbPark.entrada.x0).toFixed(1) + ' m' : 'pasillo de circulación de 6.00 m') + ', entrada vehicular a la ' + (LADOS[p.pbAccV || 'der'] || '').toLowerCase() + ' y acceso peatonal a la ' + (LADOS[p.pbAccP || 'izq'] || '').toLowerCase() + ' del frente.') : it('warn', r.pbPark.msg));
+    else if (r.parkFit != null && r.parkFit < p.parking && p.type !== 'casa') nItems.push(it('warn', 'En el terreno caben unos ' + r.parkFit + ' cajones en superficie; los demás requieren sótano, semisótano o estacionamiento en planta baja.'));
     if (p.floors * 3.1 > 15 && p.type === 'casa') nItems.push(it('warn', 'La altura total (~' + nf0.format(p.floors * 3.1) + ' m) puede rebasar el máximo de muchas zonas habitacionales unifamiliares.'));
     scores.push(100 - nItems.filter(function (x) { return x.st === 'warn'; }).length * 8 - nItems.filter(function (x) { return x.st === 'bad'; }).length * 18);
     sec('Normativa urbana (preliminar)', nItems);
@@ -676,6 +697,6 @@
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
     FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout,
-    useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, deptoArea: deptoArea, minFor: minFor
+    useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, pbEstac: pbEstac, pbEstacTipo: pbEstacTipo, LADOS: LADOS, deptoArea: deptoArea, minFor: minFor
   };
 })();
