@@ -557,12 +557,17 @@
   /* ---------- Conjunto ---------- */
   function siteSheet(ctx) {
     var p = ctx.p, r = ctx.r, o = [];
-    var areaW = VW - 260, areaH = VH - TB - 150, s = Math.min(areaW / p.front, areaH / p.depth);
-    var LW = p.front * s, LD = p.depth * s, x0 = 130 + (areaW - LW) / 2, y0 = 60 + (areaH - LD) / 2;
+    // Terreno medido en la ficha (sin planos): linderos reales, forma irregular y restricciones del reglamento
+    var TR = PR.terreno && !hasSketch(p) ? PR.terreno(p) : null;
+    var Bw = TR ? Math.max(TR.fr, TR.back) : p.front, Dm = TR ? Math.max(TR.izq, TR.der) : p.depth, Dn = TR ? Math.min(TR.izq, TR.der) : p.depth;
+    var areaW = VW - 260, areaH = VH - TB - 150, s = Math.min(areaW / Bw, areaH / Dm);
+    var LW = Bw * s, LD = Dm * s, x0 = 130 + (areaW - LW) / 2, y0 = 60 + (areaH - LD) / 2;
     var yard = PR.siteYard(p, r);
-    var sideM = (p.front - r.W) / 2, rear = yard ? yard.rear : p.depth * 0.03, setback = p.depth - r.D - rear;
+    var sideM = TR ? Math.max(TR.rl, (Math.min(TR.fr, TR.back) - r.W) / 2) : (p.front - r.W) / 2, rear = yard ? yard.rear : TR ? Dm - Dn + Math.max(Dn * 0.03, TR.rb) : p.depth * 0.03, setback = Dm - r.D - rear;
     var bx = x0 + sideM * s, by = y0 + rear * s;
-    o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(LW) + '" height="' + f(LD) + '" fill="#F1F7F1" stroke="' + INK + '" stroke-width="1.5" stroke-dasharray="14 4 3 4"/>');
+    if (TR && TR.irr) o.push('<polygon points="' + [[0, Dm], [TR.fr, Dm], [TR.back, Dm - TR.der], [0, Dm - TR.izq]].map(function (q) { return f(x0 + q[0] * s) + ',' + f(y0 + q[1] * s); }).join(' ') + '" fill="#F1F7F1" stroke="' + INK + '" stroke-width="1.5" stroke-dasharray="14 4 3 4"/>');
+    else o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(TR ? TR.fr * s : LW) + '" height="' + f(LD) + '" fill="#F1F7F1" stroke="' + INK + '" stroke-width="1.5" stroke-dasharray="14 4 3 4"/>');
+    if (TR && (TR.rf || TR.rb || TR.rl)) o.push('<rect x="' + f(x0 + TR.rl * s) + '" y="' + f(y0 + (Dm - Dn + TR.rb) * s) + '" width="' + f((Math.min(TR.fr, TR.back) - 2 * TR.rl) * s) + '" height="' + f((Dn - TR.rf - TR.rb) * s) + '" fill="none" stroke="' + GOLD + '" stroke-width="1" stroke-dasharray="6 4"/><text x="' + f(x0 + TR.rl * s + 4) + '" y="' + f(y0 + (Dm - Dn + TR.rb) * s + 12) + '" font-size="9.5" fill="' + GOLD + '">Área permitida por restricciones</text>');
     o.push('<rect x="' + f(bx) + '" y="' + f(by) + '" width="' + f(r.W * s) + '" height="' + f(r.D * s) + '" fill="#E9EDF2" stroke="' + INK + '" stroke-width="3"/>');
     o.push('<g stroke="' + INK + '" stroke-width=".5" opacity=".35">');
     for (var h = -r.D * s; h < r.W * s; h += 10) o.push('<line x1="' + f(Math.max(bx, bx + h)) + '" y1="' + f(by + (h < 0 ? -h : 0)) + '" x2="' + f(Math.min(bx + r.W * s, bx + h + r.D * s)) + '" y2="' + f(by + Math.min(r.D * s, r.W * s - h)) + '"/>');
@@ -579,13 +584,14 @@
     }
     o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600">');
     o.push('<line x1="' + f(x0) + '" y1="' + f(y0 + LD + 28) + '" x2="' + f(x0 + LW) + '" y2="' + f(y0 + LD + 28) + '"/><text x="' + f(x0 + LW / 2) + '" y="' + f(y0 + LD + 44) + '" text-anchor="middle" stroke="none">Frente ' + n2(p.front) + ' m</text>');
-    o.push('<line x1="' + f(x0 - 26) + '" y1="' + f(y0) + '" x2="' + f(x0 - 26) + '" y2="' + f(y0 + LD) + '"/><text x="' + f(x0 - 34) + '" y="' + f(y0 + LD / 2) + '" text-anchor="middle" stroke="none" transform="rotate(-90 ' + f(x0 - 34) + ' ' + f(y0 + LD / 2) + ')">Fondo ' + n2(p.depth) + ' m</text>');
+    if (TR && TR.irr) o.push('<text x="' + f(x0 + TR.back * s / 2) + '" y="' + f(y0 + (Dm - Math.max(TR.izq, TR.der)) * s - 8) + '" text-anchor="middle" stroke="none">Posterior ' + n2(TR.back) + ' m</text><text x="' + f(x0 + (TR.fr + TR.back) / 2 * s + 10) + '" y="' + f(y0 + (Dm - TR.der / 2) * s) + '" stroke="none" font-size="10.5">Der. ' + n2(TR.der) + ' m</text>');
+    o.push('<line x1="' + f(x0 - 26) + '" y1="' + f(y0 + (TR ? (Dm - TR.izq) * s : 0)) + '" x2="' + f(x0 - 26) + '" y2="' + f(y0 + LD) + '"/><text x="' + f(x0 - 34) + '" y="' + f(y0 + LD / 2) + '" text-anchor="middle" stroke="none" transform="rotate(-90 ' + f(x0 - 34) + ' ' + f(y0 + LD / 2) + ')">' + (TR && TR.irr ? 'Izq. ' : 'Fondo ') + n2(p.depth) + ' m</text>');
     o.push('<line x1="' + f(x0 + LW + 22) + '" y1="' + f(by + r.D * s) + '" x2="' + f(x0 + LW + 22) + '" y2="' + f(y0 + LD) + '"/><text x="' + f(x0 + LW + 30) + '" y="' + f(by + r.D * s + setback * s / 2 + 4) + '" stroke="none" font-size="10">Restricción ' + n2(setback) + ' m</text>');
     o.push('</g>');
     o.push('<rect x="' + f(x0 - 60) + '" y="' + f(y0 + LD + 56) + '" width="' + f(LW + 120) + '" height="34" fill="#E9EDF2"/><text x="' + f(x0 + LW / 2) + '" y="' + f(y0 + LD + 78) + '" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="3" fill="' + MUTED + '">CALLE</text>');
     // cuadro de áreas
     if (yard) o.push('<line x1="' + f(x0 + LW + 22) + '" y1="' + f(y0) + '" x2="' + f(x0 + LW + 22) + '" y2="' + f(by) + '" stroke="' + GOLD + '"/><text x="' + f(x0 + LW + 30) + '" y="' + f(y0 + rear * s / 2 + 4) + '" font-size="10" font-weight="600" fill="' + GOLD + '">Jardín ' + n2(rear) + ' m</text>');
-    var lot = p.front * p.depth, rows = [['Terreno', n1(lot) + ' m²'], ['Desplante', n1(r.footprint) + ' m²'], ['COS', Math.round(r.footprint / lot * 100) + ' %'], ['Construcción', n1(r.area) + ' m²'], ['CUS', n2(r.area / lot)], ['Área libre', n1(lot - r.footprint) + ' m²'], ['Cajones', p.parking + ' (req. ' + PR.parkingRequired(p, r.area) + ')']];
+    var lot = TR ? TR.area : p.front * p.depth, rows = [['Terreno', n1(lot) + ' m²' + (TR && TR.sup ? ' (escr. ' + n1(TR.sup) + ')' : '')], ['Desplante', n1(r.footprint) + ' m²'], ['COS', Math.round(r.footprint / lot * 100) + ' %'], ['Construcción', n1(r.area) + ' m²'], ['CUS', n2(r.area / lot)], ['Área libre', n1(lot - r.footprint) + ' m²'], ['Cajones', p.parking + ' (req. ' + PR.parkingRequired(p, r.area) + ')']];
     o.push('<g font-size="11"><rect x="' + (VW - 215) + '" y="100" width="190" height="' + (30 + rows.length * 22) + '" fill="#FBFCFD" stroke="' + SILVER + '"/><text x="' + (VW - 203) + '" y="120" font-size="9.5" letter-spacing="1.2" font-weight="700" fill="' + MUTED + '">CUADRO DE ÁREAS</text>');
     rows.forEach(function (rw, k) { o.push('<text x="' + (VW - 203) + '" y="' + (144 + k * 22) + '" fill="' + MUTED + '">' + rw[0] + '</text><text x="' + (VW - 37) + '" y="' + (144 + k * 22) + '" text-anchor="end" font-weight="700" fill="' + INK + '">' + rw[1] + '</text>'); });
     o.push('</g>');
@@ -799,7 +805,7 @@
     var lvName = function (i) { return i === 0 ? 'Planta baja' : 'Nivel ' + i; };
     var sheets = [];
     if (opts.croquis) sheets.push({ code: 'A-00', name: 'Croquis de referencia', kind: 'img', render: function () { return frame(sketchSheet(ctx), meta('A-00', 'Croquis de referencia', 'Base para el anteproyecto')); } });
-    sheets.push({ code: 'A-01', name: 'Planta de conjunto', kind: 'site', render: function () { return frame(siteSheet(ctx), meta('A-01', 'Planta de conjunto', 'Terreno ' + n1(p.front * p.depth) + ' m²')); } });
+    sheets.push({ code: 'A-01', name: 'Planta de conjunto', kind: 'site', render: function () { return frame(siteSheet(ctx), meta('A-01', 'Planta de conjunto', 'Terreno ' + n1(PR.terreno && !hasSketch(p) && PR.terreno(p) ? PR.terreno(p).area : p.front * p.depth) + ' m²')); } });
     levels.forEach(function (lv, i) {
       sheets.push({ code: 'A-' + String(2 + i).padStart(2, '0'), name: 'Arquitectónica · ' + lvName(i), kind: 'plan', level: i, render: function (layers) { var c = 'A-' + String(2 + i).padStart(2, '0'); return frame(planSheet(ctx, i, layers || { arq: true, cot: true }), meta(c, 'Planta arquitectónica · ' + lvName(i), PR.tipoNombre(p) + ' · ' + n1(r.footprint) + ' m² por planta')); } });
     });

@@ -251,6 +251,8 @@ dialog.fi-dlg{width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);
 .fi-drop span{display:grid;gap:3px}.fi-drop small{color:var(--muted);font-size:12.5px}
 .fi-drop img{width:140px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
 .fi-chk{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.fi-terr{display:grid;gap:12px;padding:16px;border:1px solid var(--gold);border-radius:14px;background:linear-gradient(135deg,#fff 0%,#FBF6E6 100%)}.fi-terr[hidden]{display:none}.fi-terr .fi-sub{font-size:14px;color:var(--ink)}.fi-terr .warn{color:var(--warn,#B7791F)}.fi-terr .fi-g2,.fi-terr .fi-g3{align-items:end}
+@media (max-width:480px){.fi-terr{padding:12px}}
 .fi-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}.fi-files:empty{display:none}
 .fi-sum{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:6px 16px;margin:0;font-size:14px}
 .fi-sum dt{color:var(--muted)}.fi-sum dd{margin:0;font-weight:600}
