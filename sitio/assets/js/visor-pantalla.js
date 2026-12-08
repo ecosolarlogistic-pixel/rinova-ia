@@ -44,7 +44,7 @@
       resize();
     }
     function fallbackOn() { box.classList.add('full'); document.body.style.overflow = 'hidden'; enter(); }
-    function fallbackOff() { box.classList.remove('full'); document.body.style.overflow = ''; leave(); }
+    function fallbackOff() { box.classList.remove('full'); document.body.style.overflow = document.querySelector('.pf-full') ? 'hidden' : ''; leave(); }
 
     tog.addEventListener('click', function () { setOpen(!box.classList.contains('vf-open')); });
     // En celular el menú se pliega tras elegir una opción, para volver a ver la escena
