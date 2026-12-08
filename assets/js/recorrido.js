@@ -910,9 +910,9 @@
     var xa = Math.min.apply(null, fe.map(function (e) { return e.lo; })), xb = Math.max.apply(null, fe.map(function (e) { return e.hi; })), placed = [];
     var okR = function (R) { return R.k !== 'bano' && R.k !== 'coch'; };
     FDD.forEach(function (q) {
-      var w = Math.max(1.1, Math.min(q.w, 3.6)), c = xa + q.f * (xb - xa), best = null, bd = 1e9;
+      var w = Math.max(1.1, Math.min(q.w, q.veh ? 6 : 3.6)), c = xa + q.f * (xb - xa), best = null, bd = 1e9;
       fe.forEach(function (e) {
-        if (!okR(e.fR) || e.hi - e.lo < 1.2) return; var ww = Math.min(w, e.hi - e.lo - 0.3), x = clamp(c, e.lo + ww / 2 + 0.12, e.hi - ww / 2 - 0.12), d = Math.abs(x - c);
+        if (!(q.veh ? e.fR.pk === 'entrada' : okR(e.fR)) || e.hi - e.lo < 1.2) return; var ww = Math.min(w, e.hi - e.lo - 0.3), x = clamp(c, e.lo + ww / 2 + 0.12, e.hi - ww / 2 - 0.12), d = Math.abs(x - c);
         if (d < bd) { bd = d; best = { e: e, x: x, w: ww }; }
       });
       if (!best || best.w < 0.9 || bd > (xb - xa) * 0.25) return;
@@ -920,12 +920,12 @@
       if (placed.some(function (p2) { return p2.e === e && lo < p2.hi + 0.4 && hi > p2.lo - 0.4; })) return;
       if (e.open.some(function (h) { return (h.kind === 'none' || h.kind === 'open') && lo < h.hi && hi > h.lo; })) return;
       e.open = e.open.filter(function (h) { return !(lo < h.hi + 0.15 && hi > h.lo - 0.15); });
-      var hole = { lo: lo, hi: hi, y0: 0, y1: Math.min(L.H - 0.15, Math.max(2.3, q.h)), kind: 'entry', fdf: q.f };
-      e.open.push(hole); placed.push({ e: e, lo: lo, hi: hi, main: q.main });
+      var hole = { lo: lo, hi: hi, y0: 0, y1: Math.min(L.H - 0.15, Math.max(2.3, q.h)), kind: q.veh ? 'gdoor' : 'entry', fdf: q.f };
+      e.open.push(hole); placed.push({ e: e, lo: lo, hi: hi, main: q.main, veh: q.veh });
     });
     if (!placed.length) return;
     L.edges.forEach(function (e) { e.open = e.open.filter(function (h) { return h.kind !== 'entry' || h.fdf != null; }); });
-    var m = placed.filter(function (p2) { return p2.main; })[0] || placed[0]; L.entry = m.e; L.start = m.e.fR;
+    var m = placed.filter(function (p2) { return p2.main; })[0] || placed.filter(function (p2) { return !p2.veh; })[0]; if (!m) return; L.entry = m.e; L.start = m.e.fR;
   }
   function frontEdges(L) {
     var ints = L.rooms.filter(isInt), fz = 0;
@@ -2970,7 +2970,8 @@
         if (fc.porton) M.garage.color.set(fc.porton);
         FAC = fc.spec && fc.spec.ops ? fc.spec : null;
         var FDm = global.RinovaFachadaDetalle; FDD = null;
-        if (!FAC && fc.spec && fc.spec.fd && FDm && FDm.puertas) { var An = fc.spec.fd.ancho || 1; FDD = FDm.puertas(fc.spec.fd).filter(function (q) { return q.x1 - q.x0 > 0.9; }).map(function (q) { return { f: (q.x0 + q.x1) / 2 / An, w: q.x1 - q.x0, h: q.y1, main: q.main }; }); if (!FDD.length) FDD = null; }
+        if (!FAC && fc.spec && fc.spec.pbPuertas && fc.spec.pbPuertas.length) FDD = fc.spec.pbPuertas.map(function (q) { return { f: q.f, w: q.w, h: q.h, main: q.main, veh: q.veh }; });
+        else if (!FAC && fc.spec && fc.spec.fd && FDm && FDm.puertas) { var An = fc.spec.fd.ancho || 1; FDD = FDm.puertas(fc.spec.fd).filter(function (q) { return q.x1 - q.x0 > 0.9; }).map(function (q) { return { f: (q.x0 + q.x1) / 2 / An, w: q.x1 - q.x0, h: q.y1, main: q.main }; }); if (!FDD.length) FDD = null; }
         if (fc.puerta) M.frontDoor.color.set(fc.puerta);
         dirty = true;
       },
@@ -2986,7 +2987,7 @@
         L.edges.forEach(function (e) { e.open.forEach(function (h) { if (h.fdf != null && Math.abs(h.fdf - f) < bd) { bd = Math.abs(h.fdf - f); best = { e: e, h: h }; } }); });
         if (!best) return false; var e = best.e, h = best.h, inw = isInt(e.A) ? -e.out : e.out, m = (h.lo + h.hi) / 2, x = e.axis === 'x' ? m : e.c + inw * 1.1, z = e.axis === 'x' ? e.c + inw * 1.1 : m;
         teleport(x, z, Math.atan2(-(e.axis === 'x' ? 0 : inw), -(e.axis === 'x' ? inw : 0))); pitch = -0.02; pitchTo = null; tour = null;
-        gates.forEach(function (gt) { if (gt.hole === h) { gt.open = 1; gt.obj.rotation.y = gt.base + gt.dir * 1.55; } });
+        gates.forEach(function (gt) { if (gt.hole === h) { gt.open = 1; if (gt.kind === 'gdoor') gt.obj.scale.y = 0.06; else gt.obj.rotation.y = gt.base + gt.dir * 1.55; } });
         return true;
       },
       // Fracción del frente de la puerta de fachada más cercana (para salir frente a ella)
