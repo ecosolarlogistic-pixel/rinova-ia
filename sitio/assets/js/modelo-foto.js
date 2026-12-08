@@ -146,6 +146,15 @@
       doors = FDm.puertas(fd, G).filter(function (q) { var c = G.filter(function (b) { return b.i === q.cuerpo; })[0]; return c && !gTorre(c) && q.x1 - q.x0 > 0.9; })
         .map(function (q, i) { var hb = Math.max(2.1, Math.min(q.y1, Hp - 0.5)); return { i: i, x0: X0 + q.x0, x1: X0 + q.x1, x: X0 + (q.x0 + q.x1) / 2, w: q.x1 - q.x0, y0: q.y0, h: hb, z: ZF, R: RD, main: !!q.main, vidrio: !!q.vidrio, cuerpo: q.cuerpo, open: 0, leaves: [], meshes: [] }; });
     }
+    // Planta baja de estacionamiento: entrada peatonal (vestíbulo) y vehicular de la planta generada, a nivel de calle
+    if (s.pbPuertas && s.pbPuertas.length && fd.tipo !== 'monumento') {
+      var okB = G.filter(function (c) { return !(c.torre || /aguja|campanario/.test(c.remate)) && !c.arco; });
+      doors = s.pbPuertas.map(function (q, i) {
+        var xc = q.f * W, c = okB.filter(function (b) { return xc > b.x0 + 0.3 && xc < b.x1 - 0.3; })[0] || okB.slice().sort(function (a, b) { return Math.abs((a.x0 + a.x1) / 2 - xc) - Math.abs((b.x0 + b.x1) / 2 - xc); })[0];
+        if (!c) return null; var w = Math.min(q.w, c.x1 - c.x0 - 0.6); xc = Math.max(c.x0 + w / 2 + 0.3, Math.min(c.x1 - w / 2 - 0.3, xc));
+        return { i: i, x0: X0 + xc - w / 2, x1: X0 + xc + w / 2, x: X0 + xc, w: w, y0: 0, h: Math.max(2.1, Math.min(q.h, Hp - 0.5)), z: ZF, R: RD, main: !!q.main, vidrio: !!q.vidrio, veh: !!q.veh, cuerpo: c.i, open: 0, leaves: [], meshes: [] };
+      }).filter(Boolean).map(function (q, i) { q.i = i; return q; });
+    }
     function bodyDoors(c) { return doors.filter(function (q) { return q.cuerpo === c.i; }).sort(function (a, b) { return a.x0 - b.x0; }); }
     function mesh(g, m, x, y, z, noShadow) { var o = new T.Mesh(track(g), m); o.position.set(x, y, z); o.castShadow = !noShadow; o.receiveShadow = true; root.add(o); return o; }
     function box(m, w, h, d, x, y, z) { if (w > 0 && h > 0 && d > 0) return mesh(new T.BoxGeometry(w, h, d), m, x, y, z); }
@@ -232,7 +241,7 @@
         var ag = new T.ExtrudeGeometry(sh0, { depth: d, bevelEnabled: false, curveSegments: 24 }); mesh(ag, mat, cx, 0, ZF - d);
         colliders.pop(); colliders.push({ x0: cx - w / 2 - 0.2, x1: cx - aw / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 }, { x0: cx + aw / 2 - 0.2, x1: cx + w / 2 + 0.2, z0: ZF - d - 0.2, z1: ZF + 0.5 });
         arcos.push({ cx: cx, aw: aw, ah: ah });
-      } else if (fd.pbAbierta && fd.pbAlto > 1 && fd.pbAlto < top * 0.6) {
+      } else if (fd.pbAbierta && fd.pbAlto > 1 && fd.pbAlto < top * 0.6 && !bodyDoors(c).some(function (q) { return q.veh; })) {
         // Planta baja abierta: el volumen se apoya en columnas sobre un núcleo de vidrio retranqueado (estacionamiento bajo el edificio)
         var pbh = fd.pbAlto, mCol = M({ color: dk(C.estructura || C.muro), roughness: 0.6, metalness: 0.3 });
         box(mat, w, top - pbh, d, cx, pbh + (top - pbh) / 2, zc);
@@ -311,9 +320,25 @@
       }
       var it = track(new T.CanvasTexture(ic)); it.colorSpace = T.SRGBColorSpace;
       var mIn = M({ map: it, emissiveMap: it, emissive: new T.Color('#ffffff'), emissiveIntensity: night ? 0.9 : 0.55, color: 0x111111, roughness: 1 });
+      // asomo del estacionamiento: concreto gris con luminarias
+      var vc = document.createElement('canvas'); vc.width = 256; vc.height = 256; var vg = vc.getContext('2d'), gv = vg.createLinearGradient(0, 0, 0, 256);
+      gv.addColorStop(0, '#16181c'); gv.addColorStop(0.45, '#2c3036'); gv.addColorStop(1, '#6d7178'); vg.fillStyle = gv; vg.fillRect(0, 0, 256, 256);
+      vg.fillStyle = 'rgba(255,244,214,.75)'; for (var vi2 = 0; vi2 < 4; vi2++) { var vy = 40 + vi2 * 22, vw2 = 40 - vi2 * 8; vg.fillRect(128 - vw2 / 2, vy, vw2, 3); }
+      vg.fillStyle = 'rgba(226,194,27,.8)'; for (var vd = 0; vd < 5; vd++) vg.fillRect(126, 150 + vd * 22, 4, 12);
+      var vt = track(new T.CanvasTexture(vc)); vt.colorSpace = T.SRGBColorSpace;
+      var mInV = M({ map: vt, emissiveMap: vt, emissive: new T.Color('#ffffff'), emissiveIntensity: night ? 0.8 : 0.5, color: 0x111111, roughness: 1 });
       doors.forEach(function (q) {
         box(mFloorIn, q.w + 0.02, 0.08 + q.y0, RD + 0.12, q.x, 0.03 + q.y0 / 2, ZF - RD / 2);
-        q.meshes.push(mesh(new T.PlaneGeometry(q.w, q.h), mIn, q.x, q.h / 2, ZF - RD + 0.02, true));
+        q.meshes.push(mesh(new T.PlaneGeometry(q.w, q.h), q.veh ? mInV : mIn, q.x, q.h / 2, ZF - RD + 0.02, true));
+        if (s.pbPuertas) { // planta de estacionamiento: marco claro y marquesina para que cada acceso se lea sobre la fachada
+          var mMarco = M({ color: night ? 0x9aa0a6 : 0xE4E6E8, roughness: 0.4, metalness: 0.5 }), fw = 0.14, mq = q.veh ? 0.6 : 1.4;
+          box(mMarco, fw, q.h, 0.22, q.x0 - fw / 2, q.h / 2, ZF + 0.08); box(mMarco, fw, q.h, 0.22, q.x1 + fw / 2, q.h / 2, ZF + 0.08);
+          box(mMarco, q.w + fw * 2, fw, 0.22, q.x, q.h + fw / 2, ZF + 0.08);
+          box(mMarco, q.w + mq, 0.16, q.veh ? 0.5 : 1.8, q.x, q.h + 0.35, ZF + (q.veh ? 0.25 : 0.9));
+        }
+        if (q.veh) { // entrada vehicular: vano abierto con dintel y franja amarilla en el piso
+          box(M({ color: 0xE2C21B, roughness: 0.6 }), q.w, 0.02, 0.25, q.x, 0.09, ZF + 0.35); return;
+        }
         // Hojas: dos (una si el vano es angosto), con bisagra en la jamba; abren hacia la plaza
         var nL = q.w > 1.5 ? 2 : 1, lw = q.w / nL, yb = q.y0, lh = q.h - yb;
         for (var k = 0; k < nL; k++) {
@@ -397,7 +422,11 @@
     if (doors.length) pxc = doors[0].x;
     if (evPos) pois.push({ n: 'Cargadores para autos eléctricos', x: evPos.x - 4, z: evPos.z + 9, tx: evPos.x, ty: 0.9, tz: evPos.z - 1.5 });
     if (pvN) pois.push({ n: 'Paneles solares en azotea', x: X0 - Math.max(14, far * 0.5), z: ZF + Math.max(20, far * 0.8), tx: 0, ty: H, tz: ZF - D * 0.5 });
-    if (puerta) pois.splice(2, 0, { n: 'Acceso · puerta principal', x: pxc, z: ZF + 3.2, tx: pxc, ty: 2.2, tz: ZF, puerta: true });
+    var conVeh = doors.some(function (q) { return q.veh; });
+    // con estacionamiento, la vista peatonal mira de frente a la puerta del vestíbulo, un poco más atrás
+    if (puerta) pois.splice(2, 0, conVeh ? { n: 'Acceso peatonal · vestíbulo', x: pxc, z: ZF + 6, tx: pxc, ty: 1.8, tz: ZF - 2, puerta: true }
+      : { n: 'Acceso · puerta principal', x: pxc, z: ZF + 3.2, tx: pxc, ty: 2.2, tz: ZF, puerta: true });
+    doors.filter(function (q) { return q.veh; }).forEach(function (q) { pois.splice(3, 0, { n: 'Entrada vehicular · estacionamiento', x: q.x, z: ZF + 5, tx: q.x, ty: 1.4, tz: ZF - 4 }); });
     return { pvN: pvN, evN: evN, W: W, D: D, H: H, Hp: Hp, ZF: ZF, X0: X0, LW: LW, LD: LD, PL: PL, colliders: colliders, pois: pois, foto: !!ph, puerta: puerta, puertas: doors,
       bounds: { x0: X0 - 40, x1: -X0 + 40, z0: ZF - D - 40, z1: ZF + PL + 30 } };
   }

@@ -615,6 +615,19 @@
     }
     spec.texCanvas = texCache.canvas; texCache.spec = spec; spec.texReady = !!texCache.ready;
     spec.foto = null;
+    // Planta baja de estacionamiento: la portada lleva la entrada peatonal (vestíbulo) y la vehicular de la planta generada,
+    // en la misma fracción del frente, para entrar por cualquiera desde el recorrido exterior
+    var PRj = window.RinovaProyecto, PLj = window.RinovaPlanos;
+    if (PRj && PRj.pbEstac(p) && PLj && !PLj.hasSketch(p)) {
+      var rr = res(), pk = PLj.parkingPlan(p, rr.W, rr.D), hpb = fd.pbAbierta ? Math.max(2.6, fd.pbAlto || 3) : 3;
+      if (pk.ok && pk.peatonal && pk.entrada) {
+        var mid = function (q) { return (q.x0 + q.x1) / 2 / rr.W; };
+        spec.pbPuertas = [
+          { f: mid(pk.peatonal), w: Math.min(2.4, pk.peatonal.x1 - pk.peatonal.x0 - 0.8), h: Math.min(2.6, hpb - 0.2), main: true, vidrio: true },
+          { f: mid(pk.entrada), w: Math.min(pk.entrada.uno ? 3.2 : 5.6, pk.entrada.x1 - pk.entrada.x0 - 0.4), h: Math.min(2.8, hpb - 0.2), veh: true }
+        ];
+      }
+    }
     var en = res().energy; if (en) { spec.pv = en.layout && en.layout.length ? en.layout : null; spec.pvRef = { W: res().W, D: res().D }; spec.evs = en.chargers || 0; }
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;

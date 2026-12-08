@@ -134,7 +134,7 @@
   }
   // la fachada mejorada cambia el frente del recorrido: si cambió desde la última vez, se reconstruye
   var lastFac = '';
-  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.fd ? [sp.fd.ancho, sp.fd.cuerpos, sp.fd.escalinata] : 0, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length]); } catch (e) { return ''; } }
+  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.fd ? [sp.fd.ancho, sp.fd.cuerpos, sp.fd.escalinata] : 0, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length, sp.pbPuertas]); } catch (e) { return ''; } }
   function hide() { open = false; fdOpen = false; fdIn = false; if (fdc) fdc.stop(); if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
   function rebuild(keep) {
     var d = data(); stale = false; nLevels = d.levels.length;
