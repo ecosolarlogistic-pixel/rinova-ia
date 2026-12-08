@@ -44,7 +44,7 @@
     if (GEO) GEO.fromFile(file).then(onExif);
     readAs(file).then(loadImg).then(function (img) {
       var big = toCanvas(img, 1800);
-      var p = proj(), hint = { tipo: p.type === 'iglesia' || p.type === 'hotel' ? p.type : null };
+      var p = proj(), hint = { tipo: p.type === 'iglesia' || p.type === 'hotel' ? p.type : null, proyecto: p.type };
       var lec = FD.fromCanvas(big, hint);
       lec.nombre = file.name; lec.on = true;
       p.fd = lec;
