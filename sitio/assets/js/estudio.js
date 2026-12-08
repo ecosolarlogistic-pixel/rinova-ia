@@ -742,7 +742,17 @@
     setType: function (t) { if (PR.TIPOS[t]) { delete p.tipoPropio; setType(t); } },
     sync: function () { syncForm(); },
     // Ficha técnica: ¿ya se capturaron los datos reales del proyecto? (sin ella no se genera ningún boceto)
-    fichaOk: function () { return !!(p.ficha && p.ficha.ok); }
+    fichaOk: function () { return !!(p.ficha && p.ficha.ok); },
+    // Miniatura de un proyecto guardado (tarjetas de la vista Proyectos): la misma fachada que se ve al abrirlo,
+    // es decir, la propuesta «Según tu fachada» si hay fachada de referencia, la mejorada si hay estilo elegido, o la generada
+    thumb: function (d, id) {
+      var q = p; p = Object.assign({}, DEFAULT, d); normalize(p);
+      try {
+        var r = compute();
+        if (fxActive() || fdActive()) return improvedSvg(r, id);
+        return F.build({ floors: p.floors, bays: p.bays, style: p.style, mode: 'render', phi: false, lat: r.city.lat, month: p.month, hour: p.hour, palette: p.palette, width: 600, height: 340, id: id, frontM: p.front });
+      } finally { p = q; }
+    }
   };
 
   syncForm(); renderAll();

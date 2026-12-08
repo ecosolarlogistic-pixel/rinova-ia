@@ -186,7 +186,7 @@
         var d = p.data || {}, st = PST[p.status] || ['gold', p.status];
         total += +p.budget_total || 0; if (p.stage === 'obra') work++; if (p.status === 'en_revision') rev++;
         var pic = '';
-        try { var FXP = window.RinovaFachada; if (FXP && d.fx && d.fx.on) { var q = Object.assign({}, E.project(), d); pic = FXP.svg(q, E.simulate(d), d.fx, { id: 'c' + i, marks: false }).svg; } } catch (e) { pic = ''; }
+        try { pic = E.thumb ? E.thumb(d, 'c' + i) : ''; } catch (e) { console.warn('miniatura', p.code, e); pic = ''; }
         if (!pic) try { pic = F.build({ floors: d.floors || 2, bays: d.bays || 5, style: d.style || 'moderno', mode: 'render', phi: false, lat: 19.4, palette: d.palette || 'concreto', hour: d.hour || 17, width: 600, height: 340, id: 'c' + i }); } catch (e) { }
         return '<article class="card pcard"><div class="thumb">' + pic + '<span class="stage">' + esc(STAGE[p.stage] || 'Diseño') + '</span></div><div class="body"><div class="meta"><span>' + esc(p.code) + ' · ' + esc(p.city) + '</span><span class="chip ' + st[0] + '"><span class="dot"></span>' + esc(st[1]) + '</span></div><h3>' + esc(p.name) + '</h3>' +
           '<div class="meta"><span>Actualizado ' + new Date(p.updated_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + '</span><span class="num">' + (p.budget_total ? E.money(+p.budget_total, true) : '—') + '</span></div>' +
