@@ -12,8 +12,11 @@
   var esc = E.esc, modo = 'color', busy = false;
   var PKEY = 'rinova.estudio.v2.fdFoto', foto = null;
   try { foto = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { }
+  // Al abrir o crear otro proyecto, el Estudio pone su foto (o ninguna): se vuelve a leer
+  window.addEventListener('rinova:fotos', function () { try { foto = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { foto = null; } });
   function saveFoto(v) {
     foto = v;
+    if (E.fotoCambio) E.fotoCambio('fd', v); // la foto queda también en el proyecto
     try { if (v) localStorage.setItem(PKEY, JSON.stringify(v)); else localStorage.removeItem(PKEY); }
     catch (e) { if (v && v.thumb) { try { v.img = v.thumb; localStorage.setItem(PKEY, JSON.stringify(v)); } catch (e2) { } } }
   }
