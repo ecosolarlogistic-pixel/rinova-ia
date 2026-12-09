@@ -1,0 +1,1 @@
+{"url": "http://127.0.0.1:8765/interno.html", "guion": "./guionA.js", "tiempos": "./tiemposA.json", "salida": "./grabA", "viewport": [1440, 810], "video": [1280, 720], "margen": 0.6, "rutas": {"**/supabase-2.58.0.min.js*": "./mock.js", "**/functions/v1/**": "./usuarios.json"}}
