@@ -110,9 +110,12 @@
   /* ---------- Fachada existente subida (foto o PDF) ---------- */
   var FKEY = 'rinova.estudio.v2.fachadaFoto', foto = null;
   try { foto = JSON.parse(localStorage.getItem(FKEY) || 'null'); } catch (e) { }
+  // Al abrir o crear otro proyecto, el Estudio pone su foto (o ninguna): se vuelve a leer
+  window.addEventListener('rinova:fotos', function () { try { foto = JSON.parse(localStorage.getItem(FKEY) || 'null'); } catch (e) { foto = null; } });
   window.RinovaFachadaFoto = function () { return foto; };
   function saveFoto(v) {
     foto = v;
+    if (E.fotoCambio) E.fotoCambio('fx', v); // la foto queda también en el proyecto
     try { if (v) localStorage.setItem(FKEY, JSON.stringify(v)); else localStorage.removeItem(FKEY); }
     catch (e) { // sin espacio: se guarda una versión más ligera
       if (v && v.img) { try { v.img = v.thumb; localStorage.setItem(FKEY, JSON.stringify(v)); } catch (e2) { } }
