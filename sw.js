@@ -1,5 +1,5 @@
 /* RINOVAIA — service worker. Cada cambio de este archivo sube VERSION. */
-const VERSION = 'rinovaia-v57';
+const VERSION = 'rinovaia-v58';
 // Debe coincidir con el ?v= de los HTML: la CDN de Hostinger guarda JS y CSS 30 días por URL.
 const V = '?v=20261242';
 const PRECACHE = [
@@ -30,6 +30,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // API y Supabase siempre en vivo
+  // Video y audio (manual de uso) van directo a la red: piden por rangos (Range) y no se guardan en caché
+  if (req.headers.has('range') || /\.(mp4|mp3|webm)$/i.test(url.pathname)) return;
 
   const isPage = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isPage) {
