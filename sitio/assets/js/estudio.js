@@ -44,6 +44,57 @@
     return o;
   }
   normalize(p);
+  /* ---------- Foto de referencia por proyecto ----------
+     La foto subida («Fachada detallada» y «Mejorar fachada») vive en el navegador bajo dos llaves que leen los módulos.
+     Cada proyecto guarda su miniatura en p.refFoto (viaja con el proyecto a la cuenta) y la foto completa en el
+     navegador bajo su propio id. Al abrir o crear un proyecto se ponen las fotos de ESE proyecto (o ninguna), para
+     que un proyecto nuevo no herede la foto del anterior. */
+  var FOTO_K = { fd: KEY + '.fdFoto', fx: KEY + '.fachadaFoto' }, FOTO_IDX = KEY + '.fotosIdx';
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); return true; } catch (e) { return false; } }
+  function fotoStore(id, entry) {
+    var k = KEY + '.fotos.' + id, idx = (lsGet(FOTO_IDX) || []).filter(function (x) { return x !== id; });
+    idx.push(id);
+    while (idx.length > 4) lsSet(KEY + '.fotos.' + idx.shift(), null); // solo los últimos proyectos con foto completa
+    // «Mejorar fachada» suele usar la misma imagen que la fachada detallada: se guarda una sola vez
+    if (entry.fd && entry.fx && entry.fx.img === entry.fd.img) entry = { fd: entry.fd, fx: Object.assign({}, entry.fx, { img: '=fd' }) };
+    if (!lsSet(k, entry)) { // sin espacio: se guarda la versión ligera
+      var lite = {}; Object.keys(entry).forEach(function (t) { if (entry[t]) lite[t] = Object.assign({}, entry[t], { img: entry[t].thumb }); });
+      lsSet(k, lite);
+    }
+    lsSet(FOTO_IDX, idx);
+  }
+  // Lo llaman los módulos de fachada cada vez que cambian su foto (kind: 'fd' o 'fx'; v null = retirada)
+  function fotoCambio(kind, v) {
+    var r = p.refFoto && p.refFoto.id ? p.refFoto : { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+    var entry = lsGet(KEY + '.fotos.' + r.id) || {};
+    if (entry.fx && entry.fx.img === '=fd') entry.fx = entry.fd ? Object.assign({}, entry.fx, { img: entry.fd.img }) : null;
+    entry[kind] = v || null;
+    var cur = entry.fd || entry.fx;
+    if (!cur) { delete p.refFoto; lsSet(KEY + '.fotos.' + r.id, null); return; }
+    p.refFoto = { id: r.id, name: cur.name, tipo: cur.tipo || 'Imagen', thumb: cur.thumb || cur.img, at: cur.at || Date.now() };
+    fotoStore(r.id, entry);
+  }
+  function fotosDelProyecto() {
+    var r = p.refFoto;
+    if (!r || !r.id) {
+      // Proyecto anterior a este cambio: conserva la foto del navegador solo si es la misma que leyó su fachada
+      var gfd = lsGet(FOTO_K.fd), gfx = lsGet(FOTO_K.fx), nom = p.fd && p.fd.nombre;
+      if (nom && ((gfd && gfd.name === nom) || (gfx && gfx.name === nom))) {
+        if (gfd && gfd.name === nom) fotoCambio('fd', gfd);
+        if (gfx && gfx.name === nom) fotoCambio('fx', gfx);
+      } else { delete p.refFoto; lsSet(FOTO_K.fd, null); lsSet(FOTO_K.fx, null); }
+    } else {
+      var e = lsGet(KEY + '.fotos.' + r.id) || {};
+      if (e.fx && e.fx.img === '=fd') e.fx = e.fd ? Object.assign({}, e.fx, { img: e.fd.img }) : null;
+      // En otro dispositivo solo está la miniatura guardada en el proyecto
+      var lite = { name: r.name, tipo: r.tipo || 'Imagen', img: r.thumb, thumb: r.thumb, at: r.at };
+      lsSet(FOTO_K.fd, e.fd || (p.fd ? lite : null));
+      lsSet(FOTO_K.fx, e.fx || (p.fx && p.fx.ref ? lite : null));
+    }
+    try { window.dispatchEvent(new Event('rinova:fotos')); } catch (e2) { }
+  }
+  fotosDelProyecto();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { } }
 
   /* ---------- Formatos ---------- */
@@ -565,7 +616,7 @@
     $('#mNav').value = v; window.scrollTo(0, 0);
   }
   $$('[data-view]').forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.view); }); });
-  $$('[data-view-btn]').forEach(function (b) { b.addEventListener('click', function () { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); syncForm(); renderAll(); showView('studio'); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }); });
+  $$('[data-view-btn]').forEach(function (b) { b.addEventListener('click', function () { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); showView('studio'); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }); });
   $$('[data-tab-jump]').forEach(function (b) { b.addEventListener('click', function () { showView('studio'); selectTab(b.dataset.tabJump); $('.out').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
   $('#mNav').addEventListener('change', function (e) {
     var v = e.target.value;
@@ -606,7 +657,7 @@
   $('#segCur').addEventListener('click', function () { setTimeout(renderProjects, 0); });
   $('#projGrid').addEventListener('click', function (e) {
     var b = e.target.closest('[data-open]'); if (!b) return;
-    var s = SAMPLES[+b.dataset.open]; p = Object.assign({}, DEFAULT, s, { cur: p.cur });
+    var s = SAMPLES[+b.dataset.open]; p = Object.assign({}, DEFAULT, s, { cur: p.cur }); fotosDelProyecto();
     ['st', 'code', 'stage', 'prog', 'owner'].forEach(function (k) { delete p[k]; });
     syncForm(); renderAll(); showView('studio'); toast('Abriste ' + s.name);
   });
@@ -743,6 +794,8 @@
     sync: function () { syncForm(); },
     // Ficha técnica: ¿ya se capturaron los datos reales del proyecto? (sin ella no se genera ningún boceto)
     fichaOk: function () { return !!(p.ficha && p.ficha.ok); },
+    // Foto de referencia por proyecto
+    fotoCambio: fotoCambio, fotosDelProyecto: fotosDelProyecto,
     // Miniatura de un proyecto guardado (tarjetas de la vista Proyectos): la misma fachada que se ve al abrirlo,
     // es decir, la propuesta «Según tu fachada» si hay fachada de referencia, la mejorada si hay estilo elegido, o la generada
     thumb: function (d, id) {
@@ -757,6 +810,6 @@
 
   syncForm(); renderAll();
   if (location.hash === '#proyectos') showView('projects');
-  if (location.hash === '#nuevo') { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
+  if (location.hash === '#nuevo') { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
   if (location.hash === '#presentar') openPresent();
 })();
