@@ -672,7 +672,10 @@
     $('#presentFigs').innerHTML = [[nf0.format(r.area) + ' m²', 'Construcción'], [money(r.total, true), 'Presupuesto estimado'], [r.circ.length + ' circuitos', 'Instalación eléctrica'], [stateOf(r.worst) === 'bad' ? 'Revisar' : 'Aprobada', 'Estructura']]
       .map(function (f) { return '<div><b>' + esc(f[0]) + '</b><span>' + f[1] + '</span></div>'; }).join('');
     updateWa(lead, r);
+    var was = $('#present').classList.contains('on');
     $('#present').classList.add('on'); document.body.style.overflow = 'hidden'; $('#presentClose').focus();
+    // presentar.js arma la barra inferior (láminas, plantas, 3D, recorrido y presupuesto)
+    if (!was) document.dispatchEvent(new CustomEvent('rinova:present', { detail: true }));
   }
   function updateWa(lead, r) {
     var client = $('#clientName').value.trim();
@@ -680,10 +683,14 @@
     $('#waShare').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
   }
   $('#clientName').addEventListener('input', function () { updateWa($('#presentLead').textContent, last || compute()); });
-  function closePresent() { $('#present').classList.remove('on'); document.body.style.overflow = ''; }
+  function closePresent() {
+    if (!$('#present').classList.contains('on')) return;
+    $('#present').classList.remove('on'); document.body.style.overflow = '';
+    document.dispatchEvent(new CustomEvent('rinova:present', { detail: false }));
+  }
   $$('[data-present]').forEach(function (b) { b.addEventListener('click', openPresent); });
   $('#presentClose').addEventListener('click', closePresent);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePresent(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('#ppSlot .r3d.full,#ppSlot .rv.full')) closePresent(); });
 
   /* ---------- Exportar ---------- */
   function fileSlug() { return p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -780,6 +787,7 @@
     project: function () { return p; }, result: function () { return last || compute(); },
     simulate: function (o) { var q = p; p = Object.assign({}, p, o); var r = compute(); p = q; return r; },
     money: money, pct: pct, esc: esc, toast: toast, stateOf: stateOf, showView: showView, selectTab: selectTab,
+    openPresent: openPresent, closePresent: closePresent,
     cities: PR.ESTADOS, styleName: STYLE_NAME, nf0: nf0, nf1: nf1,
     // Para el módulo de croquis
     apply: function (o) { Object.assign(p, o); normalize(p); syncForm(); },
