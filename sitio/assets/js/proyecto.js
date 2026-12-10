@@ -629,8 +629,11 @@
       var x = clamp01(z.x), y = clamp01(z.y); return { x: x, y: y, w: Math.min(clamp01(z.w), 1 - x), h: Math.min(clamp01(z.h), 1 - y), t: z.t === 'no' ? 'no' : 'ok' };
     }).filter(function (z) { return z.w > 0.005 && z.h > 0.005; }).slice(0, 40);
     var fr = r.frame && typeof r.frame === 'object' ? { x: clamp01(r.frame.x), y: clamp01(r.frame.y), w: clamp01(r.frame.w) || 1, h: clamp01(r.frame.h) || 1 } : { x: 0, y: 0, w: 1, h: 1 };
-    if (!r.id && !zones.length) return null;
-    return { id: r.id ? String(r.id).slice(0, 40) : null, name: r.name ? String(r.name).slice(0, 80) : '', rot: (r.rot | 0) % 360, frame: fr, zones: zones };
+    var W = +r.W, D = +r.D, real = W >= 2 && W <= 400 && D >= 2 && D <= 400;
+    if (!r.id && !zones.length && !real && r.rack !== 'compacto') return null;
+    var o = { id: r.id ? String(r.id).slice(0, 40) : null, name: r.name ? String(r.name).slice(0, 80) : '', rot: (r.rot | 0) % 360, frame: fr, zones: zones, rack: r.rack === 'compacto' ? 'compacto' : 'normal' };
+    if (real) { o.W = Math.round(W * 100) / 100; o.D = Math.round(D * 100) / 100; }
+    return o;
   }
   function energyOpts(p) {
     var e = p.energy && typeof p.energy === 'object' ? p.energy : {}, o = { solar: !!e.solar, cover: Math.max(0.3, Math.min(1.5, +e.cover || 1)), battery: BATERIA[e.battery] ? e.battery : 'no', chargers: Math.max(0, Math.min(40, e.chargers | 0)) };
@@ -658,39 +661,56 @@
   // (la pérgola de la fachada mejorada ocupa el frente de la azotea).
   function hit(x, y, pw, ph, b) { return x + pw > b.x0 + 1e-6 && x < b.x1 - 1e-6 && y + ph > b.y0 + 1e-6 && y < b.y1 - 1e-6; }
   // z: zona útil {x0,y0,x1,y1} en metros, m: margen interior, blocks: áreas donde no va ningún módulo
-  function pvGrid(z, n, pw, ph, pitch, blocks, m) {
-    var out = [], colW = pw + 0.03;
+  function pvGrid(z, n, pw, ph, pitch, blocks, m, gap) {
+    var out = [], colW = pw + (gap == null ? 0.03 : gap);
     for (var y = z.y0 + m; y + ph <= z.y1 - m + 1e-6 && out.length < n; y += pitch) {
-      for (var x = z.x0 + m; x + pw <= z.x1 - m + 1e-6 && out.length < n; x += colW) {
-        if (blocks.some(function (b) { return hit(x, y, pw, ph, b); })) continue;
-        out.push({ x: x, y: y, w: pw, h: ph });
+      for (var x = z.x0 + m; x + pw <= z.x1 - m + 1e-6 && out.length < n;) {
+        var bl = null;
+        for (var i = 0; i < blocks.length; i++) if (hit(x, y, pw, ph, blocks[i])) { bl = blocks[i]; break; }
+        // un obstáculo: la fila sigue justo después de él (no se pierde la columna completa)
+        if (bl) { x = Math.max(x + 0.05, bl.x1 + (gap == null ? 0.03 : gap)); continue; }
+        out.push({ x: x, y: y, w: pw, h: ph }); x += colW;
       }
     }
     return out;
   }
-  function bestGrid(z, blocks, m) {
-    var a = pvGrid(z, 9999, FV.panelA, FV.panelL, 2.6, blocks, m), b = pvGrid(z, 9999, FV.panelL, FV.panelA, 1.6, blocks, m);
+  // Filas «normal»: pasillo entre filas para sombra y mantenimiento · «compacto»: estructura de baja inclinación (este-oeste)
+  var RACK = { normal: { pv: 2.6, ph: 1.6, gap: 0.03 }, compacto: { pv: FV.panelL + 0.12, ph: FV.panelA + 0.1, gap: 0.02 } };
+  function bestGrid(z, blocks, m, rack) {
+    var k = RACK[rack] || RACK.normal;
+    var a = pvGrid(z, 9999, FV.panelA, FV.panelL, k.pv, blocks, m, k.gap), b = pvGrid(z, 9999, FV.panelL, FV.panelA, k.ph, blocks, m, k.gap);
     return b.length > a.length ? b : a;
   }
-  // Zonas útiles y obstáculos de la azotea en metros (plano de azotea subido o dibujado); null = toda la azotea
+  // Medidas de la azotea: las reales del plano de azotea (si se capturaron) o la huella del proyecto
+  function roofDims(p, W, D) { var rf = roofOpts(p.energy && p.energy.roof); return rf && rf.W && rf.D ? { W: rf.W, D: rf.D, real: true } : { W: W, D: D, real: false }; }
+  // Zonas útiles y obstáculos de la azotea en metros (coordenadas de la azotea); null = toda la azotea
   function roofZones(p, W, D) {
     var rf = roofOpts(p.energy && p.energy.roof); if (!rf || !rf.zones.length) return null;
-    var m = function (z) { return { x0: z.x * W, y0: z.y * D, x1: (z.x + z.w) * W, y1: (z.y + z.h) * D }; };
+    var d = roofDims(p, W, D), m = function (z) { return { x0: z.x * d.W, y0: z.y * d.D, x1: (z.x + z.w) * d.W, y1: (z.y + z.h) * d.D }; };
     var ok = rf.zones.filter(function (z) { return z.t === 'ok'; }).map(m), no = rf.zones.filter(function (z) { return z.t === 'no'; }).map(m);
     return { ok: ok, no: no, area: ok.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0) };
   }
-  function pvLayout(p, W, D, n) {
-    var av = p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - D * 0.55, y1: D } : null;
+  // Acomodo en coordenadas de la azotea (medidas reales si las hay)
+  function pvLayoutRoof(p, W, D, n) {
+    var d = roofDims(p, W, D), rf = roofOpts(p.energy && p.energy.roof), rack = rf ? rf.rack : 'normal';
+    var av = !d.real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - D * 0.55, y1: D } : null;
     var rz = roofZones(p, W, D), blocks = (rz ? rz.no : []).concat(av ? [av] : []), out = [];
     if (rz && rz.ok.length) rz.ok.forEach(function (z) {
       // los módulos de una zona no se enciman con los de las zonas anteriores
       var placed = out.map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }; });
-      out = out.concat(bestGrid(z, blocks.concat(placed), 0.15));
+      out = out.concat(bestGrid(z, blocks.concat(placed), 0.15, rack));
     });
-    else out = bestGrid({ x0: 0, y0: 0, x1: W, y1: D }, blocks, 0.8);
+    else out = bestGrid({ x0: 0, y0: 0, x1: d.W, y1: d.D }, blocks, 0.8, rack);
     return out.slice(0, n);
   }
-  function roofCapacity(p, W, D) { return pvLayout(p, W, D, 9999).length; }
+  // Acomodo en coordenadas del edificio del proyecto (3D, recorrido, plantas): si la azotea real mide distinto, se escala a la huella
+  function pvLayout(p, W, D, n) {
+    var d = roofDims(p, W, D), L = pvLayoutRoof(p, W, D, n);
+    if (!d.real) return L;
+    var kx = W / d.W, ky = D / d.D;
+    return L.map(function (q) { return { x: q.x * kx, y: q.y * ky, w: q.w * kx, h: q.h * ky }; });
+  }
+  function roofCapacity(p, W, D) { return pvLayoutRoof(p, W, D, 9999).length; }
   function energy(p, r) {
     var e = energyOpts(p); if (!e.solar && !e.chargers && e.battery === 'no') return null;
     var f = r.city ? r.city.f : 1, lat = r.city ? r.city.lat : 20, H = hsp(lat), use = TIPOS[p.type] ? TIPOS[p.type].use : 'res';
@@ -700,9 +720,11 @@
     if (e.solar || off) {
       var need = mes * (off ? Math.max(1.25, e.cover) : e.cover) / (H * 30 * FV.pr), byCover = Math.max(2, Math.ceil(need * 1000 / FV.panelW)), want = e.exact ? e.n : byCover;
       o.exact = e.exact; o.panelsCover = byCover; o.panelsFull = Math.max(2, Math.ceil(mes / (H * 30 * FV.pr) * 1000 / FV.panelW));
-      var rz = roofZones(p, r.W, r.D); o.roofArea = rz ? rz.area : null; o.roofPlan = !!(e.roof && (e.roof.id || e.roof.zones.length));
+      var rz = roofZones(p, r.W, r.D), rd = roofDims(p, r.W, r.D); o.roofArea = rz ? rz.area : null; o.roofPlan = !!e.roof;
+      o.roofW = rd.W; o.roofD = rd.D; o.roofReal = rd.real; o.rack = e.roof ? e.roof.rack : 'normal';
       o.panelsWanted = want; o.roofMax = cap; o.panels = Math.min(want, cap); o.fits = want <= cap;
       o.kwp = o.panels * FV.panelW / 1000; o.gen = o.kwp * H * 30 * FV.pr; o.cobertura = o.gen / mes;
+      o.layoutRoof = pvLayoutRoof(p, r.W, r.D, o.panels);
       o.layout = pvLayout(p, r.W, r.D, o.panels);
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
       o.items.push({ n: 'Sistema fotovoltaico ' + nf(o.kwp) + ' kWp (' + o.panels + ' módulos de ' + FV.panelW + ' W)', v: o.kwp * FV.kwp * f });
@@ -728,14 +750,49 @@
     o.retorno = o.ahorroMes > 0 ? fvCost / (o.ahorroMes * 12) : null;
     o.co2 = (o.gen || 0) * 12 * FV.co2 / 1000; // t/año
     o.tarifa = tar;
+    o.fv = fvDesign(o);
     return o;
+  }
+  /* ---------- Ingeniería del diagrama unifilar fotovoltaico (prediseño, NOM-001-SEDE-2012 art. 690) ----------
+     Módulo de referencia 550 W: Voc 49.6 V, Vmp 41.9 V, Isc 14.0 A, Imp 13.1 A, coef. Voc −0.27 %/°C (−10 °C mínima). */
+  var MOD = { voc: 49.6, vmp: 41.9, isc: 14.0, imp: 13.1, kv: -0.0027, tmin: -10 };
+  var BREAKERS = [15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 500, 600, 800];
+  var AWG = [['14', 20], ['12', 25], ['10', 35], ['8', 50], ['6', 65], ['4', 85], ['3', 100], ['2', 115], ['1', 130], ['1/0', 150], ['2/0', 175], ['3/0', 200], ['4/0', 230], ['250 kcmil', 255], ['300 kcmil', 285], ['350 kcmil', 310], ['500 kcmil', 380]];
+  function breakerFor(a) { for (var i = 0; i < BREAKERS.length; i++) if (BREAKERS[i] >= a) return BREAKERS[i]; return Math.ceil(a / 100) * 100; }
+  function awgFor(a) { for (var i = 0; i < AWG.length; i++) if (AWG[i][1] >= a) return AWG[i][0]; return AWG[AWG.length - 1][0] + ' (2 por fase)'; }
+  function fvDesign(o) {
+    if (!o || !o.panels) return null;
+    var n = o.panels, kwac = o.inversorKw, tri = kwac > 10;
+    // Inversores: residencial monofásico hasta 10 kW (600 V CD); comercial trifásico hasta 50 kW por equipo (1000 V CD)
+    var unit = !tri ? kwac : kwac <= 50 ? kwac : 50, nInv = Math.max(1, Math.ceil(kwac / unit)), invKw = Math.ceil(kwac / nInv);
+    var vmax = tri ? 1000 : 600, vocCold = MOD.voc * (1 + MOD.kv * (MOD.tmin - 25)), maxLen = Math.floor(vmax / vocCold), minLen = tri ? 8 : 5;
+    var mppt = tri ? (invKw > 30 ? 4 : invKw > 15 ? 3 : 2) : (invKw > 5 ? 2 : 1);
+    var invs = [], left = n;
+    for (var i = 0; i < nInv; i++) {
+      var mods = Math.round(left / (nInv - i)); left -= mods;
+      var ns = Math.max(1, Math.ceil(mods / maxLen)), strings = [], m2 = mods;
+      for (var k = 0; k < ns; k++) { var len = Math.round(m2 / (ns - k)); m2 -= len; strings.push(len); }
+      invs.push({ kw: invKw, mods: mods, strings: strings, mppt: Math.min(mppt, ns) });
+    }
+    var vac = tri ? 220 : 220, iac = invKw * 1000 / (tri ? Math.sqrt(3) * vac : vac), brk = breakerFor(iac * 1.25);
+    var iTot = kwac * 1000 / (tri ? Math.sqrt(3) * vac : vac), brkTot = breakerFor(iTot * 1.25);
+    var longest = Math.max.apply(null, invs.map(function (v) { return Math.max.apply(null, v.strings); }));
+    return {
+      tri: tri, fases: tri ? '3F-4H 220/127 V' : '1F-3H 220/127 V', invs: invs, nInv: nInv, invKw: invKw, vmax: vmax,
+      maxLen: maxLen, minLen: minLen, short: invs.some(function (v) { return v.strings.some(function (l) { return l < minLen; }); }),
+      vocStr: longest * vocCold, vmpStr: longest * MOD.vmp, iscStr: MOD.isc, fusible: 25, cableCD: '10 AWG FV (PV Wire) 90 °C',
+      iac: iac, brkInv: brk, awgInv: awgFor(iac * 1.25), iTot: iTot, brkTot: brkTot, awgTot: awgFor(iTot * 1.25),
+      bat: o.kwh ? { kwh: o.kwh, kw: o.hibridoKw, brk: breakerFor(o.hibridoKw * 1000 / 48 * 1.25), v: 48 } : null,
+      ev: o.chargers ? { n: o.chargers, kw: o.chargerKw, brk: 40, awg: '8' } : null,
+      aislado: o.opts.battery === 'aislado', mod: MOD
+    };
   }
   function nf(v) { return (Math.round(v * 100) / 100).toLocaleString('es-MX', { maximumFractionDigits: 2 }); }
 
   window.RinovaProyecto = {
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
-    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, roofZones: roofZones, roofOpts: roofOpts,
+    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, pbEstac: pbEstac, pbEstacTipo: pbEstacTipo, LADOS: LADOS, deptoArea: deptoArea, minFor: minFor
   };
 })();
