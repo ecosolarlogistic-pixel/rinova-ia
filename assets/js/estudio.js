@@ -398,7 +398,7 @@
       ec.innerHTML = '<h4><span>Energía solar y movilidad eléctrica</span><b class="num">' + money(en.total) + '</b></h4>' +
         '<div class="en-figs">' + figs.slice(0, 8).map(function (x) { return '<div><b class="num">' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
         '<ul class="en-list">' + en.items.map(function (x) { return '<li><span>' + esc(x.n) + '</span><b class="num">' + money(x.v) + '</b></li>'; }).join('') + '</ul>' +
-        '<p class="note">Horas solares pico en ' + esc(r.city.short) + ': ' + nf1.format(en.hsp) + ' h/día · rendimiento del sistema 78 % · tarifa de referencia $' + nf1.format(en.tarifa) + ' por kWh. ' + (en.kwp && !en.fits ? 'La azotea admite ' + en.roofMax + ' módulos; el sistema se limitó a ese número. ' : '') + 'Dimensionamiento preliminar: el proyecto ejecutivo lo valida un instalador certificado con los recibos de CFE.</p>';
+        '<p class="note">Horas solares pico en ' + esc(r.city.short) + ': ' + nf1.format(en.hsp) + ' h/día · rendimiento del sistema 78 % · tarifa de referencia $' + nf1.format(en.tarifa) + ' por kWh. ' + (en.kwp && !en.fits ? 'La azotea admite ' + en.roofMax + ' módulos' + (en.exact ? ' de los ' + en.panelsWanted + ' que pediste' : '') + '; el sistema se limitó a ese número. ' : '') + (en.roofPlan ? 'Acomodo según el plano de azotea' + (en.roofArea ? ' (' + nf1.format(en.roofArea) + ' m² útiles)' : '') + '. ' : '') + 'Dimensionamiento preliminar: el proyecto ejecutivo lo valida un instalador certificado con los recibos de CFE.</p>';
     }
     $('#costPer').textContent = '· ' + money(r.unit) + ' por m²';
     $('#costSub').textContent = nf0.format(r.area) + ' m² · acabados ' + r.fin.name.toLowerCase() + ' · ' + r.city.name;
@@ -493,16 +493,19 @@
   }
   function energyUI() {
     var e = PR.energyOpts(p);
-    $('#pSolar').checked = e.solar; $('#pCover').value = String(e.cover); $('#pBattery').value = e.battery; $('#pChargers').value = e.chargers;
+    $('#pSolar').checked = e.solar; $('#pCover').value = e.exact ? 'exacto' : String(e.cover); $('#pBattery').value = e.battery; $('#pChargers').value = e.chargers;
+    if (document.activeElement !== $('#pPanels')) $('#pPanels').value = e.n;
     $('#pChargers').max = Math.max(0, p.parking | 0);
-    $('#fCover').hidden = !(e.solar || e.battery === 'aislado');
+    var pv = e.solar || e.battery === 'aislado';
+    $('#fCover').hidden = !pv; $('#fPanels').hidden = !(pv && e.exact); $('#btnAzotea').hidden = !pv;
   }
   function energyHint(r) {
     var el = $('#energyHint'); if (!el) return;
-    var en = r.energy;
+    var en = r.energy, az = $('#azSummary'), rf = p.energy && p.energy.roof;
+    if (az) az.textContent = rf ? (rf.id ? (rf.name || 'Plano subido') : 'Dibujado sobre la azotea') + ' · ' + rf.zones.filter(function (z) { return z.t === 'ok'; }).length + ' zona(s) útil(es), ' + rf.zones.filter(function (z) { return z.t === 'no'; }).length + ' obstáculo(s)' + (en && en.kwp ? ' · caben ' + en.roofMax + ' paneles' : '') : 'Sube foto, PDF o plano y marca dónde van los paneles';
     if (!en) { el.textContent = 'Agrega paneles, baterías o cargadores para dimensionar el sistema y sumarlo al presupuesto.'; return; }
     var t = [];
-    if (en.kwp) t.push(nf1.format(en.kwp) + ' kWp · ' + en.panels + ' paneles · ' + nf0.format(en.gen) + ' kWh/mes (' + Math.round(Math.min(9.99, en.cobertura) * 100) + ' % del consumo)' + (en.fits ? '' : ' · la azotea admite ' + en.roofMax));
+    if (en.kwp) t.push(nf1.format(en.kwp) + ' kWp · ' + en.panels + ' paneles · ' + nf0.format(en.gen) + ' kWh/mes (' + Math.round(Math.min(9.99, en.cobertura) * 100) + ' % del consumo)' + (en.fits ? ' · la azotea admite ' + en.roofMax : en.exact ? ' · pediste ' + en.panelsWanted + ', la azotea solo admite ' + en.roofMax : ' · la azotea admite ' + en.roofMax) + (en.exact ? ' · el 100 % se cubre con ' + en.panelsFull : ''));
     if (en.kwh) t.push(en.kwh + ' kWh de baterías');
     if (en.chargers) t.push(en.chargers + ' cargador(es) de ' + en.chargerKw + ' kW');
     if (en.opts.chargers > en.chargers) t.push('máximo un cargador por cajón');
@@ -541,7 +544,13 @@
     ['#pUnits', 'input', function (e) { p.units = clamp(e.target.value, p.type === 'iglesia' ? 0 : PR.TIPOS[p.type].unitsMin || 1, (PR.TIPOS[p.type].unitsMax || 24), 4) | 0; }],
     ['#pLayout', 'change', function (e) { p.layout = e.target.value; }],
     ['#pSolar', 'change', function (e) { p.energy = Object.assign({}, p.energy, { solar: e.target.checked }); energyUI(); }],
-    ['#pCover', 'change', function (e) { p.energy = Object.assign({}, p.energy, { cover: +e.target.value }); }],
+    ['#pCover', 'change', function (e) {
+      var v = e.target.value;
+      if (v === 'exacto') { var r0 = last && last.energy; p.energy = Object.assign({}, p.energy, { exact: true, n: p.energy && p.energy.exact ? p.energy.n : (r0 && r0.panels) || 10 }); }
+      else p.energy = Object.assign({}, p.energy, { exact: false, cover: +v });
+      energyUI(); if (v === 'exacto') setTimeout(function () { $('#pPanels').focus(); $('#pPanels').select(); }, 30);
+    }],
+    ['#pPanels', 'input', function (e) { var v = parseInt(e.target.value, 10); if (!(v >= 1)) return false; p.energy = Object.assign({}, p.energy, { exact: true, n: Math.min(2000, v) }); }],
     ['#pBattery', 'change', function (e) { p.energy = Object.assign({}, p.energy, { battery: e.target.value }); energyUI(); }],
     ['#pChargers', 'input', function (e) { p.energy = Object.assign({}, p.energy, { chargers: clamp(e.target.value, 0, 40, 0) | 0 }); }],
     ['#pFlooring', 'change', function (e) { p.flooring = e.target.value; }],
