@@ -71,30 +71,42 @@
   /* ---------- Diálogo ---------- */
   var dlg = $('#dlgAzotea'), svg = $('#azSvg');
   if (!dlg || !svg) return;
-  var draft = null, img = null, imgChanged = false, mode = 'ok', drag = null;
-  function roofDims() { var r = E.result(); return { W: r.W, D: r.D }; }
+  var draft = null, img = null, imgChanged = false, mode = 'ok', drag = null, dimsTouched = false;
+  function projDims() { var r = E.result(); return { W: r.W, D: r.D }; }
+  // Medidas de la azotea en el diálogo: las reales capturadas o, si no, la huella del proyecto
+  function roofDims() { var pd = projDims(); return { W: draft && draft.W || pd.W, D: draft && draft.D || pd.D }; }
+  // Con plano y sin medidas capturadas a mano: el fondo sale de la proporción del contorno marcado
+  function autoDims() {
+    if (!img || dimsTouched || !draft.frameSet) return;
+    var pd = projDims(), W = draft.W || pd.W, fw = draft.frame.w * img.w, fh = draft.frame.h * img.h;
+    draft.W = Math.round(W * 10) / 10; draft.D = Math.round(W * fh / fw * 10) / 10;
+  }
+  function dimsUI() { var d = roofDims(); if (document.activeElement !== $('#azW')) $('#azW').value = d.W.toFixed(1); if (document.activeElement !== $('#azD')) $('#azD').value = d.D.toFixed(1); }
   function newId() { return 'az' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function open() {
     var p = E.project(), rf = p.energy && p.energy.roof;
-    draft = rf ? JSON.parse(JSON.stringify(rf)) : { id: null, name: '', rot: 0, frame: { x: 0, y: 0, w: 1, h: 1 }, zones: [] };
+    draft = rf ? JSON.parse(JSON.stringify(rf)) : { id: null, name: '', rot: 0, frame: { x: 0, y: 0, w: 1, h: 1 }, zones: [], rack: 'normal' };
+    draft.frameSet = true; dimsTouched = !!(rf && rf.W);
     img = draft.id ? imgGet(draft.id) : null; imgChanged = false;
+    // plano guardado antes sin contorno marcado (toda la foto): se pide marcarlo
+    if (img && !(rf && rf.W) && draft.frame.w >= 0.999 && draft.frame.h >= 0.999) draft.frameSet = false;
+    $('#azRack').value = draft.rack === 'compacto' ? 'compacto' : 'normal';
     if (draft.id && !img) draft.id = null; // la imagen no está en este navegador: se conservan las zonas
-    setMode(img ? (draft.zones.length ? 'ok' : 'frame') : 'ok');
+    setMode(img && !draft.frameSet ? 'frame' : img && !draft.zones.length ? 'frame' : 'ok');
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     draw();
   }
   function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
   var HELP = {
-    frame: 'Arrastra un rectángulo sobre el borde de la azotea en tu plano. Ese rectángulo equivale a la azotea del proyecto ({W} × {D} m).',
-    ok: 'Dibuja las áreas libres donde sí se pueden instalar paneles. Puedes marcar varias; los paneles se acomodan solo dentro de ellas.',
-    no: 'Marca tinacos, domos, cubo de escalera, equipos o zonas con sombra: ahí no se pone ningún panel.'
+    frame: '<b>Paso 1 · Contorno.</b> Arrastra un rectángulo justo sobre el borde de la azotea (sin calle ni vecinos). Luego escribe su frente real en metros; el fondo se calcula solo y lo puedes corregir.',
+    ok: '<b>Paso 2 · Zona útil.</b> Dibuja las áreas libres donde sí van paneles (puedes marcar varias). Si no marcas ninguna, se usa toda la azotea con 0.80 m de margen.',
+    no: '<b>Paso 3 · Obstáculos.</b> Marca domos, tragaluces, cubo de escalera, pérgolas, tinacos, equipos o zonas con sombra: ahí no se pone ningún panel.'
   };
   function setMode(m) {
     if (m === 'frame' && !img) m = 'ok';
     mode = m;
     Array.prototype.forEach.call($('#azMode').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === m)); b.disabled = b.dataset.v === 'frame' && !img; });
-    var d = roofDims();
-    $('#azHelp').textContent = HELP[m].replace('{W}', nf1.format(d.W)).replace('{D}', nf1.format(d.D));
+    $('#azHelp').innerHTML = HELP[m];
   }
   // Sistema de coordenadas del dibujo: píxeles de la imagen, o la azotea a escala si no hay imagen
   function view() {
@@ -103,15 +115,25 @@
     var s = 1000 / Math.max(d.W, d.D), pad = 60;
     return { vw: d.W * s + pad * 2, vh: d.D * s + pad * 2, fx: pad, fy: pad, fw: d.W * s, fh: d.D * s, W: d.W, D: d.D };
   }
-  function roofForSim() { return { id: draft.id || (img ? 'tmp' : null), name: draft.name, rot: 0, frame: draft.frame, zones: draft.zones }; }
+  function roofForSim() {
+    var o = { id: draft.id || (img ? 'tmp' : null), name: draft.name, rot: 0, frame: draft.frame, zones: draft.zones, rack: draft.rack };
+    if ((img || dimsTouched) && draft.W && draft.D) { o.W = draft.W; o.D = draft.D; }
+    return o;
+  }
   function sim() {
     var p = E.project();
     return E.simulate({ energy: Object.assign({}, p.energy, { roof: roofForSim() }) }).energy;
   }
   function el(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
   function draw() {
-    var v = view(), u = Math.max(v.vw, v.vh) / 600, en = sim();
-    svg.setAttribute('viewBox', '0 0 ' + v.vw + ' ' + v.vh);
+    var v = view(), en = sim(), vb = [0, 0, v.vw, v.vh];
+    // con el contorno marcado, se acerca a la azotea (en modo Contorno se ve la foto completa)
+    if (img && draft.frameSet && mode !== 'frame' && (draft.frame.w < 0.95 || draft.frame.h < 0.95)) {
+      var pad = Math.max(v.fw, v.fh) * 0.12; vb = [Math.max(0, v.fx - pad), Math.max(0, v.fy - pad), 0, 0];
+      vb[2] = Math.min(v.vw, v.fx + v.fw + pad) - vb[0]; vb[3] = Math.min(v.vh, v.fy + v.fh + pad) - vb[1];
+    }
+    var u = Math.max(vb[2], vb[3]) / 600;
+    svg.setAttribute('viewBox', vb.join(' '));
     svg.innerHTML = '';
     var defs = el('defs', {}); defs.innerHTML = '<pattern id="azHatch" width="' + 8 * u + '" height="' + 8 * u + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="' + 8 * u + '" height="' + 8 * u + '" fill="rgba(192,57,43,.18)"/><line x1="0" y1="0" x2="0" y2="' + 8 * u + '" stroke="#C0392B" stroke-width="' + 1.4 * u + '"/></pattern>'; svg.appendChild(defs);
     if (img) {
@@ -120,19 +142,25 @@
     } else svg.appendChild(el('rect', { x: v.fx, y: v.fy, width: v.fw, height: v.fh, fill: '#F4F5F7' }));
     var X = function (m) { return v.fx + m / v.W * v.fw; }, Y = function (m) { return v.fy + m / v.D * v.fh; };
     // paneles que caben (todos, en tenue) y los que usa el sistema
-    var all = PR.pvLayout(Object.assign({}, E.project(), { energy: Object.assign({}, E.project().energy, { roof: roofForSim() }) }), v.W, v.D, 9999), used = en && en.layout ? en.layout.length : 0;
+    var pd = projDims(), pending = img && !draft.frameSet;
+    var all = pending ? [] : PR.pvLayoutRoof(Object.assign({}, E.project(), { energy: Object.assign({}, E.project().energy, { roof: roofForSim() }) }), pd.W, pd.D, 9999), used = en && en.layoutRoof ? en.layoutRoof.length : 0;
     all.forEach(function (q, k) { svg.appendChild(el('rect', { x: X(q.x), y: Y(q.y), width: q.w / v.W * v.fw, height: q.h / v.D * v.fh, fill: k < used ? '#1F3A66' : 'rgba(31,58,102,.25)', stroke: '#9FB4D6', 'stroke-width': 0.6 * u })); });
     draft.zones.forEach(function (z, k) {
       var a = { x: v.fx + z.x * v.fw, y: v.fy + z.y * v.fh, width: z.w * v.fw, height: z.h * v.fh };
       svg.appendChild(el('rect', Object.assign(a, z.t === 'no' ? { fill: 'url(#azHatch)', stroke: '#C0392B', 'stroke-width': 2 * u } : { fill: 'rgba(46,139,87,.14)', stroke: '#2E8B57', 'stroke-width': 2 * u, 'stroke-dasharray': 6 * u + ' ' + 4 * u })));
       var t = el('text', { x: a.x + 6 * u, y: a.y + 16 * u, 'font-size': 14 * u, 'font-weight': 700, fill: z.t === 'no' ? '#C0392B' : '#1E6B43', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t.textContent = (z.t === 'no' ? 'O' : 'Z') + (k + 1); svg.appendChild(t);
     });
+    if (pending) {
+      var msg = el('text', { x: v.vw / 2, y: v.vh * 0.12, 'font-size': 22 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#fff', 'paint-order': 'stroke', stroke: '#0F172A', 'stroke-width': 5 * u }); msg.textContent = 'Arrastra un rectángulo sobre la azotea';
+      svg.appendChild(msg); dragRect(v, u); list(v); stats(v, 0, null); imgUI(); dimsUI(); return;
+    }
     svg.appendChild(el('rect', { x: v.fx, y: v.fy, width: v.fw, height: v.fh, fill: 'none', stroke: '#B8862B', 'stroke-width': 3 * u }));
-    var t1 = el('text', { x: v.fx + v.fw / 2, y: Math.min(v.vh - 4 * u, v.fy + v.fh + 18 * u), 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t1.textContent = 'Frente ' + nf1.format(v.W) + ' m (calle)'; svg.appendChild(t1);
-    var cx = Math.max(16 * u, v.fx - 8 * u), cy = v.fy + v.fh / 2, t2 = el('text', { x: cx, y: cy, 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', transform: 'rotate(-90 ' + cx + ' ' + cy + ')', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t2.textContent = 'Fondo ' + nf1.format(v.D) + ' m'; svg.appendChild(t2);
-    if (drag && drag.cur) { var r = norm(drag.a, drag.cur); svg.appendChild(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: mode === 'no' ? 'rgba(192,57,43,.2)' : mode === 'ok' ? 'rgba(46,139,87,.2)' : 'rgba(184,134,43,.15)', stroke: mode === 'no' ? '#C0392B' : mode === 'ok' ? '#2E8B57' : '#B8862B', 'stroke-width': 2 * u, 'stroke-dasharray': 5 * u + ' ' + 3 * u })); }
-    list(v); stats(v, all.length, en); imgUI();
+    var t1 = el('text', { x: v.fx + v.fw / 2, y: Math.min(vb[1] + vb[3] - 4 * u, v.fy + v.fh + 18 * u), 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t1.textContent = 'Frente ' + nf1.format(v.W) + ' m (calle)'; svg.appendChild(t1);
+    var cx = Math.max(vb[0] + 16 * u, v.fx - 8 * u), cy = v.fy + v.fh / 2, t2 = el('text', { x: cx, y: cy, 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', transform: 'rotate(-90 ' + cx + ' ' + cy + ')', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t2.textContent = 'Fondo ' + nf1.format(v.D) + ' m'; svg.appendChild(t2);
+    dragRect(v, u);
+    list(v); stats(v, all.length, en); imgUI(); dimsUI();
   }
+  function dragRect(v, u) { if (drag && drag.cur) { var r = norm(drag.a, drag.cur); svg.appendChild(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: mode === 'no' ? 'rgba(192,57,43,.2)' : mode === 'ok' ? 'rgba(46,139,87,.2)' : 'rgba(184,134,43,.15)', stroke: mode === 'no' ? '#C0392B' : mode === 'ok' ? '#2E8B57' : '#B8862B', 'stroke-width': 2 * u, 'stroke-dasharray': 5 * u + ' ' + 3 * u })); } }
   function list(v) {
     $('#azList').innerHTML = draft.zones.map(function (z, k) {
       var w = z.w * v.W, h = z.h * v.D;
@@ -140,11 +168,14 @@
     }).join('');
   }
   function stats(v, cap, en) {
+    if (img && !draft.frameSet) { $('#azStats').innerHTML = '<b>Marca primero el contorno de la azotea</b> para calcular cuántos paneles caben.'; return; }
     var ok = draft.zones.filter(function (z) { return z.t === 'ok'; }), area = ok.length ? ok.reduce(function (s, z) { return s + z.w * v.W * z.h * v.D; }, 0) : v.W * v.D;
-    var t = '<b>' + (ok.length ? 'Área útil marcada' : 'Toda la azotea') + ':</b> ' + nf1.format(area) + ' m²<br><b>Caben ' + cap + ' paneles</b> (' + nf1.format(cap * PR.FV.panelW / 1000) + ' kWp)';
-    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + '</b>');
+    var t = '<b>Azotea:</b> ' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m (' + nf1.format(v.W * v.D) + ' m²)<br><b>' + (ok.length ? 'Área útil marcada' : 'Área útil (toda la azotea)') + ':</b> ' + nf1.format(area) + ' m²<br><b>Caben ' + cap + ' paneles</b> (' + nf1.format(cap * PR.FV.panelW / 1000) + ' kWp)';
+    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + '</b>' + (draft.rack !== 'compacto' ? ' (prueba el acomodo compacto)' : ''));
     if (!ok.length && draft.zones.length) t += '<br><small>Sin zonas útiles se usa toda la azotea menos los obstáculos.</small>';
-    if (img) { var ar = v.fw / v.fh, pr = v.W / v.D; if (Math.abs(Math.log(ar / pr)) > 0.25) t += '<br><small style="color:#9A5B00">El contorno marcado es de proporción ' + nf1.format(ar) + ':1 y la azotea del proyecto mide ' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m (' + nf1.format(pr) + ':1). Revisa el contorno o ajusta frente y fondo del proyecto para que las medidas coincidan.</small>'; }
+    var pd = projDims();
+    var diff = Math.abs(v.W / pd.W - 1) > 0.05 || Math.abs(v.D / pd.D - 1) > 0.05; $('#azFit').hidden = !diff;
+    if (diff) t += '<br><small style="color:#6B7280">El 3D y las plantas usan la huella del proyecto (' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m) y el acomodo se ajusta a ella; la lámina FV-01 usa estas medidas reales. Usa «Ajustar el proyecto a estas medidas» para que todo coincida.</small>';
     $('#azStats').innerHTML = t;
   }
   function pt(e) { var m = svg.getScreenCTM(); if (!m) return { x: 0, y: 0 }; var q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; q = q.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; }
@@ -159,8 +190,9 @@
     if (r.w < min || r.h < min) { draw(); return; }
     if (mode === 'frame') {
       var x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(v.vw, r.x + r.w), y1 = Math.min(v.vh, r.y + r.h);
-      draft.frame = { x: x0 / v.vw, y: y0 / v.vh, w: (x1 - x0) / v.vw, h: (y1 - y0) / v.vh };
-      setMode('ok');
+      draft.frame = { x: x0 / v.vw, y: y0 / v.vh, w: (x1 - x0) / v.vw, h: (y1 - y0) / v.vh }; draft.frameSet = true;
+      autoDims(); setMode('ok');
+      E.toast('Contorno marcado: ' + nf1.format(draft.W) + ' × ' + nf1.format(draft.D) + ' m. Corrige el frente o el fondo real si hace falta.');
     } else {
       var zx0 = Math.max(0, (r.x - v.fx) / v.fw), zy0 = Math.max(0, (r.y - v.fy) / v.fh), zx1 = Math.min(1, (r.x + r.w - v.fx) / v.fw), zy1 = Math.min(1, (r.y + r.h - v.fy) / v.fh);
       if (zx1 - zx0 > 0.01 && zy1 - zy0 > 0.01 && draft.zones.length < 40) draft.zones.push({ x: zx0, y: zy0, w: zx1 - zx0, h: zy1 - zy0, t: mode });
@@ -188,26 +220,54 @@
       img = pack(c, file.name); imgChanged = true;
       draft.name = file.name; draft.frame = autoFrame(toCanvas(c, 1600)); draft.rot = 0;
       var found = draft.frame.w < 0.999 || draft.frame.h < 0.999;
+      draft.frameSet = found; autoDims();
       setMode(found ? 'ok' : 'frame'); draw();
       E.toast(found ? 'Plano cargado y contorno de la azotea detectado. Marca las zonas útiles y los obstáculos.' : 'Plano cargado. Arrastra sobre el borde de la azotea para marcar su contorno.');
     }).catch(function () { imgUI(); E.toast(isPdf ? 'No se pudo leer el PDF. Prueba con una foto o captura del plano.' : 'No se pudo leer la imagen. Prueba con JPG o PNG.'); });
   });
   $('#azRot').addEventListener('click', function () {
     if (!img) return;
-    rotate90(img.src).then(function (c) { img = pack(c, img.name); imgChanged = true; draft.rot = (draft.rot + 90) % 360; draft.frame = autoFrame(c); setMode(draft.frame.w < 0.999 || draft.frame.h < 0.999 ? 'ok' : 'frame'); draw(); });
+    rotate90(img.src).then(function (c) { img = pack(c, img.name); imgChanged = true; draft.rot = (draft.rot + 90) % 360; draft.frame = autoFrame(c); draft.frameSet = draft.frame.w < 0.999 || draft.frame.h < 0.999; autoDims(); setMode(draft.frameSet ? 'ok' : 'frame'); draw(); });
   });
-  $('#azDelImg').addEventListener('click', function () { img = null; imgChanged = true; draft.frame = { x: 0, y: 0, w: 1, h: 1 }; draft.name = ''; setMode('ok'); draw(); });
-  $('#azReset').addEventListener('click', function () { draft.zones = []; draw(); E.toast('Se usará toda la azotea (con 0.80 m de margen perimetral).'); });
+  $('#azDelImg').addEventListener('click', function () { img = null; imgChanged = true; draft.frame = { x: 0, y: 0, w: 1, h: 1 }; draft.frameSet = true; draft.name = ''; if (!dimsTouched) { delete draft.W; delete draft.D; } setMode('ok'); draw(); });
+  $('#azReset').addEventListener('click', function () { draft.zones = []; if (!img) { delete draft.W; delete draft.D; dimsTouched = false; } draw(); E.toast('Se usará toda la azotea (con 0.80 m de margen perimetral).'); });
   $('#azCancel').addEventListener('click', close);
+  // Ajusta frente y fondo del proyecto para que la huella del edificio sea la azotea real (el edificio ocupa 92 % del frente y 82 % del fondo)
+  $('#azFit').addEventListener('click', function () {
+    var d = roofDims(), p = E.project();
+    if (p.sk) { E.toast('Este proyecto usa planos subidos: sus medidas salen de esos planos. Ajusta las cotas desde «Subir planos».'); return; }
+    // primero se guardan las medidas reales en el proyecto para que la huella las tome
+    var rf = Object.assign({}, roofForSim(), { W: d.W, D: d.D }); if (rf.id === 'tmp') rf.id = null;
+    var keepId = p.energy && p.energy.roof && p.energy.roof.id;
+    if (!imgChanged && keepId) rf.id = keepId;
+    p.energy = Object.assign({}, p.energy, { roof: rf }); dimsTouched = true; draft.W = d.W; draft.D = d.D;
+    E.apply({ fitRoof: true, front: Math.max(p.front, Math.ceil(d.W / 0.92 * 2) / 2), depth: Math.max(p.depth, Math.ceil(d.D / 0.82 * 2) / 2) });
+    E.refresh();
+    var pd = projDims();
+    draw();
+    E.toast(Math.abs(pd.W - d.W) < 0.3 && Math.abs(pd.D - d.D) < 0.3 ? 'Proyecto ajustado: el edificio mide ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m, igual que la azotea.' : 'Proyecto ajustado hasta donde lo permite el terreno capturado: ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m.');
+  });
+  function dimIn(k) { return function (e) { var v = parseFloat(e.target.value); if (!(v >= 2 && v <= 400)) return; if (!draft.W || !draft.D) { var d = roofDims(); draft.W = d.W; draft.D = d.D; } draft[k] = v; dimsTouched = true; draw(); }; }
+  $('#azW').addEventListener('input', function (e) {
+    // con plano y fondo aún automático: el fondo sigue la proporción del contorno
+    var v = parseFloat(e.target.value); if (!(v >= 2 && v <= 400)) return;
+    if (img && draft.frameSet && !draft.dTouched) { var fw = draft.frame.w * img.w, fh = draft.frame.h * img.h; draft.W = v; draft.D = Math.round(v * fh / fw * 10) / 10; dimsTouched = true; draw(); }
+    else dimIn('W')(e);
+  });
+  $('#azD').addEventListener('input', function (e) { draft.dTouched = true; dimIn('D')(e); });
+  $('#azRack').addEventListener('change', function (e) { draft.rack = e.target.value; draw(); });
   $('#azClose').addEventListener('click', close);
   $('#azGo').addEventListener('click', function () {
+    if (img && !draft.frameSet) { setMode('frame'); E.toast('Primero arrastra un rectángulo sobre la azotea en la foto.'); return; }
     var p = E.project(), old = p.energy && p.energy.roof && p.energy.roof.id;
     if (imgChanged) {
       if (old) imgDel(old);
       draft.id = null;
       if (img) { var id = newId(); if (imgSet(id, img)) draft.id = id; else E.toast('El navegador no tiene espacio para guardar la imagen; se guardan solo las zonas.'); }
     }
-    var roof = draft.id || draft.zones.length ? { id: draft.id, name: draft.id ? draft.name : '', rot: draft.rot, frame: draft.frame, zones: draft.zones } : null;
+    var real = (img || dimsTouched) && draft.W && draft.D;
+    var roof = draft.id || draft.zones.length || real || draft.rack === 'compacto' ? { id: draft.id, name: draft.id ? draft.name : '', rot: draft.rot, frame: draft.frame, zones: draft.zones, rack: draft.rack } : null;
+    if (roof && real) { roof.W = draft.W; roof.D = draft.D; }
     var en = Object.assign({}, p.energy); if (roof) en.roof = roof; else delete en.roof;
     p.energy = en;
     E.apply({}); E.refresh(); close();
