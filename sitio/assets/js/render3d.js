@@ -379,9 +379,9 @@
         var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
         var pvY = Math.max(H + 0.6, bodyTop + 0.1), tilt = 0.17;
         s.pv.forEach(function (q) {
-          var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2;
-          var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2, cz); pm.rotation.x = tilt; pm.castShadow = true; root.add(pm);
-          box(mRack, 0.05, pvY - H + 0.2, 0.05, cx, (pvY + H) / 2, cz + q.h / 2 - 0.1);
+          var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2, up = q.top ? 2.6 : 0; // sobre pérgola: a la altura de su cubierta
+          var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2 + up, cz); pm.rotation.x = tilt; pm.castShadow = true; root.add(pm);
+          box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1);
         });
       }
       // ---- Cargadores para autos eléctricos: junto a la cochera o, sin ella, en la banqueta con su cajón pintado

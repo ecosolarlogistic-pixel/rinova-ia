@@ -783,6 +783,7 @@
     }
     if (rz) {
       rz.ok.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
+      (rz.top || []).forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">PÉRGOLA CON PANELES</text>'); });
       rz.no.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/><line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
     if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
@@ -796,6 +797,9 @@
     if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
     if (en.kwp && real) rows.push(['Azotea (plano)', n2(RW) + ' × ' + n2(RD) + ' m']);
     if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
+    if (en.kwp && en.roofTop) rows.push(['Sobre pérgola', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
+    if (en.kwp && en.capConTodo > en.roofMax && !en.fits) rows.push(['Sobre todos los obst.', Math.min(en.capConTodo, en.panelsWanted) + ' módulos']);
+    if (en.kwp && !en.fits) rows.push(['Faltan en total', (en.panelsWanted - en.panels) + ' módulos']);
     if (en.kwp && en.rack === 'compacto') rows.push(['Estructura', 'Compacta baja inclinación']);
     if (en.kwp && en.exact) rows.push(['Criterio', en.panelsWanted + ' módulos solicitados']);
     if (en.kwh) rows.push(['Baterías LFP', en.kwh + ' kWh'], ['Inv. híbrido', en.hibridoKw + ' kW'], ['Autonomía', n1(en.autonomia) + ' días']);
@@ -809,7 +813,9 @@
     var dy = by + 60 + rows.length * 22, items = [];
     if (en.kwp) items.push('Arreglo FV'); items.push(en.kwh ? 'Inversor híbrido' : 'Inversor'); if (en.kwh) items.push('Baterías'); items.push('Tablero'); if (en.opts.battery !== 'aislado') items.push('Medidor CFE');
     o.push('<g font-size="10" font-weight="700" text-anchor="middle">');
-    var stp = Math.min(44, (VH - TB - 110 - dy) / Math.max(1, items.length)); items.forEach(function (t, k) { var yy = dy + k * stp; o.push('<rect x="' + (bx + 70) + '" y="' + yy + '" width="160" height="28" rx="6" fill="#fff" stroke="' + TECH + '"/><text x="' + (bx + 150) + '" y="' + (yy + 18) + '" fill="' + TECH + '">' + esc(t) + '</text>'); if (k) o.push('<line x1="' + (bx + 150) + '" y1="' + (yy - stp + 28) + '" x2="' + (bx + 150) + '" y2="' + yy + '" stroke="' + TECH + '" stroke-width="1.5"/>'); });
+    var stp = Math.min(44, (VH - TB - 110 - dy) / Math.max(1, items.length));
+    if (stp < 32) { items = []; o.push('<text x="' + (bx + 150) + '" y="' + (dy + 10) + '" text-anchor="middle" font-size="10" fill="' + TECH + '">Esquema completo en la lámina FV-02 (unifilar)</text>'); }
+    items.forEach(function (t, k) { var yy = dy + k * stp; o.push('<rect x="' + (bx + 70) + '" y="' + yy + '" width="160" height="28" rx="6" fill="#fff" stroke="' + TECH + '"/><text x="' + (bx + 150) + '" y="' + (yy + 18) + '" fill="' + TECH + '">' + esc(t) + '</text>'); if (k) o.push('<line x1="' + (bx + 150) + '" y1="' + (yy - stp + 28) + '" x2="' + (bx + 150) + '" y2="' + yy + '" stroke="' + TECH + '" stroke-width="1.5"/>'); });
     o.push('</g>');
     o.push(north(VW - 60, VH - TB - 60), scaleBar(s));
     return o.join('');
