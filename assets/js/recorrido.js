@@ -1152,7 +1152,7 @@
       // paneles solares en la azotea
       if (F.pv) {
         var Lt = model[top], pvY = Lt.base + Lt.H + 0.75, mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
-        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY, q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
+        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? 2.6 : 0), q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
       }
     }
     // Límites caminables: el terreno completo en planta baja, la huella del edificio en los niveles

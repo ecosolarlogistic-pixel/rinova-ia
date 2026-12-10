@@ -100,7 +100,7 @@
   var HELP = {
     frame: '<b>Paso 1 · Contorno.</b> Arrastra un rectángulo justo sobre el borde de la azotea (sin calle ni vecinos). Luego escribe su frente real en metros; el fondo se calcula solo y lo puedes corregir.',
     ok: '<b>Paso 2 · Zona útil.</b> Dibuja las áreas libres donde sí van paneles (puedes marcar varias). Si no marcas ninguna, se usa toda la azotea con 0.80 m de margen.',
-    no: '<b>Paso 3 · Obstáculos.</b> Marca domos, tragaluces, cubo de escalera, pérgolas, tinacos, equipos o zonas con sombra: ahí no se pone ningún panel.'
+    no: '<b>Paso 3 · Obstáculos.</b> Marca domos, tragaluces, cubo de escalera, pérgolas, tinacos, equipos o zonas con sombra: ahí no se pone ningún panel, salvo que marques «Instalar paneles encima» (pérgola o techumbre).'
   };
   function setMode(m) {
     if (m === 'frame' && !img) m = 'ok';
@@ -147,13 +147,14 @@
     all.forEach(function (q, k) { svg.appendChild(el('rect', { x: X(q.x), y: Y(q.y), width: q.w / v.W * v.fw, height: q.h / v.D * v.fh, fill: k < used ? '#1F3A66' : 'rgba(31,58,102,.25)', stroke: '#9FB4D6', 'stroke-width': 0.6 * u })); });
     draft.zones.forEach(function (z, k) {
       var a = { x: v.fx + z.x * v.fw, y: v.fy + z.y * v.fh, width: z.w * v.fw, height: z.h * v.fh };
-      svg.appendChild(el('rect', Object.assign(a, z.t === 'no' ? { fill: 'url(#azHatch)', stroke: '#C0392B', 'stroke-width': 2 * u } : { fill: 'rgba(46,139,87,.14)', stroke: '#2E8B57', 'stroke-width': 2 * u, 'stroke-dasharray': 6 * u + ' ' + 4 * u })));
-      var t = el('text', { x: a.x + 6 * u, y: a.y + 16 * u, 'font-size': 14 * u, 'font-weight': 700, fill: z.t === 'no' ? '#C0392B' : '#1E6B43', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t.textContent = (z.t === 'no' ? 'O' : 'Z') + (k + 1); svg.appendChild(t);
+      svg.appendChild(el('rect', Object.assign(a, z.t === 'no' ? { fill: 'url(#azHatch)', stroke: '#C0392B', 'stroke-width': 2 * u } : z.t === 'top' ? { fill: 'rgba(184,134,43,.12)', stroke: '#B8862B', 'stroke-width': 2.4 * u, 'stroke-dasharray': 3 * u + ' ' + 3 * u } : { fill: 'rgba(46,139,87,.14)', stroke: '#2E8B57', 'stroke-width': 2 * u, 'stroke-dasharray': 6 * u + ' ' + 4 * u })));
+      var t = el('text', { x: a.x + 6 * u, y: a.y + 16 * u, 'font-size': 14 * u, 'font-weight': 700, fill: z.t === 'no' ? '#C0392B' : z.t === 'top' ? '#8A6418' : '#1E6B43', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t.textContent = (z.t === 'ok' ? 'Z' : 'O') + (k + 1); svg.appendChild(t);
     });
     if (pending) {
       var msg = el('text', { x: v.vw / 2, y: v.vh * 0.12, 'font-size': 22 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#fff', 'paint-order': 'stroke', stroke: '#0F172A', 'stroke-width': 5 * u }); msg.textContent = 'Arrastra un rectángulo sobre la azotea';
       svg.appendChild(msg); dragRect(v, u); list(v); stats(v, 0, null); imgUI(); dimsUI(); return;
     }
+    all.forEach(function (q, k) { if (q.top) svg.appendChild(el('rect', { x: X(q.x), y: Y(q.y), width: q.w / v.W * v.fw, height: q.h / v.D * v.fh, fill: k < used ? '#2B4C80' : 'rgba(43,76,128,.3)', stroke: '#E8C77A', 'stroke-width': 0.7 * u })); });
     svg.appendChild(el('rect', { x: v.fx, y: v.fy, width: v.fw, height: v.fh, fill: 'none', stroke: '#B8862B', 'stroke-width': 3 * u }));
     var t1 = el('text', { x: v.fx + v.fw / 2, y: Math.min(vb[1] + vb[3] - 4 * u, v.fy + v.fh + 18 * u), 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t1.textContent = 'Frente ' + nf1.format(v.W) + ' m (calle)'; svg.appendChild(t1);
     var cx = Math.max(vb[0] + 16 * u, v.fx - 8 * u), cy = v.fy + v.fh / 2, t2 = el('text', { x: cx, y: cy, 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', transform: 'rotate(-90 ' + cx + ' ' + cy + ')', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t2.textContent = 'Fondo ' + nf1.format(v.D) + ' m'; svg.appendChild(t2);
@@ -163,15 +164,21 @@
   function dragRect(v, u) { if (drag && drag.cur) { var r = norm(drag.a, drag.cur); svg.appendChild(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: mode === 'no' ? 'rgba(192,57,43,.2)' : mode === 'ok' ? 'rgba(46,139,87,.2)' : 'rgba(184,134,43,.15)', stroke: mode === 'no' ? '#C0392B' : mode === 'ok' ? '#2E8B57' : '#B8862B', 'stroke-width': 2 * u, 'stroke-dasharray': 5 * u + ' ' + 3 * u })); } }
   function list(v) {
     $('#azList').innerHTML = draft.zones.map(function (z, k) {
-      var w = z.w * v.W, h = z.h * v.D;
-      return '<li><i style="background:' + (z.t === 'no' ? '#C0392B' : '#2E8B57') + '"></i><span>' + (z.t === 'no' ? 'Obstáculo O' : 'Zona útil Z') + (k + 1) + ' · ' + nf1.format(w) + ' × ' + nf1.format(h) + ' m (' + nf1.format(w * h) + ' m²)</span><button type="button" data-del="' + k + '" aria-label="Quitar">×</button></li>';
+      var w = z.w * v.W, h = z.h * v.D, ob = z.t !== 'ok';
+      return '<li><i style="background:' + (z.t === 'no' ? '#C0392B' : z.t === 'top' ? '#B8862B' : '#2E8B57') + '"></i><span>' + (z.t === 'ok' ? 'Zona útil Z' : z.t === 'top' ? 'Pérgola con paneles O' : 'Obstáculo O') + (k + 1) + ' · ' + nf1.format(w) + ' × ' + nf1.format(h) + ' m (' + nf1.format(w * h) + ' m²)' +
+        (ob ? '<label class="az-top"><input type="checkbox" data-top="' + k + '"' + (z.t === 'top' ? ' checked' : '') + '> Instalar paneles encima (pérgola o techumbre)</label>' : '') + '</span><button type="button" data-del="' + k + '" aria-label="Quitar">×</button></li>';
     }).join('');
   }
   function stats(v, cap, en) {
     if (img && !draft.frameSet) { $('#azStats').innerHTML = '<b>Marca primero el contorno de la azotea</b> para calcular cuántos paneles caben.'; return; }
     var ok = draft.zones.filter(function (z) { return z.t === 'ok'; }), area = ok.length ? ok.reduce(function (s, z) { return s + z.w * v.W * z.h * v.D; }, 0) : v.W * v.D;
     var t = '<b>Azotea:</b> ' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m (' + nf1.format(v.W * v.D) + ' m²)<br><b>' + (ok.length ? 'Área útil marcada' : 'Área útil (toda la azotea)') + ':</b> ' + nf1.format(area) + ' m²<br><b>Caben ' + cap + ' paneles</b> (' + nf1.format(cap * PR.FV.panelW / 1000) + ' kWp)';
-    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + '</b>' + (draft.rack !== 'compacto' ? ' (prueba el acomodo compacto)' : ''));
+    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + ' en total</b>' + (draft.rack !== 'compacto' ? ' (prueba el acomodo compacto)' : ''));
+    if (en && en.kwp && en.capSinTop != null && en.capConTodo > en.capSinTop) {
+      var W0 = en.panelsWanted, f = function (c) { return c >= W0 ? 'caben los ' + W0 : 'caben ' + c + ', faltan ' + (W0 - c) + ' en total'; };
+      var nObs = draft.zones.filter(function (z) { return z.t === 'no'; }).length;
+      t += '<div class="az-ask"><b>' + (nObs ? '¿Instalar también sobre la pérgola u obstáculos que lo permitan?' : 'Paneles sobre pérgola:') + '</b><br>Sin instalar encima: ' + f(en.capSinTop) + '.<br>Instalando sobre todos los obstáculos marcados: ' + f(en.capConTodo) + '.' + (nObs ? '<br><small>Marca «Instalar paneles encima» en el obstáculo que sea pérgola o techumbre; un domo o cubo de escalera déjalo sin marcar.</small>' : '') + '</div>';
+    }
     if (!ok.length && draft.zones.length) t += '<br><small>Sin zonas útiles se usa toda la azotea menos los obstáculos.</small>';
     var pd = projDims();
     var diff = Math.abs(v.W / pd.W - 1) > 0.05 || Math.abs(v.D / pd.D - 1) > 0.05; $('#azFit').hidden = !diff;
@@ -205,6 +212,7 @@
 
   $('#azMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !b.disabled) setMode(b.dataset.v); });
   $('#azList').addEventListener('click', function (e) { var b = e.target.closest('button[data-del]'); if (!b) return; draft.zones.splice(+b.dataset.del, 1); draw(); });
+  $('#azList').addEventListener('change', function (e) { var c = e.target.closest('input[data-top]'); if (!c) return; var z = draft.zones[+c.dataset.top]; if (z) z.t = c.checked ? 'top' : 'no'; draw(); });
   function imgUI() {
     $('#azImgActs').hidden = !img;
     $('#azUpTxt').textContent = img ? 'Cambiar plano' : 'Subir plano (foto, PDF o imagen)';
