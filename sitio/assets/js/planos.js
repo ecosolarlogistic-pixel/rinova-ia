@@ -770,7 +770,9 @@
   // Lámina FV-01: azotea con el arreglo fotovoltaico, equipos y cuadro del sistema
   function energySheet(ctx) {
     var p = ctx.p, r = ctx.r, en = r.energy, o = [];
-    var areaW = VW - 470, areaH = VH - TB - 150, s = Math.min(areaW / r.W, areaH / r.D), W = r.W * s, D = r.D * s, x0 = 90 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
+    // Medidas de la azotea: las reales del plano de azotea, o la huella del proyecto
+    var RW = en.roofW || r.W, RD = en.roofD || r.D, real = !!en.roofReal;
+    var areaW = VW - 470, areaH = VH - TB - 150, s = Math.min(areaW / RW, areaH / RD), W = RW * s, D = RD * s, x0 = 90 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
     o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" fill="#F4F5F7" stroke="' + INK + '" stroke-width="4"/>');
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
     // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
@@ -781,17 +783,24 @@
     }
     if (rz) {
       rz.ok.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
+      (rz.top || []).forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">PÉRGOLA CON PANELES</text>'); });
       rz.no.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/><line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
-    if (en.layout) o.push(pvSvg(en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
+    if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
     o.push(azLbl.join(''));
-    if (p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola) o.push('<rect x="' + f(x0 + r.W * 0.06 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.55) * s) + '" width="' + f(r.W * 0.56 * s) + '" height="' + f(r.D * 0.55 * s) + '" fill="none" stroke="' + GOLD + '" stroke-dasharray="5 3"/><text x="' + f(x0 + r.W * 0.34 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.27) * s) + '" font-size="11" font-weight="700" text-anchor="middle" fill="' + GOLD + '">PÉRGOLA / TERRAZA</text>');
+    if (!real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola) o.push('<rect x="' + f(x0 + r.W * 0.06 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.55) * s) + '" width="' + f(r.W * 0.56 * s) + '" height="' + f(r.D * 0.55 * s) + '" fill="none" stroke="' + GOLD + '" stroke-dasharray="5 3"/><text x="' + f(x0 + r.W * 0.34 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.27) * s) + '" font-size="11" font-weight="700" text-anchor="middle" fill="' + GOLD + '">PÉRGOLA / TERRAZA</text>');
     o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 40) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
-    o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0) + '" y1="' + f(y0 + D + 18) + '" x2="' + f(x0 + W) + '" y2="' + f(y0 + D + 18) + '"/><text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 14) + '" text-anchor="middle" stroke="none">' + n2(r.W) + ' m</text></g>');
+    o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0) + '" y1="' + f(y0 + D + 18) + '" x2="' + f(x0 + W) + '" y2="' + f(y0 + D + 18) + '"/><text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 14) + '" text-anchor="middle" stroke="none">' + n2(RW) + ' m</text></g>');
+    o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0 - 18) + '" y1="' + f(y0) + '" x2="' + f(x0 - 18) + '" y2="' + f(y0 + D) + '"/><text x="' + f(x0 - 24) + '" y="' + f(y0 + D / 2) + '" text-anchor="middle" stroke="none" transform="rotate(-90 ' + f(x0 - 24) + ' ' + f(y0 + D / 2) + ')">' + n2(RD) + ' m</text></g>');
     // cuadro del sistema
     var rows = [];
     if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
+    if (en.kwp && real) rows.push(['Azotea (plano)', n2(RW) + ' × ' + n2(RD) + ' m']);
     if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
+    if (en.kwp && en.roofTop) rows.push(['Sobre pérgola', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
+    if (en.kwp && en.capConTodo > en.roofMax && !en.fits) rows.push(['Sobre todos los obst.', Math.min(en.capConTodo, en.panelsWanted) + ' módulos']);
+    if (en.kwp && !en.fits) rows.push(['Faltan en total', (en.panelsWanted - en.panels) + ' módulos']);
+    if (en.kwp && en.rack === 'compacto') rows.push(['Estructura', 'Compacta baja inclinación']);
     if (en.kwp && en.exact) rows.push(['Criterio', en.panelsWanted + ' módulos solicitados']);
     if (en.kwh) rows.push(['Baterías LFP', en.kwh + ' kWh'], ['Inv. híbrido', en.hibridoKw + ' kW'], ['Autonomía', n1(en.autonomia) + ' días']);
     rows.push(['Esquema', PR.BATERIA[en.opts.battery] === PR.BATERIA.aislado ? 'Aislado (sin CFE)' : en.kwh ? 'Interconectado + respaldo' : en.kwp ? 'Interconectado a CFE' : '—']);
@@ -804,9 +813,88 @@
     var dy = by + 60 + rows.length * 22, items = [];
     if (en.kwp) items.push('Arreglo FV'); items.push(en.kwh ? 'Inversor híbrido' : 'Inversor'); if (en.kwh) items.push('Baterías'); items.push('Tablero'); if (en.opts.battery !== 'aislado') items.push('Medidor CFE');
     o.push('<g font-size="10" font-weight="700" text-anchor="middle">');
-    items.forEach(function (t, k) { var yy = dy + k * 44; o.push('<rect x="' + (bx + 70) + '" y="' + yy + '" width="160" height="28" rx="6" fill="#fff" stroke="' + TECH + '"/><text x="' + (bx + 150) + '" y="' + (yy + 18) + '" fill="' + TECH + '">' + esc(t) + '</text>'); if (k) o.push('<line x1="' + (bx + 150) + '" y1="' + (yy - 16) + '" x2="' + (bx + 150) + '" y2="' + yy + '" stroke="' + TECH + '" stroke-width="1.5"/>'); });
+    var stp = Math.min(44, (VH - TB - 110 - dy) / Math.max(1, items.length));
+    if (stp < 32) { items = []; o.push('<text x="' + (bx + 150) + '" y="' + (dy + 10) + '" text-anchor="middle" font-size="10" fill="' + TECH + '">Esquema completo en la lámina FV-02 (unifilar)</text>'); }
+    items.forEach(function (t, k) { var yy = dy + k * stp; o.push('<rect x="' + (bx + 70) + '" y="' + yy + '" width="160" height="28" rx="6" fill="#fff" stroke="' + TECH + '"/><text x="' + (bx + 150) + '" y="' + (yy + 18) + '" fill="' + TECH + '">' + esc(t) + '</text>'); if (k) o.push('<line x1="' + (bx + 150) + '" y1="' + (yy - stp + 28) + '" x2="' + (bx + 150) + '" y2="' + yy + '" stroke="' + TECH + '" stroke-width="1.5"/>'); });
     o.push('</g>');
     o.push(north(VW - 60, VH - TB - 60), scaleBar(s));
+    return o.join('');
+  }
+  // Lámina FV-02: diagrama unifilar del sistema fotovoltaico (arreglo → protecciones CD → inversor → protecciones CA → tablero → medidor CFE)
+  function fvUnifilar(ctx) {
+    var r = ctx.r, en = r.energy, d = en.fv, o = [], L = TECH;
+    var T = function (x, y, t, a) { a = a || {}; return '<text x="' + f(x) + '" y="' + f(y) + '" font-size="' + (a.fs || 9.5) + '"' + (a.b ? ' font-weight="700"' : '') + ' text-anchor="' + (a.anchor || 'middle') + '" fill="' + (a.c || INK) + '">' + esc(t) + '</text>'; };
+    var line = function (x1, y1, x2, y2, w, dash) { return '<line x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '" stroke="' + L + '" stroke-width="' + (w || 1.4) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>'; };
+    var box = function (x, y, w, h, t1, t2, fill) { return '<rect x="' + f(x) + '" y="' + f(y) + '" width="' + f(w) + '" height="' + f(h) + '" rx="5" fill="' + (fill || '#fff') + '" stroke="' + L + '" stroke-width="1.4"/>' + T(x + w / 2, y + (t2 ? h / 2 - 2 : h / 2 + 4), t1, { b: 1, fs: 10 }) + (t2 ? T(x + w / 2, y + h / 2 + 11, t2, { fs: 8.5, c: MUTED }) : ''); };
+    // símbolos: interruptor (termomagnético), fusible, DPS, tierra
+    var brk = function (x, y, t) { return '<path d="M' + f(x) + ' ' + f(y - 10) + 'v4 M' + f(x) + ' ' + f(y + 10) + 'v-4 M' + f(x) + ' ' + f(y + 6) + 'l7 -11" stroke="' + L + '" stroke-width="1.4" fill="none"/><circle cx="' + f(x) + '" cy="' + f(y - 6) + '" r="1.6" fill="' + L + '"/>' + T(x + 10, y + 3, t, { anchor: 'start', fs: 8.5 }); };
+    var fus = function (x, y, t) { return '<rect x="' + f(x - 3.5) + '" y="' + f(y - 8) + '" width="7" height="16" fill="#fff" stroke="' + L + '" stroke-width="1.2"/>' + line(x, y - 8, x, y + 8, 0.8) + (t ? T(x + 8, y + 3, t, { anchor: 'start', fs: 8 }) : ''); };
+    var dps = function (x, y, t) { return line(x, y, x + 22, y) + '<rect x="' + f(x + 22) + '" y="' + f(y - 6) + '" width="12" height="12" fill="#fff" stroke="' + L + '"/><path d="M' + f(x + 25) + ' ' + f(y - 3) + 'l3 3 -3 3" stroke="' + L + '" fill="none"/>' + gnd(x + 28, y + 6) + T(x + 40, y + 3, t || 'DPS', { anchor: 'start', fs: 8 }); };
+    var gnd = function (x, y) { return line(x, y, x, y + 8) + line(x - 6, y + 8, x + 6, y + 8) + line(x - 4, y + 11, x + 4, y + 11) + line(x - 2, y + 14, x + 2, y + 14); };
+    // Columnas del diagrama
+    var nI = d.invs.length, colW = Math.min(250, (VW - 380) / Math.max(1, nI)), x0 = 60, top = 64, busY = 520;
+    o.push(T(x0, 46, 'ARREGLO FOTOVOLTAICO · ' + en.panels + ' MÓDULOS DE ' + PR.FV.panelW + ' W · ' + n2(en.kwp) + ' kWp', { anchor: 'start', b: 1, fs: 11, c: MUTED }));
+    d.invs.forEach(function (v, i) {
+      var cx = x0 + colW * i + colW / 2, ns = v.strings.length, show = Math.min(ns, 4), sw = Math.min(46, (colW - 30) / show);
+      // strings (módulos en serie)
+      for (var k = 0; k < show; k++) {
+        var sx = cx - (show - 1) * sw / 2 + k * sw, lbl = k === 3 && ns > 4 ? '+' + (ns - 3) : 'S' + (k + 1);
+        o.push('<rect x="' + f(sx - 11) + '" y="' + top + '" width="22" height="40" fill="#1F3A66" stroke="#9FB4D6"/>' + line(sx - 11, top + 13, sx + 11, top + 13, 0.5) + line(sx - 11, top + 27, sx + 11, top + 27, 0.5));
+        o.push(T(sx, top + 54, lbl, { fs: 8.5, b: 1 }));
+        o.push(line(sx, top + 58, sx, top + 74), fus(sx, top + 82), line(sx, top + 90, sx, top + 104), line(sx, top + 104, cx, top + 118));
+      }
+      o.push(T(cx, top - 6, ns + ' string(s): ' + v.strings.join(' / ') + ' módulos', { fs: 8.5, c: MUTED }));
+      o.push(T(cx - (show - 1) * sw / 2 - 16, top + 86, 'Fus. ' + d.fusible + ' A', { anchor: 'end', fs: 8, c: MUTED }));
+      // caja combinadora y desconectador CD
+      o.push(line(cx, top + 118, cx, top + 128), box(cx - 70, top + 128, 140, 34, 'Caja combinadora CD', d.vmax + ' V CD · ' + v.mppt + ' MPPT'));
+      o.push(dps(cx + 70, top + 145, 'DPS CD T2'));
+      o.push(line(cx, top + 162, cx, top + 176), brk(cx, top + 186, 'Desconectador CD ' + d.vmax + ' V'), line(cx, top + 196, cx, top + 210));
+      o.push(T(cx - 8, top + 172, d.cableCD, { anchor: 'end', fs: 7.5, c: MUTED }));
+      // inversor
+      var hyb = d.bat && i === 0;
+      o.push(box(cx - 70, top + 210, 140, 46, (hyb ? 'Inversor híbrido ' : 'Inversor ') + v.kw + ' kW', (d.tri ? 'trifásico' : 'monofásico') + ' · CD/CA', '#F4F6FA'));
+      o.push('<path d="M' + f(cx - 62) + ' ' + f(top + 250) + 'l14 -10" stroke="' + L + '" fill="none"/>');
+      if (hyb) {
+        var bx = cx - 70 - 116;
+        if (bx < 20) bx = cx + 76;
+        o.push(line(bx < cx ? bx + 96 : bx, top + 233, bx < cx ? cx - 70 : cx + 70, top + 233), box(bx, top + 214, 96, 38, 'Baterías LFP', d.bat.kwh + ' kWh · ' + d.bat.v + ' V'));
+        o.push(fus(bx < cx ? bx + 106 : bx - 10, top + 233, ''), T(bx + 48, top + 266, 'Prot. CD ' + d.bat.brk + ' A + BMS', { fs: 8, c: MUTED }));
+      }
+      // protecciones CA del inversor
+      o.push(line(cx, top + 256, cx, top + 286), brk(cx, top + 296, (d.tri ? '3P-' : '2P-') + d.brkInv + ' A'), line(cx, top + 306, cx, top + 330));
+      o.push(dps(cx, top + 318, 'DPS CA T2'));
+      o.push(T(cx - 8, top + 278, d.awgInv + ' AWG THW-LS', { anchor: 'end', fs: 7.5, c: MUTED }));
+      o.push(line(cx, top + 330, cx, busY));
+    });
+    // tablero general / barra
+    var bx0 = x0 + 10, bx1 = Math.max(x0 + colW * nI - 10, VW - 360);
+    o.push('<rect x="' + f(bx0 - 14) + '" y="' + f(busY - 22) + '" width="' + f(bx1 - bx0 + 28) + '" height="70" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>' + T(bx0 - 8, busY - 28, 'TABLERO GENERAL · ' + d.fases, { anchor: 'start', b: 1, fs: 9.5, c: MUTED }));
+    o.push(line(bx0, busY, bx1, busY, 4));
+    // cargadores EV
+    if (d.ev) {
+      var ex = bx1 - 90;
+      o.push(line(ex, busY, ex, busY + 18), brk(ex, busY + 28, d.ev.n + ' × 2P-' + d.ev.brk + ' A'), line(ex, busY + 38, ex, busY + 62), box(ex - 60, busY + 62, 120, 34, d.ev.n + ' cargador(es) EV', d.ev.kw + ' kW · ' + d.ev.awg + ' AWG'));
+    }
+    // cargas del inmueble
+    var cxL = bx0 + 60;
+    o.push(line(cxL, busY, cxL, busY + 18), brk(cxL, busY + 28, 'Circuitos derivados'), line(cxL, busY + 38, cxL, busY + 62), box(cxL - 60, busY + 62, 120, 34, 'Cargas del inmueble', 'ver lámina IE-U'));
+    // interruptor general y medidor
+    var mx = (bx0 + bx1) / 2;
+    o.push(line(mx, busY, mx, busY + 18), brk(mx, busY + 28, 'General ' + (d.tri ? '3P-' : '2P-') + d.brkTot + ' A'), line(mx, busY + 38, mx, busY + 62));
+    if (d.aislado) o.push(box(mx - 70, busY + 62, 140, 34, 'Sistema aislado', 'sin conexión a CFE'));
+    else o.push('<circle cx="' + f(mx) + '" cy="' + f(busY + 82) + '" r="20" fill="#fff" stroke="' + L + '" stroke-width="1.6"/>' + T(mx, busY + 86, 'kWh', { b: 1, fs: 10 }) + T(mx + 26, busY + 80, 'Medidor bidireccional', { anchor: 'start', fs: 8.5, b: 1 }) + T(mx + 26, busY + 92, 'CFE · contrato de interconexión', { anchor: 'start', fs: 8, c: MUTED }) + line(mx, busY + 102, mx, busY + 118) + T(mx, busY + 130, 'Acometida CFE', { fs: 9, b: 1 }));
+    o.push(gnd(bx0 - 4, busY + 48), T(bx0 + 6, busY + 66, 'SPT', { anchor: 'start', fs: 8, c: MUTED }));
+    // cuadro de datos y notas
+    var rows = [['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Potencia CD', n2(en.kwp) + ' kWp'], ['Inversores', d.nInv + ' × ' + d.invKw + ' kW'], ['Strings', d.invs.reduce(function (a, v) { return a + v.strings.length; }, 0) + ' (máx. ' + d.maxLen + ' mód.)'], ['Voc string (−10 °C)', Math.round(d.vocStr) + ' V'], ['Vmp string', Math.round(d.vmpStr) + ' V'], ['Isc string', n1(d.iscStr) + ' A'], ['I salida CA', n1(d.iac) + ' A / inv.'], ['Conductor CA', d.awgInv + ' AWG'], ['Interruptor gral.', d.brkTot + ' A']];
+    var qx = VW - 300, qy = 60;
+    o.push('<g font-size="10"><rect x="' + qx + '" y="' + qy + '" width="270" height="' + (30 + rows.length * 20) + '" fill="#FBFCFD" stroke="' + SILVER + '"/>' + T(qx + 12, qy + 18, 'DATOS DEL SISTEMA', { anchor: 'start', b: 1, fs: 9, c: MUTED }));
+    rows.forEach(function (rw, k) { o.push(T(qx + 12, qy + 40 + k * 20, rw[0], { anchor: 'start', c: MUTED }) + T(qx + 258, qy + 40 + k * 20, rw[1], { anchor: 'end', b: 1 })); });
+    o.push('</g>');
+    var notes = ['Prediseño conforme a NOM-001-SEDE-2012 art. 690 y 705.', 'Módulo ref.: Voc 49.6 V · Isc 14.0 A.', 'Fusibles de string 1.56 × Isc; protección CA 1.25 × I nominal.', 'Puesta a tierra de marcos, estructura y equipos (SPT).', 'Lo valida un instalador certificado con la ficha técnica de los equipos.'];
+    if (d.short) notes.unshift('Algún string queda por debajo de ' + d.minLen + ' módulos: ajustar con el instalador.');
+    var ny = qy + 50 + rows.length * 20;
+    o.push(T(qx, ny, 'NOTAS', { anchor: 'start', b: 1, fs: 9, c: MUTED }));
+    notes.forEach(function (t, k) { o.push(T(qx, ny + 16 + k * 14, (k + 1) + '. ' + t, { anchor: 'start', fs: 8 })); });
     return o.join('');
   }
   // Elementos del jardín en planta. X(m) desde el lindero izquierdo; Y(m) desde el muro posterior de la casa hacia el fondo.
@@ -994,6 +1082,7 @@
       sheets.push({ code: c2, name: 'Hidrosanitaria · ' + lvName(i), kind: 'inst', level: i, render: function () { return frame(planSheet(ctx, i, { hid: true, cot: false }), meta(c2, 'Instalación hidrosanitaria · ' + lvName(i), 'Agua fría y drenaje')); } });
     });
     if (r.energy) sheets.push({ code: 'FV-01', name: 'Azotea · sistema solar', kind: 'fv', render: function () { return frame(energySheet(ctx), meta('FV-01', 'Azotea y sistema fotovoltaico', r.energy.kwp ? n2(r.energy.kwp) + ' kWp · ' + r.energy.panels + ' módulos' : 'Movilidad eléctrica y respaldo')); } });
+    if (r.energy && r.energy.fv) sheets.push({ code: 'FV-02', name: 'Unifilar fotovoltaico', kind: 'uni', render: function () { return frame(fvUnifilar(ctx), meta('FV-02', 'Diagrama unifilar fotovoltaico', n2(r.energy.kwp) + ' kWp · ' + r.energy.fv.nInv + ' inversor(es) · ' + r.energy.fv.fases)); } });
     if (opts.unifilar) sheets.push({ code: 'IE-U', name: 'Diagrama unifilar', kind: 'uni', render: function () { return frame('<g transform="translate(60 40)">' + opts.unifilar().replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</g>', meta('IE-U', 'Diagrama unifilar', 'Tablero general')); } });
     var info = levels.map(function (lv) { return lv.cells.map(function (c) { return { n: c.n, k: c.k, m2: c.m2, unit: !!c.unit, id: c.id }; }); });
     return { sheets: sheets, levels: levels, info: info };

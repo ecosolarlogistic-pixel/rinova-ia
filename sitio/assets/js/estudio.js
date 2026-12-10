@@ -130,6 +130,8 @@
     // Con un croquis o plano leído, el desplante es exactamente el del dibujo (sus cotas mandan).
     var sk = PL.hasSketch(p);
     if (sk) { W = Math.min(p.sk.W, p.front); D = Math.min(p.sk.D, p.depth); }
+    // «Ajustar el proyecto a la azotea»: la huella del edificio es la azotea real medida en el plano de azotea
+    var rdim = !sk && p.fitRoof ? PR.roofDims(p, W, D) : null; if (rdim && rdim.real) { W = rdim.W; D = rdim.D; }
     // Con jardín (alberca, palapa…) la casa se compacta hacia el frente para dejar patio posterior, sin bajar del programa.
     var gNeed = sk ? 0 : PR.gardenNeed(p);
     if (gNeed) { var Dg = p.depth - Math.min(3, p.depth * 0.15) - gNeed - 0.4; if (Dg < D) D = Math.max(Dg, Math.min(D, need * 1.05 / W), 6); }
@@ -397,6 +399,7 @@
       if (en.chargers) figs.push([en.chargers + ' × ' + en.chargerKw + ' kW', 'Cargadores para autos eléctricos']);
       ec.innerHTML = '<h4><span>Energía solar y movilidad eléctrica</span><b class="num">' + money(en.total) + '</b></h4>' +
         '<div class="en-figs">' + figs.slice(0, 8).map(function (x) { return '<div><b class="num">' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
+        (en.fv ? '<button type="button" class="btn btn-ghost" data-fv-uni style="margin:4px 0 10px"><svg><use href="#i-plano"/></svg>Ver diagrama unifilar fotovoltaico (FV-02)</button>' : '') +
         '<ul class="en-list">' + en.items.map(function (x) { return '<li><span>' + esc(x.n) + '</span><b class="num">' + money(x.v) + '</b></li>'; }).join('') + '</ul>' +
         '<p class="note">Horas solares pico en ' + esc(r.city.short) + ': ' + nf1.format(en.hsp) + ' h/día · rendimiento del sistema 78 % · tarifa de referencia $' + nf1.format(en.tarifa) + ' por kWh. ' + (en.kwp && !en.fits ? 'La azotea admite ' + en.roofMax + ' módulos' + (en.exact ? ' de los ' + en.panelsWanted + ' que pediste' : '') + '; el sistema se limitó a ese número. ' : '') + (en.roofPlan ? 'Acomodo según el plano de azotea' + (en.roofArea ? ' (' + nf1.format(en.roofArea) + ' m² útiles)' : '') + '. ' : '') + 'Dimensionamiento preliminar: el proyecto ejecutivo lo valida un instalador certificado con los recibos de CFE.</p>';
     }
@@ -497,7 +500,7 @@
     if (document.activeElement !== $('#pPanels')) $('#pPanels').value = e.n;
     $('#pChargers').max = Math.max(0, p.parking | 0);
     var pv = e.solar || e.battery === 'aislado';
-    $('#fCover').hidden = !pv; $('#fPanels').hidden = !(pv && e.exact); $('#btnAzotea').hidden = !pv;
+    $('#fCover').hidden = !pv; $('#fPanels').hidden = !(pv && e.exact); $('#btnAzotea').hidden = !pv; $('#btnUniFV').hidden = !pv;
   }
   function energyHint(r) {
     var el = $('#energyHint'); if (!el) return;
@@ -505,7 +508,7 @@
     if (az) az.textContent = rf ? (rf.id ? (rf.name || 'Plano subido') : 'Dibujado sobre la azotea') + ' · ' + rf.zones.filter(function (z) { return z.t === 'ok'; }).length + ' zona(s) útil(es), ' + rf.zones.filter(function (z) { return z.t === 'no'; }).length + ' obstáculo(s)' + (en && en.kwp ? ' · caben ' + en.roofMax + ' paneles' : '') : 'Sube foto, PDF o plano y marca dónde van los paneles';
     if (!en) { el.textContent = 'Agrega paneles, baterías o cargadores para dimensionar el sistema y sumarlo al presupuesto.'; return; }
     var t = [];
-    if (en.kwp) t.push(nf1.format(en.kwp) + ' kWp · ' + en.panels + ' paneles · ' + nf0.format(en.gen) + ' kWh/mes (' + Math.round(Math.min(9.99, en.cobertura) * 100) + ' % del consumo)' + (en.fits ? ' · la azotea admite ' + en.roofMax : en.exact ? ' · pediste ' + en.panelsWanted + ', la azotea solo admite ' + en.roofMax : ' · la azotea admite ' + en.roofMax) + (en.exact ? ' · el 100 % se cubre con ' + en.panelsFull : ''));
+    if (en.kwp) t.push(nf1.format(en.kwp) + ' kWp · ' + en.panels + ' paneles · ' + nf0.format(en.gen) + ' kWh/mes (' + Math.round(Math.min(9.99, en.cobertura) * 100) + ' % del consumo)' + (en.fits ? ' · la azotea admite ' + en.roofMax : (en.exact ? ' · pediste ' + en.panelsWanted + ', la azotea solo admite ' + en.roofMax : ' · la azotea admite ' + en.roofMax) + ', faltan ' + (en.panelsWanted - en.panels) + ' en total' + (en.capConTodo > en.roofMax ? ' (instalando también sobre los obstáculos marcados cabrían ' + Math.min(en.capConTodo, en.panelsWanted) + ')' : '')) + (en.exact ? ' · el 100 % se cubre con ' + en.panelsFull : ''));
     if (en.kwh) t.push(en.kwh + ' kWh de baterías');
     if (en.chargers) t.push(en.chargers + ' cargador(es) de ' + en.chargerKw + ' kW');
     if (en.opts.chargers > en.chargers) t.push('máximo un cargador por cajón');
@@ -591,6 +594,9 @@
     var h = e.target.closest('button[data-fxh]'); if (h && p.fx) { p.fx.hora = h.dataset.fxh; renderAll(); return; }
     var b = e.target.closest('button[data-var]'); if (!b) return; Object.assign(p, VARIANTS[+b.dataset.var].o); syncForm(); renderAll(); });
   $('#layers').addEventListener('change', function () { renderPlan(); });
+  function openUniFV() { selectTab('planos'); $('#planSheet').value = 'FV-02'; renderPlan(); var pl = $('#p-planos'); if (pl) pl.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  $('#btnUniFV').addEventListener('click', openUniFV);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-fv-uni]')) openUniFV(); });
   $('#planSheet').addEventListener('change', function () { renderPlan(); });
 
   /* ---------- Generar con el comité ---------- */
