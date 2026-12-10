@@ -51,6 +51,7 @@
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/rinova.css?v=20261125">
+<link rel="stylesheet" href="assets/css/nosotros.css?v=20261210">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Organization","name":"RINOVAIA","url":"https://www.rinovaia.com/","logo":"https://www.rinovaia.com/assets/img/icon-512.png","slogan":"Diseña. Construye. Administra.","description":"Plataforma integral de arquitectura, ingeniería, control de obra y administración de proyectos de construcción."}
 </script>
@@ -305,6 +306,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
   <symbol id="i-clip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 15v2M12 12v5M15.5 9.5V17"/></g></symbol>
   <symbol id="i-edif" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V5l8-2v18M13 9h6v12M8 8h2M8 12h2M8 16h2M16 13h1M16 17h1"/></g></symbol>
   <symbol id="i-ia" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></g></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-escudo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></g></symbol>
@@ -320,7 +322,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
   <div class="wrap nav-in">
     <a class="logo on-dark" href="./" aria-label="RINOVAIA, inicio"><img src="assets/img/isotipo.svg" alt="" width="44" height="38"><span class="wm"><b>RINOVAIA</b><small>Arquitectura · Ingeniería · Gestión de proyectos</small></span></a>
     <nav class="links" aria-label="Principal">
-      <a href="#servicios">Servicios</a><a href="#plataforma">Plataforma</a><a href="#ai">RINOVAIA AI</a><a href="#proceso">Proceso</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="interno.html" class="nav-int">Interno</a>
+      <a href="#nosotros" class="nav-nos" data-nosotros><svg><use href="#i-play"/></svg>Nosotros</a><a href="#servicios">Servicios</a><a href="#plataforma">Plataforma</a><a href="#ai">RINOVAIA AI</a><a href="#proceso">Proceso</a><a href="#planes">Planes</a><a href="#contacto">Contacto</a><a href="interno.html" class="nav-int">Interno</a>
     </nav>
     <div class="nav-cta">
       <a class="btn btn-ghost btn-sm" href="acceso.html?next=interno.html" data-auth-link>Iniciar sesión</a>
@@ -337,6 +339,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
   </div>
   <nav class="mm-nav" aria-label="Menú principal">
     <p class="mm-grp">Explora</p>
+    <a class="mm-nv" href="#nosotros" data-nosotros><svg><use href="#i-play"/></svg>Nosotros · ver video</a>
     <a class="mm-nv" href="#servicios"><svg><use href="#i-edif"/></svg>Servicios</a>
     <a class="mm-nv" href="#plataforma"><svg><use href="#i-plano"/></svg>Plataforma</a>
     <a class="mm-nv" href="#ai"><svg><use href="#i-ia"/></svg>RINOVAIA AI</a>
@@ -366,6 +369,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
         <div class="hero-actions">
           <a class="btn btn-gold" href="acceso.html?modo=alta&amp;next=app.html%23nuevo">Comenzar proyecto <svg><use href="#i-arrow"/></svg></a>
           <a class="btn btn-ink" href="#contacto">Solicitar cotización</a>
+          <a class="btn btn-nos" href="#nosotros" data-nosotros><svg><use href="#i-play"/></svg>Nosotros</a>
         </div>
         <div class="hero-note">
           <span><svg><use href="#i-escudo"/></svg>Revisión profesional en cada entregable</span>
@@ -380,6 +384,31 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
       </div>
     </div>
     <div class="wrap tagline"><p class="rule-gold" aria-label="Diseña, construye, administra"><span class="g">Diseña</span><i>•</i><span>Construye</span><i>•</i><span class="g">Administra</span></p></div>
+  </section>
+
+  <!-- NOSOTROS · video comercial -->
+  <section id="nosotros" class="nos-sec on-navy" aria-labelledby="h-nos">
+    <div class="wrap nos-grid">
+      <div class="reveal">
+        <p class="eyebrow">Nosotros</p>
+        <h2 id="h-nos">Conoce RINOVAIA en <span class="gold">70 segundos</span>.</h2>
+        <p class="lead">Un equipo de arquitectura, ingeniería y control de obra trabajando sobre una sola plataforma: del terreno a la entrega, con un solo responsable.</p>
+        <ul class="nos-list">
+          <li>Fachada nueva desde una foto, planos, render 3D y recorrido virtual.</li>
+          <li>Cálculo estructural revisado por ingenieros con cédula y presupuesto por partidas.</li>
+          <li>Bitácora, avance y alertas de obra desde tu teléfono, con RINOVAIA AI.</li>
+          <li>Red de distribuidores: presenta proyectos y gana comisiones.</li>
+        </ul>
+        <a class="btn btn-gold" href="#nosotros" data-nosotros>Ver en pantalla completa <svg><use href="#i-arrow"/></svg></a>
+      </div>
+      <div class="reveal" style="--d:.15s">
+        <div class="nos-player" id="nosPlayer">
+          <video playsinline preload="none" aria-label="Video comercial de RINOVAIA con voz y subtítulos"></video>
+          <button type="button" class="nos-play" aria-label="Reproducir video de RINOVAIA"><span><svg><use href="#i-play"/></svg>Reproducir video</span></button>
+          <span class="nos-dur">1:11</span>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- SERVICIOS / PILARES -->
@@ -687,6 +716,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
 </script>
 <script src="assets/js/voz-chat.js?v=20261201" defer></script>
 <script src="assets/js/chatbot.js?v=20261130" defer></script>
+<script src="assets/js/nosotros.js?v=20261210" defer></script>
 <script src="pwa.js?v=20261125" defer></script>
 </body>
 </html>
