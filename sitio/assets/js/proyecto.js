@@ -626,7 +626,8 @@
   function roofOpts(r) {
     if (!r || typeof r !== 'object') return null;
     var zones = (Array.isArray(r.zones) ? r.zones : []).map(function (z) {
-      var x = clamp01(z.x), y = clamp01(z.y); return { x: x, y: y, w: Math.min(clamp01(z.w), 1 - x), h: Math.min(clamp01(z.h), 1 - y), t: z.t === 'no' || z.t === 'top' ? z.t : 'ok' };
+      // recorte al contorno: una zona dibujada parcialmente fuera conserva solo la parte dentro de la azotea
+      var zx = +z.x || 0, zy = +z.y || 0, x = clamp01(zx), y = clamp01(zy); return { x: x, y: y, w: clamp01(zx + (+z.w || 0)) - x, h: clamp01(zy + (+z.h || 0)) - y, t: z.t === 'no' || z.t === 'top' ? z.t : 'ok' };
     }).filter(function (z) { return z.w > 0.005 && z.h > 0.005; }).slice(0, 40);
     var fr = r.frame && typeof r.frame === 'object' ? { x: clamp01(r.frame.x), y: clamp01(r.frame.y), w: clamp01(r.frame.w) || 1, h: clamp01(r.frame.h) || 1 } : { x: 0, y: 0, w: 1, h: 1 };
     var W = +r.W, D = +r.D, real = W >= 2 && W <= 400 && D >= 2 && D <= 400;
