@@ -773,13 +773,26 @@
     var areaW = VW - 470, areaH = VH - TB - 150, s = Math.min(areaW / r.W, areaH / r.D), W = r.W * s, D = r.D * s, x0 = 90 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
     o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" fill="#F4F5F7" stroke="' + INK + '" stroke-width="4"/>');
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
+    // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
+    var azLbl = [], rf = p.energy && p.energy.roof, pic = rf && rf.id && window.RinovaAzotea ? window.RinovaAzotea.img(p) : null, rz = PR.roofZones ? PR.roofZones(p, r.W, r.D) : null;
+    if (pic && pic.src && rf.frame) {
+      var fr = rf.frame, cid = 'azClip' + Math.round(Math.random() * 1e6);
+      o.push('<clipPath id="' + cid + '"><rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '"/></clipPath><image href="' + pic.src + '" x="' + f(x0 - fr.x / fr.w * W) + '" y="' + f(y0 - fr.y / fr.h * D) + '" width="' + f(W / fr.w) + '" height="' + f(D / fr.h) + '" preserveAspectRatio="none" opacity=".35" clip-path="url(#' + cid + ')"/>');
+    }
+    if (rz) {
+      rz.ok.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
+      rz.no.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/><line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
+    }
     if (en.layout) o.push(pvSvg(en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
+    o.push(azLbl.join(''));
     if (p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola) o.push('<rect x="' + f(x0 + r.W * 0.06 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.55) * s) + '" width="' + f(r.W * 0.56 * s) + '" height="' + f(r.D * 0.55 * s) + '" fill="none" stroke="' + GOLD + '" stroke-dasharray="5 3"/><text x="' + f(x0 + r.W * 0.34 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.27) * s) + '" font-size="11" font-weight="700" text-anchor="middle" fill="' + GOLD + '">PÉRGOLA / TERRAZA</text>');
     o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 40) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
     o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0) + '" y1="' + f(y0 + D + 18) + '" x2="' + f(x0 + W) + '" y2="' + f(y0 + D + 18) + '"/><text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 14) + '" text-anchor="middle" stroke="none">' + n2(r.W) + ' m</text></g>');
     // cuadro del sistema
     var rows = [];
-    if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
+    if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
+    if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
+    if (en.kwp && en.exact) rows.push(['Criterio', en.panelsWanted + ' módulos solicitados']);
     if (en.kwh) rows.push(['Baterías LFP', en.kwh + ' kWh'], ['Inv. híbrido', en.hibridoKw + ' kW'], ['Autonomía', n1(en.autonomia) + ' días']);
     rows.push(['Esquema', PR.BATERIA[en.opts.battery] === PR.BATERIA.aislado ? 'Aislado (sin CFE)' : en.kwh ? 'Interconectado + respaldo' : en.kwp ? 'Interconectado a CFE' : '—']);
     if (en.chargers) rows.push(['Cargadores EV', en.chargers + ' × ' + en.chargerKw + ' kW']);
