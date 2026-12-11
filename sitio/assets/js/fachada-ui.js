@@ -631,7 +631,7 @@
         ];
       }
     }
-    var en = res().energy; if (en) { spec.pv = en.layout && en.layout.length ? en.layout : null; spec.pvRef = { W: res().W, D: res().D }; spec.evs = en.chargers || 0; }
+    var en = res().energy; if (en) { spec.pv = en.layout && en.layout.length ? en.layout : null; spec.pvObst = en.obst && en.obst.length ? en.obst : null; spec.pvRef = { W: res().W, D: res().D }; spec.evs = en.chargers || 0; }
     if (texCache.ready) setTimeout(function () { if (spec.onTex) spec.onTex(); }, 0);
     return spec;
   }

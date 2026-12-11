@@ -626,13 +626,22 @@
   function roofOpts(r) {
     if (!r || typeof r !== 'object') return null;
     var zones = (Array.isArray(r.zones) ? r.zones : []).map(function (z) {
+      var t = z.t === 'no' || z.t === 'top' ? z.t : 'ok';
+      // zona con vértices libres (4 puntos en fracciones de la azotea): su caja es el rectángulo que la encierra
+      if (Array.isArray(z.pts) && z.pts.length >= 3) {
+        var pts = z.pts.slice(0, 16).map(function (q) { return { x: clamp01(q.x), y: clamp01(q.y) }; });
+        var xs = pts.map(function (q) { return q.x; }), ys = pts.map(function (q) { return q.y; }), x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
+        return { x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0, t: t, pts: pts };
+      }
       // recorte al contorno: una zona dibujada parcialmente fuera conserva solo la parte dentro de la azotea
-      var zx = +z.x || 0, zy = +z.y || 0, x = clamp01(zx), y = clamp01(zy); return { x: x, y: y, w: clamp01(zx + (+z.w || 0)) - x, h: clamp01(zy + (+z.h || 0)) - y, t: z.t === 'no' || z.t === 'top' ? z.t : 'ok' };
+      var zx = +z.x || 0, zy = +z.y || 0, x = clamp01(zx), y = clamp01(zy); return { x: x, y: y, w: clamp01(zx + (+z.w || 0)) - x, h: clamp01(zy + (+z.h || 0)) - y, t: t };
     }).filter(function (z) { return z.w > 0.005 && z.h > 0.005; }).slice(0, 40);
     var fr = r.frame && typeof r.frame === 'object' ? { x: clamp01(r.frame.x), y: clamp01(r.frame.y), w: clamp01(r.frame.w) || 1, h: clamp01(r.frame.h) || 1 } : { x: 0, y: 0, w: 1, h: 1 };
     var W = +r.W, D = +r.D, real = W >= 2 && W <= 400 && D >= 2 && D <= 400;
     if (!r.id && !zones.length && !real && r.rack !== 'compacto') return null;
     var o = { id: r.id ? String(r.id).slice(0, 40) : null, name: r.name ? String(r.name).slice(0, 80) : '', rot: (r.rot | 0) % 360, frame: fr, zones: zones, rack: r.rack === 'compacto' ? 'compacto' : 'normal' };
+    // contorno con 4 vértices libres sobre la foto (fondo-izq, fondo-der, frente-der, frente-izq; fracciones de la imagen)
+    if (Array.isArray(r.quad) && r.quad.length === 4) o.quad = r.quad.map(function (q) { return { x: clamp01(q.x), y: clamp01(q.y) }; });
     if (real) { o.W = Math.round(W * 100) / 100; o.D = Math.round(D * 100) / 100; }
     return o;
   }
@@ -660,7 +669,27 @@
   // Acomodo de módulos en la azotea (coordenadas de planta: x a lo ancho del frente, y desde el muro posterior)
   // Acomodo en azotea: prueba módulos verticales y horizontales y se queda con el que más cabe
   // (la pérgola de la fachada mejorada ocupa el frente de la azotea).
-  function hit(x, y, pw, ph, b) { return x + pw > b.x0 + 1e-6 && x < b.x1 - 1e-6 && y + ph > b.y0 + 1e-6 && y < b.y1 - 1e-6; }
+  function inPoly(px, py, P) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if ((P[i].y > py) !== (P[j].y > py) && px < (P[j].x - P[i].x) * (py - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c; } return c; }
+  function segX(a, b, c, d) { var o = function (p, q, r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); }; return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; }
+  function rectPts(x, y, w, h) { return [{ x: x, y: y }, { x: x + w, y: y }, { x: x + w, y: y + h }, { x: x, y: y + h }]; }
+  // módulo completo dentro de un polígono (también cóncavo): esquinas dentro y ningún lado cruza el contorno
+  function rectInPoly(x, y, w, h, P) {
+    var R = rectPts(x, y, w, h);
+    if (!R.every(function (q) { return inPoly(q.x, q.y, P); })) return false;
+    if (P.some(function (q) { return q.x > x + 1e-6 && q.x < x + w - 1e-6 && q.y > y + 1e-6 && q.y < y + h - 1e-6; })) return false;
+    for (var i = 0; i < 4; i++) for (var j = 0; j < P.length; j++) if (segX(R[i], R[(i + 1) % 4], P[j], P[(j + 1) % P.length])) return false;
+    return true;
+  }
+  function hit(x, y, pw, ph, b) {
+    if (!(x + pw > b.x0 + 1e-6 && x < b.x1 - 1e-6 && y + ph > b.y0 + 1e-6 && y < b.y1 - 1e-6)) return false;
+    if (!b.poly) return true;
+    // obstáculo con vértices libres: choque real entre el módulo y el polígono
+    var R = rectPts(x, y, pw, ph), P = b.poly;
+    if (R.some(function (q) { return inPoly(q.x, q.y, P); })) return true;
+    if (P.some(function (q) { return q.x > x && q.x < x + pw && q.y > y && q.y < y + ph; })) return true;
+    for (var i = 0; i < 4; i++) for (var j = 0; j < P.length; j++) if (segX(R[i], R[(i + 1) % 4], P[j], P[(j + 1) % P.length])) return true;
+    return false;
+  }
   // z: zona útil {x0,y0,x1,y1} en metros, m: margen interior, blocks: áreas donde no va ningún módulo
   function pvGrid(z, n, pw, ph, pitch, blocks, m, gap) {
     var out = [], colW = pw + (gap == null ? 0.03 : gap);
@@ -669,7 +698,9 @@
         var bl = null;
         for (var i = 0; i < blocks.length; i++) if (hit(x, y, pw, ph, blocks[i])) { bl = blocks[i]; break; }
         // un obstáculo: la fila sigue justo después de él (no se pierde la columna completa)
-        if (bl) { x = Math.max(x + 0.05, bl.x1 + (gap == null ? 0.03 : gap)); continue; }
+        if (bl) { x = bl.poly ? x + 0.1 : Math.max(x + 0.05, bl.x1 + (gap == null ? 0.03 : gap)); continue; }
+        // zona útil con vértices libres: el módulo completo debe quedar dentro
+        if (z.poly && !rectInPoly(x, y, pw, ph, z.poly)) { x += 0.1; continue; }
         out.push({ x: x, y: y, w: pw, h: ph }); x += colW;
       }
     }
@@ -684,13 +715,14 @@
   }
   // Medidas de la azotea: las reales del plano de azotea (si se capturaron) o la huella del proyecto
   function roofDims(p, W, D) { var rf = roofOpts(p.energy && p.energy.roof); return rf && rf.W && rf.D ? { W: rf.W, D: rf.D, real: true } : { W: W, D: D, real: false }; }
+  function polyArea(z) { if (!z.poly) return (z.x1 - z.x0) * (z.y1 - z.y0); var a = 0, P = z.poly; for (var i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j].x + P[i].x) * (P[j].y - P[i].y); return Math.abs(a / 2); }
   // Zonas útiles y obstáculos de la azotea en metros (coordenadas de la azotea); null = toda la azotea
   function roofZones(p, W, D) {
     var rf = roofOpts(p.energy && p.energy.roof); if (!rf || !rf.zones.length) return null;
-    var d = roofDims(p, W, D), m = function (z) { return { x0: z.x * d.W, y0: z.y * d.D, x1: (z.x + z.w) * d.W, y1: (z.y + z.h) * d.D }; };
+    var d = roofDims(p, W, D), m = function (z) { var o = { x0: z.x * d.W, y0: z.y * d.D, x1: (z.x + z.w) * d.W, y1: (z.y + z.h) * d.D }; if (z.pts) o.poly = z.pts.map(function (q) { return { x: q.x * d.W, y: q.y * d.D }; }); return o; };
     // 'top': obstáculo con paneles encima (pérgola, techumbre): no deja pasar el arreglo de la losa, pero lleva su propio arreglo
     var ok = rf.zones.filter(function (z) { return z.t === 'ok'; }).map(m), no = rf.zones.filter(function (z) { return z.t === 'no'; }).map(m), top = rf.zones.filter(function (z) { return z.t === 'top'; }).map(m);
-    return { ok: ok, no: no, top: top, area: ok.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0), topArea: top.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0) };
+    return { ok: ok, no: no, top: top, area: ok.reduce(function (s, z) { return s + polyArea(z); }, 0), topArea: top.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0) };
   }
   // Acomodo en coordenadas de la azotea (medidas reales si las hay)
   function pvLayoutRoof(p, W, D, n) {
@@ -735,6 +767,8 @@
       o.panelsWanted = want; o.roofMax = cap; o.panels = Math.min(want, cap); o.fits = want <= cap;
       o.kwp = o.panels * FV.panelW / 1000; o.gen = o.kwp * H * 30 * FV.pr; o.cobertura = o.gen / mes;
       o.layoutRoof = pvLayoutRoof(p, r.W, r.D, o.panels);
+      // obstáculos y pérgolas para el 3D, en coordenadas del edificio (caja que los encierra)
+      if (rz) { var kx = r.W / rd.W, ky = r.D / rd.D; o.obst = rz.no.map(function (z) { return { x: z.x0 * kx, y: z.y0 * ky, w: (z.x1 - z.x0) * kx, h: (z.y1 - z.y0) * ky, top: false }; }).concat(rz.top.map(function (z) { return { x: z.x0 * kx, y: z.y0 * ky, w: (z.x1 - z.x0) * kx, h: (z.y1 - z.y0) * ky, top: true }; })); }
       o.layout = pvLayout(p, r.W, r.D, o.panels);
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
       o.items.push({ n: 'Sistema fotovoltaico ' + nf(o.kwp) + ' kWp (' + o.panels + ' módulos de ' + FV.panelW + ' W)', v: o.kwp * FV.kwp * f });
