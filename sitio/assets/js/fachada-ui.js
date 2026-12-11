@@ -663,7 +663,12 @@
     if (!ctl) return; var on = !ctl.spinning(); ctl.setSpin(on);
     this.setAttribute('aria-pressed', on); $('span', this).textContent = on ? 'Pausar giro' : 'Girar 360°';
   });
-  $('#r3dViews').addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (b && ctl) ctl.setView(b.dataset.v); });
+  $('#r3dViews').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-v]'); if (!b || !ctl) return;
+    // Azotea: vista fija como el plano (frente abajo), sin giro automático
+    if (b.dataset.v === 'azotea' && ctl.spinning()) { ctl.setSpin(false); var sp = $('#r3dSpin'); sp.setAttribute('aria-pressed', 'false'); $('span', sp).textContent = 'Girar 360°'; }
+    ctl.setView(b.dataset.v);
+  });
   $('#r3dPng').addEventListener('click', function () {
     if (!ctl) return;
     ctl.png(proj().name + ' · ' + res().city.name).then(function (b) { download(b, 'rinovaia-' + slug(proj().name) + '-3d.png'); E.toast('Imagen del render 3D descargada'); });

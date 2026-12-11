@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261251">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261252">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -377,7 +377,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .energy .hint{margin:0}
 .az-stage{background:var(--mist);border:1px solid var(--line);border-radius:12px;height:min(480px,58dvh);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;touch-action:none;user-select:none;-webkit-user-select:none}
 .az-stage svg{display:block;width:100%;height:100%;cursor:crosshair}
-.az-plan{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px}.az-plan-t{margin:0 0 6px;font-size:13px}.az-plan-t span{color:var(--muted)}.es-az-host{margin-top:12px}.cq-in.az-inline{max-height:none;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}.az-inline .cq-grid{overflow:visible}.az-inline .cq-hd{padding:16px 18px 12px}.az-inline .cq-acts{position:sticky;bottom:0;background:#fff;z-index:2}.az-narrow .cq-grid{grid-template-columns:1fr;padding:14px}#esLevels .es-az{display:inline-flex;align-items:center;gap:6px}#esLevels .es-az svg{width:16px;height:16px}.az-fitsave{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;padding:10px 12px;border:1px solid #E8D9A8;background:#FBF6E6;border-radius:10px;cursor:pointer}.az-fitsave input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:#B8862B}.az-plan #azPlan{display:block;width:100%;height:auto;max-height:420px;cursor:zoom-in}.az-plan-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}.az-plan-h .az-plan-t{margin:0}.az-plan-a{display:flex;gap:6px;flex-wrap:wrap}.az-plan-a .btn{min-height:36px;padding:0 10px;font-size:13px;gap:6px}.az-plan-a .btn svg{width:16px;height:16px}.az-plan-a .az-wa{color:#178A45;border-color:#9ED9B5}
+.az-plan{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px}.az-plan-t{margin:0 0 6px;font-size:13px}.az-plan-t span{color:var(--muted)}.es-az-host{margin-top:12px}.cq-in.az-inline{max-height:none;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}.az-inline .cq-grid{overflow:visible}.az-inline .cq-hd{padding:16px 18px 12px}.az-inline .cq-acts{position:sticky;bottom:0;background:#fff;z-index:2}.az-narrow .cq-grid{grid-template-columns:1fr;padding:14px}#esLevels .es-az{display:inline-flex;align-items:center;gap:6px}#esLevels .es-az svg{width:16px;height:16px}#azMode{display:grid;grid-template-columns:repeat(4,1fr)}#azMode button{white-space:normal;line-height:1.15;padding:8px 6px;font-size:13px}.az-hz{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12.5px;color:var(--muted)}.az-hz input{width:70px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;font:inherit}@media(max-width:560px){#azMode{grid-template-columns:1fr 1fr}}.az-fitsave{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;padding:10px 12px;border:1px solid #E8D9A8;background:#FBF6E6;border-radius:10px;cursor:pointer}.az-fitsave input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:#B8862B}.az-plan #azPlan{display:block;width:100%;height:auto;max-height:420px;cursor:zoom-in}.az-plan-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}.az-plan-h .az-plan-t{margin:0}.az-plan-a{display:flex;gap:6px;flex-wrap:wrap}.az-plan-a .btn{min-height:36px;padding:0 10px;font-size:13px;gap:6px}.az-plan-a .btn svg{width:16px;height:16px}.az-plan-a .az-wa{color:#178A45;border-color:#9ED9B5}
 .az-cap{font-size:12px;color:var(--muted);margin:6px 2px 0}
 .az-up{width:100%;justify-content:center;cursor:pointer}
 .az-row{display:flex;gap:8px}.az-row .btn{flex:1}
@@ -1090,7 +1090,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
                   </div>
                   <div class="r3d-bar">
                     <button type="button" class="btn btn-gold btn-sm" id="r3dSpin" aria-pressed="true"><svg><use href="#i-giro"/></svg><span>Pausar giro</span></button>
-                    <div class="seg r3d-views" role="group" aria-label="Vista" id="r3dViews"><button type="button" data-v="frente">Frente</button><button type="button" data-v="esquina">Esquina</button><button type="button" data-v="aerea">Aérea</button><button type="button" data-v="posterior">Posterior</button></div>
+                    <div class="seg r3d-views" role="group" aria-label="Vista" id="r3dViews"><button type="button" data-v="frente">Frente</button><button type="button" data-v="esquina">Esquina</button><button type="button" data-v="aerea">Aérea</button><button type="button" data-v="azotea" title="Vista desde arriba con el frente abajo, igual que el plano de azotea">Azotea</button><button type="button" data-v="posterior">Posterior</button></div>
                     <div class="seg fx-hora" role="group" aria-label="Hora del render" id="r3dHora"><button type="button" data-v="dia" aria-pressed="false">Día</button><button type="button" data-v="tarde" aria-pressed="true">Atardecer</button><button type="button" data-v="noche" aria-pressed="false">Noche</button></div>
                     <div class="r3d-exp">
                       <button type="button" class="btn btn-ghost btn-sm" id="r3dPng"><svg><use href="#i-down"/></svg>Imagen</button>
@@ -1451,7 +1451,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
         <label class="btn btn-ghost az-up"><svg><use href="#i-plano"/></svg><span id="azUpTxt">Subir plano (foto, PDF o imagen)</span><input type="file" id="azFile" accept="image/*,.pdf,application/pdf" hidden></label>
         <div class="az-row" id="azImgActs" hidden><button type="button" class="btn btn-ghost" id="azRot">Girar 90°</button><button type="button" class="btn btn-ghost" id="azDelImg">Quitar imagen</button></div>
         <div class="field"><label id="lAzMode">¿Qué quieres marcar?</label>
-          <div class="seg az-mode" role="group" aria-labelledby="lAzMode" id="azMode"><button type="button" data-v="frame" aria-pressed="false">Contorno</button><button type="button" data-v="ok" aria-pressed="true">Zona útil</button><button type="button" data-v="no" aria-pressed="false">Obstáculo</button></div>
+          <div class="seg az-mode" role="group" aria-labelledby="lAzMode" id="azMode"><button type="button" data-v="frame" aria-pressed="false">Contorno de azotea</button><button type="button" data-v="ok" aria-pressed="true">Área de paneles</button><button type="button" data-v="no" aria-pressed="false">Obstáculo</button><button type="button" data-v="top" aria-pressed="false">Estructura elevada</button></div>
         </div>
         <p class="az-step" id="azHelp"></p>
         <div class="row"><div class="field"><label for="azW">Frente real (m)</label><input class="input num" id="azW" type="number" min="2" max="400" step="0.1" inputmode="decimal"></div><div class="field"><label for="azD">Fondo real (m)</label><input class="input num" id="azD" type="number" min="2" max="400" step="0.1" inputmode="decimal"></div></div>
@@ -1520,36 +1520,36 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261251"></script>
-<script src="assets/js/proyecto.js?v=20261251"></script>
-<script src="assets/js/planos.js?v=20261251"></script>
-<script src="assets/js/fachada.js?v=20261251"></script>
-<script src="assets/js/svg-multiformato.js?v=20261251"></script>
-<script src="assets/js/exportar-plano.js?v=20261251"></script>
-<script src="assets/js/geoubicacion.js?v=20261251"></script>
-<script src="assets/js/estudio.js?v=20261251"></script>
-<script src="assets/js/visor-pantalla.js?v=20261251"></script>
-<script src="assets/js/modelo-foto.js?v=20261251"></script>
-<script src="assets/js/render3d.js?v=20261251"></script>
-<script src="assets/js/fachada-ui.js?v=20261251"></script>
-<script src="assets/js/fachada-detalle.js?v=20261251"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261251"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261251"></script>
-<script src="assets/js/recorrido.js?v=20261251"></script>
-<script src="assets/js/recorrido-ui.js?v=20261251"></script>
-<script src="assets/js/planta3d.js?v=20261251"></script>
-<script src="assets/js/espacios.js?v=20261251"></script>
-<script src="assets/js/planos-pantalla.js?v=20261251"></script>
-<script src="assets/js/visor-plano.js?v=20261251"></script>
-<script src="assets/js/presentar.js?v=20261251"></script>
-<script src="assets/js/lectura-plano.js?v=20261251"></script>
-<script src="assets/js/croquis.js?v=20261251"></script>
-<script src="assets/js/ficha.js?v=20261251"></script>
-<script src="assets/js/azotea.js?v=20261251"></script>
-<script src="assets/js/plataforma.js?v=20261251"></script>
+<script src="assets/js/facade.js?v=20261252"></script>
+<script src="assets/js/proyecto.js?v=20261252"></script>
+<script src="assets/js/planos.js?v=20261252"></script>
+<script src="assets/js/fachada.js?v=20261252"></script>
+<script src="assets/js/svg-multiformato.js?v=20261252"></script>
+<script src="assets/js/exportar-plano.js?v=20261252"></script>
+<script src="assets/js/geoubicacion.js?v=20261252"></script>
+<script src="assets/js/estudio.js?v=20261252"></script>
+<script src="assets/js/visor-pantalla.js?v=20261252"></script>
+<script src="assets/js/modelo-foto.js?v=20261252"></script>
+<script src="assets/js/render3d.js?v=20261252"></script>
+<script src="assets/js/fachada-ui.js?v=20261252"></script>
+<script src="assets/js/fachada-detalle.js?v=20261252"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261252"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261252"></script>
+<script src="assets/js/recorrido.js?v=20261252"></script>
+<script src="assets/js/recorrido-ui.js?v=20261252"></script>
+<script src="assets/js/planta3d.js?v=20261252"></script>
+<script src="assets/js/espacios.js?v=20261252"></script>
+<script src="assets/js/planos-pantalla.js?v=20261252"></script>
+<script src="assets/js/visor-plano.js?v=20261252"></script>
+<script src="assets/js/presentar.js?v=20261252"></script>
+<script src="assets/js/lectura-plano.js?v=20261252"></script>
+<script src="assets/js/croquis.js?v=20261252"></script>
+<script src="assets/js/ficha.js?v=20261252"></script>
+<script src="assets/js/azotea.js?v=20261252"></script>
+<script src="assets/js/plataforma.js?v=20261252"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261251"></script>
-<script src="assets/js/nube.js?v=20261251"></script>
-<script src="pwa.js?v=20261251" defer></script>
+<script src="assets/js/sesion.js?v=20261252"></script>
+<script src="assets/js/nube.js?v=20261252"></script>
+<script src="pwa.js?v=20261252" defer></script>
 </body>
 </html>

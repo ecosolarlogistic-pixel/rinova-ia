@@ -623,6 +623,8 @@
   // roof: plano de azotea subido o dibujado = { id, name, rot, frame:{x,y,w,h} (fracción de la imagen que es la azotea),
   //       zones:[{x,y,w,h,t:'ok'|'no'}] (fracciones 0–1 del frente y del fondo de la azotea; 'no' = obstáculo) }
   function clamp01(v) { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
+  // estructura elevada (t:'top'): altura libre sobre la azotea en metros (2 a 8 m; 2.6 m si no se indicó)
+  function hzOf(o, z) { if (o.t === 'top') { var h = +z.hz; o.hz = h >= 2 && h <= 8 ? Math.round(h * 10) / 10 : 2.6; } return o; }
   function roofOpts(r) {
     if (!r || typeof r !== 'object') return null;
     var zones = (Array.isArray(r.zones) ? r.zones : []).map(function (z) {
@@ -631,10 +633,10 @@
       if (Array.isArray(z.pts) && z.pts.length >= 3) {
         var pts = z.pts.slice(0, 16).map(function (q) { return { x: clamp01(q.x), y: clamp01(q.y) }; });
         var xs = pts.map(function (q) { return q.x; }), ys = pts.map(function (q) { return q.y; }), x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
-        return { x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0, t: t, pts: pts };
+        return hzOf({ x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0, t: t, pts: pts }, z);
       }
       // recorte al contorno: una zona dibujada parcialmente fuera conserva solo la parte dentro de la azotea
-      var zx = +z.x || 0, zy = +z.y || 0, x = clamp01(zx), y = clamp01(zy); return { x: x, y: y, w: clamp01(zx + (+z.w || 0)) - x, h: clamp01(zy + (+z.h || 0)) - y, t: t };
+      var zx = +z.x || 0, zy = +z.y || 0, x = clamp01(zx), y = clamp01(zy); return hzOf({ x: x, y: y, w: clamp01(zx + (+z.w || 0)) - x, h: clamp01(zy + (+z.h || 0)) - y, t: t }, z);
     }).filter(function (z) { return z.w > 0.005 && z.h > 0.005; }).slice(0, 40);
     var fr = r.frame && typeof r.frame === 'object' ? { x: clamp01(r.frame.x), y: clamp01(r.frame.y), w: clamp01(r.frame.w) || 1, h: clamp01(r.frame.h) || 1 } : { x: 0, y: 0, w: 1, h: 1 };
     var W = +r.W, D = +r.D, real = W >= 2 && W <= 400 && D >= 2 && D <= 400;
@@ -719,7 +721,7 @@
   // Zonas útiles y obstáculos de la azotea en metros (coordenadas de la azotea); null = toda la azotea
   function roofZones(p, W, D) {
     var rf = roofOpts(p.energy && p.energy.roof); if (!rf || !rf.zones.length) return null;
-    var d = roofDims(p, W, D), m = function (z) { var o = { x0: z.x * d.W, y0: z.y * d.D, x1: (z.x + z.w) * d.W, y1: (z.y + z.h) * d.D }; if (z.pts) o.poly = z.pts.map(function (q) { return { x: q.x * d.W, y: q.y * d.D }; }); return o; };
+    var d = roofDims(p, W, D), m = function (z) { var o = { x0: z.x * d.W, y0: z.y * d.D, x1: (z.x + z.w) * d.W, y1: (z.y + z.h) * d.D, hz: z.hz }; if (z.pts) o.poly = z.pts.map(function (q) { return { x: q.x * d.W, y: q.y * d.D }; }); return o; };
     // 'top': obstáculo con paneles encima (pérgola, techumbre): no deja pasar el arreglo de la losa, pero lleva su propio arreglo
     var ok = rf.zones.filter(function (z) { return z.t === 'ok'; }).map(m), no = rf.zones.filter(function (z) { return z.t === 'no'; }).map(m), top = rf.zones.filter(function (z) { return z.t === 'top'; }).map(m);
     return { ok: ok, no: no, top: top, area: ok.reduce(function (s, z) { return s + polyArea(z); }, 0), topArea: top.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0) };
@@ -736,7 +738,7 @@
     });
     else out = bestGrid({ x0: 0, y0: 0, x1: d.W, y1: d.D }, blocks, 0.8, rack);
     // después, los arreglos sobre pérgolas o techumbres (marcados con «paneles encima»)
-    if (rz) rz.top.forEach(function (z) { bestGrid(z, [], 0.1, 'compacto').forEach(function (q) { q.top = true; out.push(q); }); });
+    if (rz) rz.top.forEach(function (z) { bestGrid(z, [], 0.1, 'compacto').forEach(function (q) { q.top = true; q.hz = z.hz || 2.6; out.push(q); }); });
     return out.slice(0, n);
   }
   // Acomodo en coordenadas del edificio del proyecto (3D, recorrido, plantas): si la azotea real mide distinto, se escala a la huella
@@ -747,7 +749,7 @@
     var d = roofDims(p, W, D), L = pvLayoutRoof(p, W, D, n);
     if (!d.real) return L;
     var t = roofToBldg(d, W, D);
-    return L.map(function (q) { return { x: t.ox + q.x * t.k, y: t.oy + q.y * t.k, w: q.w * t.k, h: q.h * t.k, top: q.top }; });
+    return L.map(function (q) { return { x: t.ox + q.x * t.k, y: t.oy + q.y * t.k, w: q.w * t.k, h: q.h * t.k, top: q.top, hz: q.hz }; });
   }
   function roofCapacity(p, W, D) { return pvLayoutRoof(p, W, D, 9999).length; }
   function energy(p, r) {
@@ -771,7 +773,7 @@
       o.kwp = o.panels * FV.panelW / 1000; o.gen = o.kwp * H * 30 * FV.pr; o.cobertura = o.gen / mes;
       o.layoutRoof = pvLayoutRoof(p, r.W, r.D, o.panels);
       // obstáculos y pérgolas para el 3D, en coordenadas del edificio (caja que los encierra)
-      if (rz) { var tb = rd.real ? roofToBldg(rd, r.W, r.D) : { k: 1, ox: 0, oy: 0 }, ob = function (top) { return function (z) { return { x: tb.ox + z.x0 * tb.k, y: tb.oy + z.y0 * tb.k, w: (z.x1 - z.x0) * tb.k, h: (z.y1 - z.y0) * tb.k, top: top }; }; }; o.obst = rz.no.map(ob(false)).concat(rz.top.map(ob(true))); }
+      if (rz) { var tb = rd.real ? roofToBldg(rd, r.W, r.D) : { k: 1, ox: 0, oy: 0 }, ob = function (top) { return function (z) { return { x: tb.ox + z.x0 * tb.k, y: tb.oy + z.y0 * tb.k, w: (z.x1 - z.x0) * tb.k, h: (z.y1 - z.y0) * tb.k, top: top, hz: top ? z.hz || 2.6 : 0 }; }; }; o.obst = rz.no.map(ob(false)).concat(rz.top.map(ob(true))); }
       o.roofFit = !rd.real || (Math.abs(r.W - rd.W) < 0.3 && Math.abs(r.D - rd.D) < 0.3);
       o.layout = pvLayout(p, r.W, r.D, o.panels);
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
