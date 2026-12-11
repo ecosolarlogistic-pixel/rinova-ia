@@ -84,6 +84,8 @@
     var main = $('#main');
     if (main) { main.addEventListener('input', function (e) { if (e.target.closest('[data-v="studio"]')) markDirty(); }); main.addEventListener('change', function (e) { if (e.target.closest('[data-v="studio"]')) markDirty(); }); }
     document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
+    // Cambios hechos fuera del formulario (plano de azotea, ventanas de edición) también dejan el proyecto sin guardar
+    document.addEventListener('rinova:dirty', markDirty);
     window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
 
