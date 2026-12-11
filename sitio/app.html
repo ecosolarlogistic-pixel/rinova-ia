@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261250">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261251">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -319,7 +319,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .cq-acts{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
 @media(max-width:760px){.cq-grid{grid-template-columns:1fr;padding:14px}.cq-pic{height:240px}.cq-acts .btn{flex:1}}
 /* Planos: sub-vistas, mejora de fachada y render 3D */
-.pv-tabs{grid-template-columns:repeat(5,1fr);margin-bottom:16px;max-width:1000px}
+.pv-tabs{grid-template-columns:repeat(6,1fr);margin-bottom:16px;max-width:1200px}
 .pv-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13.5px;min-height:42px}
 .pv-tabs svg{width:17px;height:17px;flex:none}
 .pv-tabs button[aria-pressed="true"] svg{color:var(--gold)}
@@ -697,7 +697,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
 .pp-sub .pp-ar{width:40px;height:40px;border-radius:10px;background:var(--navy-2);border:1px solid var(--navy-line);color:#fff;font-size:20px;line-height:1;cursor:pointer}
 .pp-sub .pp-ar:disabled{opacity:.35;cursor:default}
 .pp-sub .pp-n{font-size:13px;color:var(--navy-text);min-width:54px;text-align:center}
-.pp-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px;border-radius:16px;background:var(--navy-2);border:1px solid var(--navy-line)}
+.pp-nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:6px;border-radius:16px;background:var(--navy-2);border:1px solid var(--navy-line)}
 .pp-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:6px 4px;border-radius:11px;background:none;border:1px solid transparent;color:var(--navy-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
 .pp-nav button svg{width:22px;height:22px}
 .pp-nav button:hover{color:#fff;background:rgba(255,255,255,.05)}
@@ -728,9 +728,10 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   .pp-slot .layers{flex-wrap:wrap}
   .pp-slot .r3d,.pp-slot .rv{height:auto;aspect-ratio:4/5;min-height:0;max-height:70vh;width:100%}
   .pp-dock{position:sticky;bottom:0;z-index:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#080B11;border-top:1px solid var(--navy-line)}
-  .pp-nav{gap:2px;padding:4px;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.3fr)}
+  .pp-nav{gap:2px;padding:4px;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1.3fr)}
   .pp-nav button{min-height:52px;padding:6px 0;font-size:10.5px;letter-spacing:-.02em}
-  .pp-nav button span{text-overflow:clip}
+  .pp-nav button{font-size:10px}
+  .pp-nav button span{text-overflow:clip;white-space:normal;line-height:1.1;text-align:center}
   .pp-sub{flex-wrap:nowrap;gap:6px}
   .pp-sub label{flex:1;min-width:0}
   .pp-sub select{width:100%;max-width:none}
@@ -951,6 +952,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
                   <button type="button" data-pv="espacios" aria-pressed="false"><svg><use href="#i-plano"/></svg>Planos por nivel</button>
                   <button type="button" data-pv="fachada" aria-pressed="false"><svg><use href="#i-edif"/></svg>Mejorar fachada</button>
                   <button type="button" data-pv="r3d" aria-pressed="false"><svg><use href="#i-cubo"/></svg>Render 3D 360°</button>
+                  <button type="button" data-pv="r3p" aria-pressed="false"><svg><use href="#i-cubo"/></svg>Plantas 3D</button>
                   <button type="button" data-pv="rv" aria-pressed="false"><svg><use href="#i-walk"/></svg>Recorrido virtual</button>
                 </div>
 
@@ -1096,6 +1098,27 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
                     </div>
                   </div>
                   <p class="note" id="r3dNote">Modelo volumétrico generado con los datos del proyecto: frente, fondo, niveles, alturas, crujías, estacionamiento y la fachada elegida. El video da una vuelta completa de 12 segundos.</p>
+                </div>
+
+                <div class="pv" id="pv-r3p" hidden>
+                  <div class="r3d" id="r3p">
+                    <canvas id="r3pCanvas" aria-label="Render 3D por planta: maqueta de la planta sin techo. Arrastra para girar." role="img"></canvas>
+                    <div class="r3d-load" id="r3pLoad">Armando la planta en 3D…</div>
+                    <div class="r3d-top"><span class="chip" id="r3pChip">—</span></div>
+                    <div class="r3d-hint" id="r3pHint">Arrastra para girar · rueda o pellizca para acercar</div>
+                    <button type="button" class="r3d-full" id="r3pFull" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                  </div>
+                  <div class="r3d-bar">
+                    <div class="seg rv-levels" role="group" aria-label="Planta" id="r3pLevels"></div>
+                    <div class="seg r3d-views" role="group" aria-label="Vista" id="r3pViews"><button type="button" data-v="iso" aria-pressed="true">Esquina</button><button type="button" data-v="iso2" aria-pressed="false">Otra esquina</button><button type="button" data-v="arriba" aria-pressed="false">Desde arriba</button><button type="button" data-v="frente" aria-pressed="false">Frente</button></div>
+                    <div class="seg fx-hora" role="group" aria-label="Hora del render" id="r3pHora"><button type="button" data-v="dia" aria-pressed="true">Día</button><button type="button" data-v="tarde" aria-pressed="false">Atardecer</button><button type="button" data-v="noche" aria-pressed="false">Noche</button></div>
+                    <div class="r3d-exp">
+                      <button type="button" class="btn btn-ghost btn-sm" id="r3pSpin" aria-pressed="false"><svg><use href="#i-giro"/></svg><span>Girar</span></button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="r3pPng"><svg><use href="#i-down"/></svg>Imagen</button>
+                      <button type="button" class="btn btn-gold btn-sm" id="r3pAll"><svg><use href="#i-down"/></svg>Todas las plantas</button>
+                    </div>
+                  </div>
+                  <p class="note">Maqueta 3D de cada planta, cortada a la altura de las puertas y sin techo: muros, puertas, ventanas, escalera, mobiliario y cajones salen del mismo juego de planos que las láminas y el recorrido. Las plantas de abajo se ven completas y las de arriba se ocultan. «Todas las plantas» descarga una imagen por nivel con la vista elegida.</p>
                 </div>
 
                 <div class="pv" id="pv-laminas">
@@ -1469,6 +1492,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
           <button type="button" data-pp="laminas" aria-pressed="false"><svg><use href="#i-doc"/></svg><span>Láminas</span></button>
           <button type="button" data-pp="espacios" aria-pressed="false"><svg><use href="#i-plano"/></svg><span>Plantas</span></button>
           <button type="button" data-pp="r3d" aria-pressed="false"><svg><use href="#i-cubo"/></svg><span>Render 3D</span></button>
+          <button type="button" data-pp="r3p" aria-pressed="false"><svg><use href="#i-cubo"/></svg><span>Plantas 3D</span></button>
           <button type="button" data-pp="rv" aria-pressed="false"><svg><use href="#i-walk"/></svg><span>Recorrido</span></button>
           <button type="button" data-pp="costos" aria-pressed="false"><svg><use href="#i-clip"/></svg><span>Presupuesto</span></button>
         </nav>
@@ -1496,35 +1520,36 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261250"></script>
-<script src="assets/js/proyecto.js?v=20261250"></script>
-<script src="assets/js/planos.js?v=20261250"></script>
-<script src="assets/js/fachada.js?v=20261250"></script>
-<script src="assets/js/svg-multiformato.js?v=20261250"></script>
-<script src="assets/js/exportar-plano.js?v=20261250"></script>
-<script src="assets/js/geoubicacion.js?v=20261250"></script>
-<script src="assets/js/estudio.js?v=20261250"></script>
-<script src="assets/js/visor-pantalla.js?v=20261250"></script>
-<script src="assets/js/modelo-foto.js?v=20261250"></script>
-<script src="assets/js/render3d.js?v=20261250"></script>
-<script src="assets/js/fachada-ui.js?v=20261250"></script>
-<script src="assets/js/fachada-detalle.js?v=20261250"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261250"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261250"></script>
-<script src="assets/js/recorrido.js?v=20261250"></script>
-<script src="assets/js/recorrido-ui.js?v=20261250"></script>
-<script src="assets/js/espacios.js?v=20261250"></script>
-<script src="assets/js/planos-pantalla.js?v=20261250"></script>
-<script src="assets/js/visor-plano.js?v=20261250"></script>
-<script src="assets/js/presentar.js?v=20261250"></script>
-<script src="assets/js/lectura-plano.js?v=20261250"></script>
-<script src="assets/js/croquis.js?v=20261250"></script>
-<script src="assets/js/ficha.js?v=20261250"></script>
-<script src="assets/js/azotea.js?v=20261250"></script>
-<script src="assets/js/plataforma.js?v=20261250"></script>
+<script src="assets/js/facade.js?v=20261251"></script>
+<script src="assets/js/proyecto.js?v=20261251"></script>
+<script src="assets/js/planos.js?v=20261251"></script>
+<script src="assets/js/fachada.js?v=20261251"></script>
+<script src="assets/js/svg-multiformato.js?v=20261251"></script>
+<script src="assets/js/exportar-plano.js?v=20261251"></script>
+<script src="assets/js/geoubicacion.js?v=20261251"></script>
+<script src="assets/js/estudio.js?v=20261251"></script>
+<script src="assets/js/visor-pantalla.js?v=20261251"></script>
+<script src="assets/js/modelo-foto.js?v=20261251"></script>
+<script src="assets/js/render3d.js?v=20261251"></script>
+<script src="assets/js/fachada-ui.js?v=20261251"></script>
+<script src="assets/js/fachada-detalle.js?v=20261251"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261251"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261251"></script>
+<script src="assets/js/recorrido.js?v=20261251"></script>
+<script src="assets/js/recorrido-ui.js?v=20261251"></script>
+<script src="assets/js/planta3d.js?v=20261251"></script>
+<script src="assets/js/espacios.js?v=20261251"></script>
+<script src="assets/js/planos-pantalla.js?v=20261251"></script>
+<script src="assets/js/visor-plano.js?v=20261251"></script>
+<script src="assets/js/presentar.js?v=20261251"></script>
+<script src="assets/js/lectura-plano.js?v=20261251"></script>
+<script src="assets/js/croquis.js?v=20261251"></script>
+<script src="assets/js/ficha.js?v=20261251"></script>
+<script src="assets/js/azotea.js?v=20261251"></script>
+<script src="assets/js/plataforma.js?v=20261251"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261250"></script>
-<script src="assets/js/nube.js?v=20261250"></script>
-<script src="pwa.js?v=20261250" defer></script>
+<script src="assets/js/sesion.js?v=20261251"></script>
+<script src="assets/js/nube.js?v=20261251"></script>
+<script src="pwa.js?v=20261251" defer></script>
 </body>
 </html>

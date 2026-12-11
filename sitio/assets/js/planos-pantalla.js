@@ -61,7 +61,7 @@
     var lv = levels(), sh = $('#planSheet'), shTxt = sh && sh.selectedOptions[0] ? sh.selectedOptions[0].textContent : '';
     if (lv.length) {
       h += '<p class="pf-h">Planta</p><div class="seg pf-lvls">' + lv.map(function (x) {
-        var act = v === 'espacios' ? x.on : v === 'laminas' && / · Arquitectónica · /.test(shTxt) && shTxt.split(' · ').pop() === x.n;
+        var act = v === 'r3p' ? window.RinovaPlanta3D && +x.l === window.RinovaPlanta3D.current() : v === 'espacios' ? x.on : v === 'laminas' && / · Arquitectónica · /.test(shTxt) && shTxt.split(' · ').pop() === x.n;
         return '<button type="button" data-pf-l="' + esc(x.l) + '" data-pf-n="' + esc(x.n) + '" aria-pressed="' + !!act + '">' + esc(x.n) + '</button>';
       }).join('') + '</div>';
     }
@@ -90,6 +90,7 @@
       if (o) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
       pane.scrollTop = 0; build(); collapse(); return;
     }
+    if (b && view() === 'r3p' && window.RinovaPlanta3D) { window.RinovaPlanta3D.level(+b.dataset.pfL); build(); collapse(); return; }
     if (b) {
       if (view() !== 'espacios') go('espacios');
       var l = $('#esLevels button[data-l="' + b.dataset.pfL + '"]');
