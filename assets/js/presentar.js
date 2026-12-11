@@ -13,7 +13,7 @@
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var esc = E.esc;
   var pic = $('#presentPic'), slot = $('#ppSlot'), sub = $('#ppSub'), nav = $('#ppNav');
-  var NODE = { laminas: 'pv-laminas', espacios: 'pv-espacios', r3d: 'pv-r3d', rv: 'pv-rv', costos: 'p-costos' };
+  var NODE = { laminas: 'pv-laminas', espacios: 'pv-espacios', r3d: 'pv-r3d', r3p: 'pv-r3p', rv: 'pv-rv', costos: 'p-costos' };
   var cur = 'fachada', hist = [], moved = null, prevPv = 'laminas';
 
   function FUI() { return window.RinovaFachadaUI; }
@@ -61,7 +61,7 @@
     putBack();
     cur = v;
     $$('button[data-pp]', nav).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.pp === v); });
-    var isPv = v === 'laminas' || v === 'espacios' || v === 'r3d' || v === 'rv';
+    var isPv = v === 'laminas' || v === 'espacios' || v === 'r3d' || v === 'r3p' || v === 'rv';
     // Las vistas de Planos se activan con su propia lógica (abre el 3D, el recorrido o el plano por nivel)
     if (isPv && FUI()) FUI().show(v);
     else if (FUI() && pvNow() !== prevPv) FUI().show(prevPv);
