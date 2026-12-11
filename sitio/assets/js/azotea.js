@@ -259,8 +259,10 @@
     }
     if (!ok.length && draft.zones.length) t += '<br><small>Sin zonas útiles se usa toda la azotea menos los obstáculos.</small>';
     var pd = projDims();
-    var diff = Math.abs(v.W / pd.W - 1) > 0.05 || Math.abs(v.D / pd.D - 1) > 0.05; $('#azFit').hidden = !diff;
-    if (diff) t += '<br><small style="color:#6B7280">El 3D y las plantas usan la huella del proyecto (' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m) y el acomodo se ajusta a ella; la lámina FV-01 usa estas medidas reales. Usa «Ajustar el proyecto a estas medidas» para que todo coincida.</small>';
+    var diff = Math.abs(v.W / pd.W - 1) > 0.05 || Math.abs(v.D / pd.D - 1) > 0.05, sk = !!E.project().sk; $('#azFit').hidden = !diff;
+    $('#azFitRow').hidden = !diff || sk;
+    if (diff) $('#azFitTxt').textContent = 'Al guardar, ajustar el edificio a la azotea (' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m; hoy mide ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m) para que el render 3D y las plantas coincidan con este acomodo.';
+    if (diff) t += '<br><small style="color:#6B7280">El edificio del proyecto mide ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m. Sin ajustarlo, el 3D muestra este acomodo a escala sobre esa azotea; la lámina FV-01 usa las medidas reales.</small>';
     $('#azStats').innerHTML = t;
   }
   function pt(e) { var m = svg.getScreenCTM(); if (!m) return { x: 0, y: 0 }; var q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; q = q.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; }
@@ -410,10 +412,19 @@
     if (roof && real) { roof.W = draft.W; roof.D = draft.D; }
     var en = Object.assign({}, p.energy); if (roof) en.roof = roof; else delete en.roof;
     p.energy = en;
-    E.apply({}); E.refresh(); close();
-    var r = E.result().energy;
-    E.toast(r && r.kwp ? 'Azotea actualizada: caben ' + r.roofMax + ' paneles y el sistema usa ' + r.panels + '.' : 'Plano de azotea guardado.');
+    // «Guardar cambios»: si la azotea mide distinto que el edificio y está marcada la casilla, el edificio toma sus medidas
+    var fit = null;
+    if (roof && real && !$('#azFitRow').hidden && $('#azFitOn').checked && !p.sk) {
+      var d = roofDims(); fit = { fitRoof: true, front: Math.max(p.front, Math.ceil(d.W / 0.92 * 2) / 2), depth: Math.max(p.depth, Math.ceil(d.D / 0.82 * 2) / 2) };
+    }
+    E.apply(fit || {}); E.refresh(); close();
+    var r = E.result().energy, pd = projDims();
+    E.toast(r && r.kwp ? 'Cambios guardados: ' + r.panels + ' paneles' + (r.fits ? '' : ' (faltan ' + (r.panelsWanted - r.panels) + ')') + (fit ? ' · edificio de ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m' : '') + '. Ya se ven en el render 3D, FV-01 y FV-02.' : 'Plano de azotea guardado.');
+    // queda pendiente de guardar y, con sesión iniciada, se guarda en la cuenta
+    document.dispatchEvent(new CustomEvent('rinova:dirty'));
+    if (window.RinovaNube && window.RinovaNube.save && window.RinovaNube.current && window.RinovaNube.current()) setTimeout(function () { window.RinovaNube.save(); }, 900);
   }
+  window.RinovaAzotea.open = open;
   /* ---------- Visor: pantalla completa, zoom, PDF y WhatsApp ----------
      Arma las láminas con lo que está marcado ahora (aunque aún no se aplique): plano de acomodo, FV-01 y FV-02. */
   function viewerCfg() {

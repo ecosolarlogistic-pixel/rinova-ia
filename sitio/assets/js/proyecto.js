@@ -740,11 +740,14 @@
     return out.slice(0, n);
   }
   // Acomodo en coordenadas del edificio del proyecto (3D, recorrido, plantas): si la azotea real mide distinto, se escala a la huella
+  // Escala uniforme (sin deformar los módulos) y centrada: si la azotea real no mide igual que el edificio, el acomodo
+  // se ve como una copia proporcional en lugar de filas aplastadas. Con «Ajustar el proyecto» la escala es 1.
+  function roofToBldg(d, W, D) { var k = Math.min(W / d.W, D / d.D); return { k: k, ox: (W - d.W * k) / 2, oy: (D - d.D * k) / 2 }; }
   function pvLayout(p, W, D, n) {
     var d = roofDims(p, W, D), L = pvLayoutRoof(p, W, D, n);
     if (!d.real) return L;
-    var kx = W / d.W, ky = D / d.D;
-    return L.map(function (q) { return { x: q.x * kx, y: q.y * ky, w: q.w * kx, h: q.h * ky, top: q.top }; });
+    var t = roofToBldg(d, W, D);
+    return L.map(function (q) { return { x: t.ox + q.x * t.k, y: t.oy + q.y * t.k, w: q.w * t.k, h: q.h * t.k, top: q.top }; });
   }
   function roofCapacity(p, W, D) { return pvLayoutRoof(p, W, D, 9999).length; }
   function energy(p, r) {
@@ -768,7 +771,8 @@
       o.kwp = o.panels * FV.panelW / 1000; o.gen = o.kwp * H * 30 * FV.pr; o.cobertura = o.gen / mes;
       o.layoutRoof = pvLayoutRoof(p, r.W, r.D, o.panels);
       // obstáculos y pérgolas para el 3D, en coordenadas del edificio (caja que los encierra)
-      if (rz) { var kx = r.W / rd.W, ky = r.D / rd.D; o.obst = rz.no.map(function (z) { return { x: z.x0 * kx, y: z.y0 * ky, w: (z.x1 - z.x0) * kx, h: (z.y1 - z.y0) * ky, top: false }; }).concat(rz.top.map(function (z) { return { x: z.x0 * kx, y: z.y0 * ky, w: (z.x1 - z.x0) * kx, h: (z.y1 - z.y0) * ky, top: true }; })); }
+      if (rz) { var tb = rd.real ? roofToBldg(rd, r.W, r.D) : { k: 1, ox: 0, oy: 0 }, ob = function (top) { return function (z) { return { x: tb.ox + z.x0 * tb.k, y: tb.oy + z.y0 * tb.k, w: (z.x1 - z.x0) * tb.k, h: (z.y1 - z.y0) * tb.k, top: top }; }; }; o.obst = rz.no.map(ob(false)).concat(rz.top.map(ob(true))); }
+      o.roofFit = !rd.real || (Math.abs(r.W - rd.W) < 0.3 && Math.abs(r.D - rd.D) < 0.3);
       o.layout = pvLayout(p, r.W, r.D, o.panels);
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
       o.items.push({ n: 'Sistema fotovoltaico ' + nf(o.kwp) + ' kWp (' + o.panels + ' módulos de ' + FV.panelW + ' W)', v: o.kwp * FV.kwp * f });
