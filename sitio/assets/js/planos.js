@@ -767,6 +767,11 @@
     o.push('</g>');
     return o.join('');
   }
+  // Zona de la azotea: polígono si tiene vértices libres, rectángulo si no (abre la etiqueta; el llamador pone los atributos)
+  function zShape(z, x0, y0, s) {
+    if (z.poly) return '<path d="M' + z.poly.map(function (q) { return f(x0 + q.x * s) + ' ' + f(y0 + q.y * s); }).join('L') + 'Z"';
+    return '<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '"';
+  }
   // Lámina FV-01: azotea con el arreglo fotovoltaico, equipos y cuadro del sistema
   function energySheet(ctx) {
     var p = ctx.p, r = ctx.r, en = r.energy, o = [];
@@ -777,14 +782,15 @@
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
     // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
     var azLbl = [], rf = p.energy && p.energy.roof, pic = rf && rf.id && window.RinovaAzotea ? window.RinovaAzotea.img(p) : null, rz = PR.roofZones ? PR.roofZones(p, r.W, r.D) : null;
-    if (pic && pic.src && rf.frame) {
+    if (pic && pic.rect) o.push('<image href="' + pic.rect + '" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" preserveAspectRatio="none" opacity=".4"/>');
+    else if (pic && pic.src && rf.frame) {
       var fr = rf.frame, cid = 'azClip' + Math.round(Math.random() * 1e6);
       o.push('<clipPath id="' + cid + '"><rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '"/></clipPath><image href="' + pic.src + '" x="' + f(x0 - fr.x / fr.w * W) + '" y="' + f(y0 - fr.y / fr.h * D) + '" width="' + f(W / fr.w) + '" height="' + f(D / fr.h) + '" preserveAspectRatio="none" opacity=".35" clip-path="url(#' + cid + ')"/>');
     }
     if (rz) {
-      rz.ok.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
-      (rz.top || []).forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">PÉRGOLA CON PANELES</text>'); });
-      rz.no.forEach(function (z, k) { o.push('<rect x="' + f(x0 + z.x0 * s) + '" y="' + f(y0 + z.y0 * s) + '" width="' + f((z.x1 - z.x0) * s) + '" height="' + f((z.y1 - z.y0) * s) + '" fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/><line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
+      rz.ok.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
+      (rz.top || []).forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">PÉRGOLA CON PANELES</text>'); });
+      rz.no.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/>' + (z.poly ? '' : '<line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/>') + '<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
     if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
     o.push(azLbl.join(''));

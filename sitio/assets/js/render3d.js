@@ -384,6 +384,18 @@
           box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1);
         });
       }
+      // ---- Obstáculos de la azotea (domos, cubos de escalera, tinacos): volúmenes 50 cm más altos que los paneles; pérgolas con paneles encima
+      if (s.pvObst) {
+        var mOb = M({ color: night ? 0x3a3d44 : 0xC9C4BA, roughness: 0.85 }), mPg = M({ color: night ? 0x2a2c31 : 0x8E8A82, roughness: 0.7 });
+        var pvTop = Math.max(H + 0.6, bodyTop + 0.1) + 0.2;
+        s.pvObst.forEach(function (o) {
+          var cx = X0 + o.x + o.w / 2, cz = ZF - D + o.y + o.h / 2;
+          if (!o.top) { var hh = pvTop + 0.5 - H; box(mOb, o.w, hh, o.h, cx, H + hh / 2, cz); return; }
+          var ph = pvTop + 2.6 - 0.12 - H; // pérgola: postes y cubierta bajo su arreglo
+          [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (k) { box(mPg, 0.15, ph, 0.15, X0 + o.x + 0.1 + k[0] * (o.w - 0.2), H + ph / 2, ZF - D + o.y + 0.1 + k[1] * (o.h - 0.2)); });
+          box(mPg, o.w, 0.12, o.h, cx, H + ph + 0.06, cz);
+        });
+      }
       // ---- Cargadores para autos eléctricos: junto a la cochera o, sin ella, en la banqueta con su cajón pintado
       if (s.evs > 0) {
         var mEV = M({ color: night ? 0x1d2026 : 0x2B2F36, roughness: 0.4, metalness: 0.5 }), mEVg = M({ color: 0x2FBF71, emissive: 0x2FBF71, emissiveIntensity: night ? 1.6 : 0.6, roughness: 0.4 });
