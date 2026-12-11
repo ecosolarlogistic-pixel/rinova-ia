@@ -383,7 +383,7 @@
       s.pv.forEach(function (q) {
         var qw = q.w * T0.k, qh = q.h * T0.k, qx = T0.ox + q.x * T0.k + qw / 2, qz = T0.oz + q.y * T0.k + qh / 2;
         var c = plano.filter(function (b) { return qx >= b.x0 && qx <= b.x1; })[0]; if (!c) return;
-        var y = c.top + 0.45 + (q.top ? 2.6 : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
+        var y = c.top + 0.45 + (q.top ? (q.hz || 2.6) * T0.k : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
         box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + qh / 2 - 0.1);
       });
     }
@@ -397,8 +397,8 @@
         var c = planoO.filter(function (b) { return mx >= b.x0 && mx <= b.x1; })[0]; if (!c) return;
         var cx = X0 + mx, cz = ZF - D + oz + od / 2;
         if (!o.top) { var hh = 0.45 + 0.5 + 0.05; box(mOb, ow, hh, od, cx, c.top + hh / 2, cz); return; }
-        var ph = 0.45 + 2.6 - 0.1;
-        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (k) { box(mPg, 0.15, ph, 0.15, X0 + ox + 0.1 + k[0] * (ow - 0.2), c.top + ph / 2, ZF - D + oz + 0.1 + k[1] * (od - 0.2)); });
+        var ph = 0.45 + (o.hz || 2.6) * T1.k - 0.1, nx = Math.max(1, Math.ceil((ow - 0.2) / 4)), nz = Math.max(1, Math.ceil((od - 0.2) / 4));
+        for (var ix = 0; ix <= nx; ix++) for (var iz = 0; iz <= nz; iz++) box(mPg, 0.18, ph, 0.18, X0 + ox + 0.1 + ix / nx * (ow - 0.2), c.top + ph / 2, ZF - D + oz + 0.1 + iz / nz * (od - 0.2));
         box(mPg, ow, 0.1, od, cx, c.top + ph + 0.05, cz);
       });
     }
