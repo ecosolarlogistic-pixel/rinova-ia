@@ -1156,10 +1156,10 @@
       // paneles solares en la azotea
       if (F.pv) {
         var Lt = model[top], pvY = Lt.base + Lt.H + 0.75, mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
-        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? 2.6 : 0), q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
+        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
         // obstáculos: volúmenes 50 cm más altos que los paneles; pérgolas: cubierta bajo su arreglo
         (F.pvObst || []).forEach(function (o) {
-          var roof = Lt.base + Lt.H, hh = o.top ? pvY + 2.6 - 0.12 - roof : pvY + 0.5 - roof;
+          var roof = Lt.base + Lt.H, hh = o.top ? pvY + (o.hz || 2.6) - 0.12 - roof : pvY + 0.5 - roof;
           var om = new T.Mesh(new T.BoxGeometry(o.w, o.top ? 0.12 : hh, o.h), new T.MeshStandardMaterial({ color: o.top ? '#8E8A82' : '#C9C4BA', roughness: 0.85 }));
           om.position.set(o.x + o.w / 2, o.top ? roof + hh + 0.06 : roof + hh / 2, o.y + o.h / 2); om.castShadow = true; g.add(om);
         });

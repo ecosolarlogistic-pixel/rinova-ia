@@ -379,7 +379,7 @@
         var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
         var pvY = Math.max(H + 0.6, bodyTop + 0.1), tilt = 0.17;
         s.pv.forEach(function (q) {
-          var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2, up = q.top ? 2.6 : 0; // sobre pérgola: a la altura de su cubierta
+          var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2, up = q.top ? (q.hz || 2.6) : 0; // sobre pérgola o estructura elevada: a la altura de su cubierta
           var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2 + up, cz); pm.rotation.x = tilt; pm.castShadow = true; root.add(pm);
           box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1);
         });
@@ -391,8 +391,10 @@
         s.pvObst.forEach(function (o) {
           var cx = X0 + o.x + o.w / 2, cz = ZF - D + o.y + o.h / 2;
           if (!o.top) { var hh = pvTop + 0.5 - H; box(mOb, o.w, hh, o.h, cx, H + hh / 2, cz); return; }
-          var ph = pvTop + 2.6 - 0.12 - H; // pérgola: postes y cubierta bajo su arreglo
-          [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (k) { box(mPg, 0.15, ph, 0.15, X0 + o.x + 0.1 + k[0] * (o.w - 0.2), H + ph / 2, ZF - D + o.y + 0.1 + k[1] * (o.h - 0.2)); });
+          var ph = pvTop + (o.hz || 2.6) - 0.12 - H; // pérgola o estructura elevada: columnas (máx. 4 m entre ejes), vigas y cubierta bajo su arreglo
+          var nx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), nz = Math.max(1, Math.ceil((o.h - 0.2) / 4));
+          for (var ix = 0; ix <= nx; ix++) for (var iz = 0; iz <= nz; iz++) box(mPg, 0.18, ph, 0.18, X0 + o.x + 0.1 + ix / nx * (o.w - 0.2), H + ph / 2, ZF - D + o.y + 0.1 + iz / nz * (o.h - 0.2));
+          for (var jz = 0; jz <= nz; jz++) box(mPg, o.w, 0.2, 0.14, cx, H + ph - 0.1, ZF - D + o.y + 0.1 + jz / nz * (o.h - 0.2));
           box(mPg, o.w, 0.12, o.h, cx, H + ph + 0.06, cz);
         });
       }
@@ -434,7 +436,8 @@
     }
 
     /* ---------- Cámara orbital ---------- */
-    var VIEWS = { frente: [0, 0.12, 1], esquina: [0.62, 0.26, 1], aerea: [0.55, 0.85, 1.15], posterior: [Math.PI, 0.22, 1] };
+    // «azotea»: cenital con el frente (calle) abajo, orientada igual que el plano de azotea y la lámina FV-01
+    var VIEWS = { frente: [0, 0.12, 1], esquina: [0.62, 0.26, 1], aerea: [0.55, 0.85, 1.15], posterior: [Math.PI, 0.22, 1], azotea: [0, 1.5, 1.05] };
     function setView(v) { var c = VIEWS[v] || VIEWS.esquina; state.tAz = nearestAngle(state.az, c[0]); state.tEl = c[1]; state.tRad = state.fit * c[2]; state.dirty = true; }
     function nearestAngle(cur, t) { var d = ((t - cur) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return cur + d; }
     function place() {
