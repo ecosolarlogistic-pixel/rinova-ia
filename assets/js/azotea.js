@@ -72,6 +72,9 @@
   /* ---------- Diálogo ---------- */
   var dlg = $('#dlgAzotea'), svg = $('#azSvg');
   if (!dlg || !svg) return;
+  // El editor (box) vive en el diálogo; en Plantas / Presentar se traslada al área de planos (inline) sin ventana emergente
+  var box = dlg.firstElementChild, inline = null;
+  function isOpen() { return !!inline || dlg.open; }
   var draft = null, img = null, imgChanged = false, mode = 'ok', drag = null, dimsTouched = false;
   /* ---------- Contorno con 4 vértices libres (perspectiva) ----------
      draft.quad: vértices sobre la imagen en fracciones [fondo-izq, fondo-der, frente-der, frente-izq].
@@ -121,7 +124,9 @@
   }
   function dimsUI() { var d = roofDims(); if (document.activeElement !== $('#azW')) $('#azW').value = d.W.toFixed(1); if (document.activeElement !== $('#azD')) $('#azD').value = d.D.toFixed(1); }
   function newId() { return 'az' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function open() {
+  function open(host, onClose) {
+    if (inline) close();
+    if (host && !(host instanceof Element)) host = null;
     var p = E.project(), rf = p.energy && p.energy.roof;
     draft = rf ? JSON.parse(JSON.stringify(rf)) : { id: null, name: '', rot: 0, frame: { x: 0, y: 0, w: 1, h: 1 }, zones: [], rack: 'normal' };
     draft.frameSet = true; draft.dTouched = !!(rf && rf.W); dimsTouched = !!(rf && rf.W);
@@ -133,10 +138,25 @@
     var propose = img && !(rf && rf.W) && draft.frame.w >= 0.999 && draft.frame.h >= 0.999;
     if (propose) remap(defaultQuad());
     setMode(propose || (img && !draft.zones.length) ? 'frame' : 'ok');
-    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    if (host) {
+      inline = { host: host, onClose: onClose };
+      host.appendChild(box); host.hidden = false; box.classList.add('az-inline');
+      wideUI();
+    } else if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     draw();
   }
-  function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+  // En el área de planos: una columna si el espacio es angosto
+  function wideUI() { if (inline) box.classList.toggle('az-narrow', inline.host.clientWidth < 900); }
+  function close() {
+    drag = null;
+    if (inline) {
+      var o = inline; inline = null;
+      box.classList.remove('az-inline', 'az-narrow'); dlg.appendChild(box); o.host.hidden = true;
+      if (o.onClose) o.onClose();
+      return;
+    }
+    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+  }
   var HELP = {
     frame: '<b>Paso 1 · Contorno.</b> Mueve cada una de las 4 esquinas doradas por separado hasta el borde de la azotea (sigue la perspectiva de la foto, sin calle ni vecinos). Escribe su frente real en metros; el fondo se calcula solo. Los paneles se acomodan al momento.',
     ok: '<b>Paso 2 · Zona útil.</b> Dibuja las áreas libres donde sí van paneles (puedes marcar varias) y ajusta cada vértice con los puntos verdes; arrastra un punto blanco para agregar vértices y forma cualquier polígono (doble clic en un vértice lo quita). Si no marcas ninguna, se usa toda la azotea con 0.80 m de margen.',
@@ -424,7 +444,7 @@
     document.dispatchEvent(new CustomEvent('rinova:dirty'));
     if (window.RinovaNube && window.RinovaNube.save && window.RinovaNube.current && window.RinovaNube.current()) setTimeout(function () { window.RinovaNube.save(); }, 900);
   }
-  window.RinovaAzotea.open = open;
+  window.RinovaAzotea.open = open; window.RinovaAzotea.close = function () { if (isOpen()) close(); }; window.RinovaAzotea.isInline = function () { return !!inline; };
   /* ---------- Visor: pantalla completa, zoom, PDF y WhatsApp ----------
      Arma las láminas con lo que está marcado ahora (aunque aún no se aplique): plano de acomodo, FV-01 y FV-02. */
   function viewerCfg() {
@@ -461,11 +481,11 @@
       else VP.open(c);
     }, function () { if (btn) btn.disabled = false; });
   }
-  dlg.addEventListener('click', function (e) {
+  box.addEventListener('click', function (e) {
     var b = e.target.closest('[data-azv]'); if (b) { viewer(b.dataset.azv, b); return; }
     if (e.target.closest('#azPlan')) viewer('ver');
   });
   dlg.addEventListener('close', function () { drag = null; });
-  window.addEventListener('resize', function () { if (dlg.open) draw(); });
-  $('#btnAzotea').addEventListener('click', open);
+  window.addEventListener('resize', function () { if (isOpen()) { wideUI(); draw(); } });
+  $('#btnAzotea').addEventListener('click', function () { open(); });
 })();
