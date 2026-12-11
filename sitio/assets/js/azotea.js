@@ -23,7 +23,8 @@
       try { localStorage.setItem(IKEY + id, JSON.stringify({ src: v.lite || v.src, w: v.w, h: v.h, name: v.name, rect: v.rect })); return true; } catch (e2) { return false; }
     }
   }
-  window.RinovaAzotea = { img: function (p) { var r = p && p.energy && p.energy.roof; return r && r.id ? imgGet(r.id) : null; } };
+  var live = null;   // imagen del borrador (aún sin aplicar) para las láminas del visor
+  window.RinovaAzotea = { img: function (p) { var r = p && p.energy && p.energy.roof; return r && r.id ? (r.id === '__live' ? live : imgGet(r.id)) : null; } };
 
   /* ---------- Carga del archivo (imagen o primera página del PDF) ---------- */
   function readAs(file, how) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = ko; r[how](file); }); }
@@ -413,6 +414,46 @@
     var r = E.result().energy;
     E.toast(r && r.kwp ? 'Azotea actualizada: caben ' + r.roofMax + ' paneles y el sistema usa ' + r.panels + '.' : 'Plano de azotea guardado.');
   }
+  /* ---------- Visor: pantalla completa, zoom, PDF y WhatsApp ----------
+     Arma las láminas con lo que está marcado ahora (aunque aún no se aplique): plano de acomodo, FV-01 y FV-02. */
+  function viewerCfg() {
+    var V = window.RinovaPlanos, P = $('#azPlan'); if (!V || !P) return Promise.resolve(null);
+    return rectify().then(function (rect) {
+      var p = E.project(), roof = Object.assign({}, roofForSim());
+      live = img ? Object.assign({}, img, { rect: rect || img.rect || null }) : null;
+      if (img) roof.id = '__live';
+      var en = Object.assign({}, p.energy, { roof: roof }), sp = Object.assign({}, p, { energy: en }), r = E.simulate({ energy: en }), e = r.energy || {};
+      var vb = (P.getAttribute('viewBox') || '0 0 800 600').split(/[\s,]+/).map(Number), bw = V.VW - 120, bh = V.VH - V.TB - 90, d = roofDims();
+      var sum = (e.kwp ? e.panels + ' módulos · ' + nf1.format(e.kwp) + ' kWp' : '') + (e.panelsWanted && !e.fits ? ' · faltan ' + (e.panelsWanted - e.panels) : '');
+      var date = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+      var acomodo = V.frame('<text x="60" y="44" font-size="15" font-weight="700" fill="#18202B">PLANO DE ACOMODO DE PANELES</text><text x="60" y="62" font-size="11.5" fill="#5A6475">' + esc(($('#azPlanSum').textContent || '').replace(/^·\s*/, '')) + ' · azotea ' + nf1.format(d.W) + ' × ' + nf1.format(d.D) + ' m</text>' +
+        '<svg x="60" y="74" width="' + bw + '" height="' + (bh - 10) + '" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet">' + P.innerHTML + '</svg>',
+        { code: 'FV-00', name: 'Plano de acomodo de paneles', sub: sum || 'Azotea', project: p.name, loc: r.city ? r.city.name : '', date: date });
+      var pages = [{ name: 'Acomodo', svg: acomodo }];
+      try {
+        V.build(sp, r, {}).sheets.forEach(function (sh) { if (sh.code === 'FV-01' || sh.code === 'FV-02') pages.push({ name: sh.code === 'FV-01' ? 'FV-01 Azotea' : 'FV-02 Unifilar', svg: sh.render() }); });
+      } catch (er) { }
+      var slug = String(p.name || 'proyecto').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      return {
+        title: 'Plano de azotea · ' + p.name, sub: sum, file: 'rinova-' + slug + '-azotea', pages: pages,
+        wa: 'Te comparto el plano de azotea del proyecto "' + p.name + '"' + (e.kwp ? ': ' + e.panels + ' paneles solares (' + nf1.format(e.kwp) + ' kWp)' : '') + ' en una azotea de ' + nf1.format(d.W) + ' × ' + nf1.format(d.D) + ' m. Incluye acomodo, lámina FV-01 y diagrama unifilar FV-02. Hecho con RINOVAIA.'
+      };
+    });
+  }
+  function viewer(k, btn) {
+    var VP = window.RinovaVisorPlano; if (!VP) return;
+    if (btn) btn.disabled = true;
+    viewerCfg().then(function (c) {
+      if (btn) btn.disabled = false;
+      if (!c) return;
+      if (k === 'pdf') VP.download(c, btn); else if (k === 'wa') { VP.open(c); setTimeout(function () { var b = document.querySelector('.vp-dlg [data-vp="wa"]'); VP.share(c, b); }, 50); }
+      else VP.open(c);
+    }, function () { if (btn) btn.disabled = false; });
+  }
+  dlg.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-azv]'); if (b) { viewer(b.dataset.azv, b); return; }
+    if (e.target.closest('#azPlan')) viewer('ver');
+  });
   dlg.addEventListener('close', function () { drag = null; });
   window.addEventListener('resize', function () { if (dlg.open) draw(); });
   $('#btnAzotea').addEventListener('click', open);
