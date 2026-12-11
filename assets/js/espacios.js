@@ -59,11 +59,15 @@
     if (lvl !== 'jardin' && lvl >= n) lvl = n - 1;
     for (var i = 0; i < n; i++) tabs.push('<button type="button" data-l="' + i + '" aria-pressed="' + (lvl === i) + '">' + lvName(i) + '</button>');
     if (garden()) tabs.push('<button type="button" data-l="jardin" aria-pressed="' + (lvl === 'jardin') + '">Jardín y exteriores</button>');
+    // Plano de azotea (sistema solar): abre el editor de contorno, zonas útiles, obstáculos y acomodo de paneles
+    var en = E.project().energy;
+    if (en && en.solar && window.RinovaAzotea && window.RinovaAzotea.open) tabs.push('<button type="button" data-az="1" class="es-az"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M8 13h8M8 16h8"/></svg>Plano de azotea</button>');
     elLv.innerHTML = tabs.join('');
     var r = E.result();
     $('#esInfo').textContent = nf1.format(r.footprint) + ' m² por planta · ' + nf1.format(r.area) + ' m² en total';
   }
   elLv.addEventListener('click', function (e) {
+    if (e.target.closest('button[data-az]')) { window.RinovaAzotea.open(); return; }
     var b = e.target.closest('button[data-l]'); if (!b) return;
     lvl = b.dataset.l === 'jardin' ? 'jardin' : +b.dataset.l; sel = null; wsel = null; sideSig = ''; draw();
   });
