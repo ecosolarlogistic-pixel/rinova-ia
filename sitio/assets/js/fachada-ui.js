@@ -598,13 +598,15 @@
   });
 
   /* ---------- Render 3D ---------- */
-  function updateChip() { var f = fx(), p = proj(); $('#r3dChip').textContent = fdOn() ? 'Según tu foto · ' + FD.ESTILOS[p.fd.estilo].n + ' · ' + FX.HORAS[f.hora] + ' · frente ' + E.nf1.format(p.fd.ancho) + ' m' : (f.on ? FX.ESTILOS[f.estilo].n : 'Fachada base') + ' · ' + FX.HORAS[f.hora] + ' · ' + p.floors + ' niveles'; }
+  function updateChip() { var f = fx(), p = proj(); $('#r3dChip').textContent = fdOn() ? 'Según tu foto · ' + FD.ESTILOS[p.fd.estilo].n + ' · ' + FX.HORAS[f.hora] + ' · frente ' + E.nf1.format(p.fd.ancho) + ' m' : (f.on ? FX.ESTILOS[f.estilo].n : 'Fachada base') + ' · ' + FX.HORAS[f.hora] + ' · ' + p.floors + ' niveles';  var en = res().energy; if (en && en.roofReal) $('#r3dChip').textContent += ' · azotea ' + E.nf1.format(en.roofW) + ' × ' + E.nf1.format(en.roofD) + ' m'; }
   /* Modelo 3D desde la lectura detallada: volúmenes por cuerpo y el alzado como textura del frente */
   var texCache = { key: null, canvas: null, spec: null };
   function fdSpec() {
     var p = proj(), f = fx(), fd = FD.normalize(p.fd), G = FD.geom(fd);
     var Hmax = Math.max.apply(null, G.map(function (c) { return c.apex; })) + (fd.cruz ? 2.2 : 0.6);
     var fondo = fd.fondo || (p.geo && p.geo.huella && p.geo.huella.fondo) || (fd.tipo === 'iglesia' ? fd.ancho * 1.8 : fd.tipo === 'monumento' ? Math.max(3, fd.ancho * 0.22) : Math.max(12, fd.ancho * 0.7));
+    // Con plano de azotea medido, la cubierta del modelo toma su proporción para que el acomodo de paneles coincida
+    var en0 = res().energy, r0 = res(); if (en0 && en0.roofReal && en0.layout && en0.layout.length && r0.W > 0) fondo = fd.ancho * r0.D / r0.W;
     var spec = { fd: fd, cuerpos: G, Hmax: Hmax, fondo: Math.min(240, fondo), ilum: !!f.opts.iluminacion, jardineras: !!f.opts.jardineras, fx: f,
       M: { c: fd.colores.muro }, C: { c: '#2B2F36' }, ref: null, doorC: fd.colores.puerta };
     var key = JSON.stringify([fd.ancho, fd.cuerpos, fd.colores, fd.estilo, fd.contrafuertes, fd.pinaculos, fd.cruz, fd.basamento, fd.escalinata, fd.balaustrada, fd.pbAbierta, fd.pbAlto, fd.columnasPB, fd.escalera, fd.letrero]);

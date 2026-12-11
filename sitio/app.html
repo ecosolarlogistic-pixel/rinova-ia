@@ -41,7 +41,7 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261249">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261250">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -377,7 +377,7 @@ dialog.cq-dlg{width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
 .energy .hint{margin:0}
 .az-stage{background:var(--mist);border:1px solid var(--line);border-radius:12px;height:min(480px,58dvh);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;touch-action:none;user-select:none;-webkit-user-select:none}
 .az-stage svg{display:block;width:100%;height:100%;cursor:crosshair}
-.az-plan{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px}.az-plan-t{margin:0 0 6px;font-size:13px}.az-plan-t span{color:var(--muted)}#esLevels .es-az{display:inline-flex;align-items:center;gap:6px}#esLevels .es-az svg{width:16px;height:16px}.az-fitsave{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;padding:10px 12px;border:1px solid #E8D9A8;background:#FBF6E6;border-radius:10px;cursor:pointer}.az-fitsave input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:#B8862B}.az-plan #azPlan{display:block;width:100%;height:auto;max-height:420px;cursor:zoom-in}.az-plan-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}.az-plan-h .az-plan-t{margin:0}.az-plan-a{display:flex;gap:6px;flex-wrap:wrap}.az-plan-a .btn{min-height:36px;padding:0 10px;font-size:13px;gap:6px}.az-plan-a .btn svg{width:16px;height:16px}.az-plan-a .az-wa{color:#178A45;border-color:#9ED9B5}
+.az-plan{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px}.az-plan-t{margin:0 0 6px;font-size:13px}.az-plan-t span{color:var(--muted)}.es-az-host{margin-top:12px}.cq-in.az-inline{max-height:none;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}.az-inline .cq-grid{overflow:visible}.az-inline .cq-hd{padding:16px 18px 12px}.az-inline .cq-acts{position:sticky;bottom:0;background:#fff;z-index:2}.az-narrow .cq-grid{grid-template-columns:1fr;padding:14px}#esLevels .es-az{display:inline-flex;align-items:center;gap:6px}#esLevels .es-az svg{width:16px;height:16px}.az-fitsave{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;padding:10px 12px;border:1px solid #E8D9A8;background:#FBF6E6;border-radius:10px;cursor:pointer}.az-fitsave input{margin-top:2px;width:16px;height:16px;flex:none;accent-color:#B8862B}.az-plan #azPlan{display:block;width:100%;height:auto;max-height:420px;cursor:zoom-in}.az-plan-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}.az-plan-h .az-plan-t{margin:0}.az-plan-a{display:flex;gap:6px;flex-wrap:wrap}.az-plan-a .btn{min-height:36px;padding:0 10px;font-size:13px;gap:6px}.az-plan-a .btn svg{width:16px;height:16px}.az-plan-a .az-wa{color:#178A45;border-color:#9ED9B5}
 .az-cap{font-size:12px;color:var(--muted);margin:6px 2px 0}
 .az-up{width:100%;justify-content:center;cursor:pointer}
 .az-row{display:flex;gap:8px}.az-row .btn{flex:1}
@@ -691,7 +691,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
 .pp-slot .panel:has(#uniOut){display:none}
 .pp-slot .es-grid{grid-template-columns:1fr}
 .pp-slot .r3d,.pp-slot .rv{aspect-ratio:auto;height:calc(100dvh - 300px);min-height:300px}
-.pp-dock{padding:0 30px 18px}
+.pp-dock{padding:0 30px 18px}.pp-fsbtn,.pp-fsback{position:absolute;bottom:24px;right:44px;z-index:5;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--navy-line);background:rgba(11,15,23,.86);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25)}.pp-fsbtn:hover,.pp-fsback:hover{border-color:var(--gold)}.pp-fsbtn svg,.pp-fsback svg{width:18px;height:18px}.pp-fsbtn[hidden],.pp-fsback[hidden]{display:none}.pp-stage.pp-fs{position:fixed;inset:0;z-index:60;background:#080B11;padding:64px 16px 16px;flex-direction:column;gap:8px}.pp-stage.pp-fs .pp-fsback{left:16px;right:auto;top:12px;bottom:auto;background:var(--gold);color:#0B0F17;border-color:var(--gold)}.pp-stage.pp-fs .pp-sub{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:0}.pp-stage.pp-fs .pp-slot{flex:1}.pp-stage.pp-fs .r3d,.pp-stage.pp-fs .rv{height:calc(100dvh - 120px)}@media(max-width:760px){.pp-fsbtn{bottom:20px;right:22px;padding:0 10px}.pp-fsbtn span{display:none}.pp-stage.pp-fs{padding-top:60px}.pp-stage.pp-fs .pp-sub{position:static;transform:none;order:-1}}
 .pp-sub{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 0 10px;flex-wrap:wrap}
 .pp-sub select{max-width:min(420px,60vw);background:var(--navy-2);color:#fff;border:1px solid var(--navy-line);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px}
 .pp-sub .pp-ar{width:40px;height:40px;border-radius:10px;background:var(--navy-2);border:1px solid var(--navy-line);color:#fff;font-size:20px;line-height:1;cursor:pointer}
@@ -1496,35 +1496,35 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261249"></script>
-<script src="assets/js/proyecto.js?v=20261249"></script>
-<script src="assets/js/planos.js?v=20261249"></script>
-<script src="assets/js/fachada.js?v=20261249"></script>
-<script src="assets/js/svg-multiformato.js?v=20261249"></script>
-<script src="assets/js/exportar-plano.js?v=20261249"></script>
-<script src="assets/js/geoubicacion.js?v=20261249"></script>
-<script src="assets/js/estudio.js?v=20261249"></script>
-<script src="assets/js/visor-pantalla.js?v=20261249"></script>
-<script src="assets/js/modelo-foto.js?v=20261249"></script>
-<script src="assets/js/render3d.js?v=20261249"></script>
-<script src="assets/js/fachada-ui.js?v=20261249"></script>
-<script src="assets/js/fachada-detalle.js?v=20261249"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261249"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261249"></script>
-<script src="assets/js/recorrido.js?v=20261249"></script>
-<script src="assets/js/recorrido-ui.js?v=20261249"></script>
-<script src="assets/js/espacios.js?v=20261249"></script>
-<script src="assets/js/planos-pantalla.js?v=20261249"></script>
-<script src="assets/js/visor-plano.js?v=20261249"></script>
-<script src="assets/js/presentar.js?v=20261249"></script>
-<script src="assets/js/lectura-plano.js?v=20261249"></script>
-<script src="assets/js/croquis.js?v=20261249"></script>
-<script src="assets/js/ficha.js?v=20261249"></script>
-<script src="assets/js/azotea.js?v=20261249"></script>
-<script src="assets/js/plataforma.js?v=20261249"></script>
+<script src="assets/js/facade.js?v=20261250"></script>
+<script src="assets/js/proyecto.js?v=20261250"></script>
+<script src="assets/js/planos.js?v=20261250"></script>
+<script src="assets/js/fachada.js?v=20261250"></script>
+<script src="assets/js/svg-multiformato.js?v=20261250"></script>
+<script src="assets/js/exportar-plano.js?v=20261250"></script>
+<script src="assets/js/geoubicacion.js?v=20261250"></script>
+<script src="assets/js/estudio.js?v=20261250"></script>
+<script src="assets/js/visor-pantalla.js?v=20261250"></script>
+<script src="assets/js/modelo-foto.js?v=20261250"></script>
+<script src="assets/js/render3d.js?v=20261250"></script>
+<script src="assets/js/fachada-ui.js?v=20261250"></script>
+<script src="assets/js/fachada-detalle.js?v=20261250"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261250"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261250"></script>
+<script src="assets/js/recorrido.js?v=20261250"></script>
+<script src="assets/js/recorrido-ui.js?v=20261250"></script>
+<script src="assets/js/espacios.js?v=20261250"></script>
+<script src="assets/js/planos-pantalla.js?v=20261250"></script>
+<script src="assets/js/visor-plano.js?v=20261250"></script>
+<script src="assets/js/presentar.js?v=20261250"></script>
+<script src="assets/js/lectura-plano.js?v=20261250"></script>
+<script src="assets/js/croquis.js?v=20261250"></script>
+<script src="assets/js/ficha.js?v=20261250"></script>
+<script src="assets/js/azotea.js?v=20261250"></script>
+<script src="assets/js/plataforma.js?v=20261250"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261249"></script>
-<script src="assets/js/nube.js?v=20261249"></script>
-<script src="pwa.js?v=20261249" defer></script>
+<script src="assets/js/sesion.js?v=20261250"></script>
+<script src="assets/js/nube.js?v=20261250"></script>
+<script src="pwa.js?v=20261250" defer></script>
 </body>
 </html>

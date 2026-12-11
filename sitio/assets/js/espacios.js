@@ -61,15 +61,26 @@
     if (garden()) tabs.push('<button type="button" data-l="jardin" aria-pressed="' + (lvl === 'jardin') + '">Jardín y exteriores</button>');
     // Plano de azotea (sistema solar): abre el editor de contorno, zonas útiles, obstáculos y acomodo de paneles
     var en = E.project().energy;
-    if (en && en.solar && window.RinovaAzotea && window.RinovaAzotea.open) tabs.push('<button type="button" data-az="1" class="es-az"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M8 13h8M8 16h8"/></svg>Plano de azotea</button>');
+    if (en && en.solar && window.RinovaAzotea && window.RinovaAzotea.open) tabs.push('<button type="button" data-az="1" class="es-az" aria-pressed="' + (lvl === 'azotea') + '"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M8 13h8M8 16h8"/></svg>Plano de azotea</button>');
     elLv.innerHTML = tabs.join('');
     var r = E.result();
     $('#esInfo').textContent = nf1.format(r.footprint) + ' m² por planta · ' + nf1.format(r.area) + ' m² en total';
   }
+  // «Plano de azotea»: el editor se abre aquí mismo, en el área de planos (sin ventana emergente)
+  var azGrid = $('.es-grid', root), azHost = document.createElement('div'), azPrev = 0;
+  azHost.className = 'es-az-host'; azHost.hidden = true; azGrid.parentNode.insertBefore(azHost, azGrid.nextSibling);
+  function azOpen() {
+    if (lvl === 'azotea') return;
+    azPrev = lvl; lvl = 'azotea'; azGrid.hidden = true; renderLevels();
+    window.RinovaAzotea.open(azHost, function () { azGrid.hidden = false; if (lvl === 'azotea') lvl = azPrev; sel = null; wsel = null; sideSig = ''; draw(); });
+    var sc = root.closest('#ppSlot'); if (sc) sc.scrollTop = 0;
+  }
   elLv.addEventListener('click', function (e) {
-    if (e.target.closest('button[data-az]')) { window.RinovaAzotea.open(); return; }
+    if (e.target.closest('button[data-az]')) { azOpen(); return; }
     var b = e.target.closest('button[data-l]'); if (!b) return;
-    lvl = b.dataset.l === 'jardin' ? 'jardin' : +b.dataset.l; sel = null; wsel = null; sideSig = ''; draw();
+    var wasAz = lvl === 'azotea';
+    lvl = b.dataset.l === 'jardin' ? 'jardin' : +b.dataset.l; sel = null; wsel = null; sideSig = '';
+    if (wasAz) window.RinovaAzotea.close(); else draw();
   });
 
   /* ---------- Plano en vivo ---------- */
@@ -329,9 +340,13 @@
   });
 
   /* ---------- Ciclo ---------- */
-  function draw() { if (!open) return; renderLevels(); drawPlan(); drawSide(); }
+  function draw() { if (!open) return; renderLevels(); if (lvl === 'azotea') return; drawPlan(); drawSide(); }
   document.addEventListener('rinova:change', function () { if (open) draw(); updateSummary(); });
-  document.addEventListener('rinova:pv', function (e) { open = e.detail === 'espacios'; if (open) { sideSig = ''; draw(); } });
+  document.addEventListener('rinova:pv', function (e) {
+    open = e.detail === 'espacios';
+    if (!open && lvl === 'azotea') { lvl = azPrev; window.RinovaAzotea.close(); }
+    if (open) { sideSig = ''; draw(); }
+  });
 
   /* ---------- Resumen y acceso desde el formulario ---------- */
   function updateSummary() {

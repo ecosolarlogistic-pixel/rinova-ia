@@ -374,24 +374,26 @@
     [[-0.12, 4], [0.1, 6], [0.3, 3.2], [-0.32, 7.5]].forEach(function (q, i) { var px = q[0] * W, pz = ZF + q[1]; box(mP[i], 0.45, 1.25, 0.3, px, 0.95, pz); mesh(new T.SphereGeometry(0.13, 12, 8), mP[i], px, 1.72, pz); });
     // Paneles solares en la azotea (acomodo de la lámina FV-01 llevado al ancho y fondo del modelo) sobre los cuerpos de cubierta plana
     var pvN = 0;
+    function pvT() { var rw = s.pvRef && s.pvRef.W > 0 ? s.pvRef.W : W, rd = s.pvRef && s.pvRef.D > 0 ? s.pvRef.D : D, k = Math.min(W / rw, D / rd); return { k: k, ox: (W - rw * k) / 2, oz: (D - rd * k) / 2 }; }
     if (s.pv && s.pv.length) {
-      var kx = s.pvRef && s.pvRef.W > 0 ? W / s.pvRef.W : 1, kz = s.pvRef && s.pvRef.D > 0 ? D / s.pvRef.D : 1;
+      var T0 = pvT();
       var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
       var plano = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
+      // mismo acomodo que el plano de azotea: escala uniforme (módulos sin deformar), centrado en la cubierta
       s.pv.forEach(function (q) {
-        var qx = q.x * kx + q.w / 2, qz = q.y * kz + q.h / 2;
-        var c = plano.filter(function (b) { return qx - q.w / 2 >= b.x0 + 0.4 && qx + q.w / 2 <= b.x1 - 0.4; })[0]; if (!c || qz > D - 0.6 || qz < 0.6) return;
-        var y = c.top + 0.45 + (q.top ? 2.6 : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
-        box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + q.h / 2 - 0.1);
+        var qw = q.w * T0.k, qh = q.h * T0.k, qx = T0.ox + q.x * T0.k + qw / 2, qz = T0.oz + q.y * T0.k + qh / 2;
+        var c = plano.filter(function (b) { return qx >= b.x0 && qx <= b.x1; })[0]; if (!c) return;
+        var y = c.top + 0.45 + (q.top ? 2.6 : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
+        box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + qh / 2 - 0.1);
       });
     }
     // Obstáculos de la azotea: volúmenes 50 cm más altos que los paneles; pérgolas con su cubierta bajo los paneles
     if (s.pvObst && s.pvObst.length) {
-      var okx = s.pvRef && s.pvRef.W > 0 ? W / s.pvRef.W : 1, okz = s.pvRef && s.pvRef.D > 0 ? D / s.pvRef.D : 1;
+      var T1 = pvT();
       var mOb = M({ color: night ? 0x3a3d44 : 0xC9C4BA, roughness: 0.85 }), mPg = M({ color: night ? 0x2a2c31 : 0x8E8A82, roughness: 0.7 });
       var planoO = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
       s.pvObst.forEach(function (o) {
-        var ox = o.x * okx, ow = o.w * okx, oz = o.y * okz, od = o.h * okz, mx = ox + ow / 2;
+        var ox = T1.ox + o.x * T1.k, ow = o.w * T1.k, oz = T1.oz + o.y * T1.k, od = o.h * T1.k, mx = ox + ow / 2;
         var c = planoO.filter(function (b) { return mx >= b.x0 && mx <= b.x1; })[0]; if (!c) return;
         var cx = X0 + mx, cz = ZF - D + oz + od / 2;
         if (!o.top) { var hh = 0.45 + 0.5 + 0.05; box(mOb, ow, hh, od, cx, c.top + hh / 2, cz); return; }
