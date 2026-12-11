@@ -37,6 +37,7 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/fachada-detalle-ui.js panel «Fachada detallada desde una foto real» dentro de Mejorar fachada
   assets/js/recorrido.js          recorrido virtual del interior por planta: muros, puertas, ventanas, escalera y mobiliario PBR
   assets/js/recorrido-ui.js       vista Recorrido virtual: exterior (plaza, modelo de la foto) y, por la puerta principal, el interior de los planos
+  assets/js/planta3d.js         vista Plantas 3D: render de cada nivel como maqueta sin techo (motor del recorrido en modo maqueta), con imagen por planta
   assets/js/planos-pantalla.js    pantalla completa de Planos: botón flotante y menú desplegable para cambiar de función y de planta sin salir
   assets/js/ficha.js              ficha técnica obligatoria (ubicación, suelo, terreno, alturas, programa, fachada y planos; sin planos pide las medidas del terreno) antes del primer boceto
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
