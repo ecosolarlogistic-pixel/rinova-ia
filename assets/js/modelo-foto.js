@@ -381,8 +381,23 @@
       s.pv.forEach(function (q) {
         var qx = q.x * kx + q.w / 2, qz = q.y * kz + q.h / 2;
         var c = plano.filter(function (b) { return qx - q.w / 2 >= b.x0 + 0.4 && qx + q.w / 2 <= b.x1 - 0.4; })[0]; if (!c || qz > D - 0.6 || qz < 0.6) return;
-        var y = c.top + 0.45, cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
+        var y = c.top + 0.45 + (q.top ? 2.6 : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
         box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + q.h / 2 - 0.1);
+      });
+    }
+    // Obstáculos de la azotea: volúmenes 50 cm más altos que los paneles; pérgolas con su cubierta bajo los paneles
+    if (s.pvObst && s.pvObst.length) {
+      var okx = s.pvRef && s.pvRef.W > 0 ? W / s.pvRef.W : 1, okz = s.pvRef && s.pvRef.D > 0 ? D / s.pvRef.D : 1;
+      var mOb = M({ color: night ? 0x3a3d44 : 0xC9C4BA, roughness: 0.85 }), mPg = M({ color: night ? 0x2a2c31 : 0x8E8A82, roughness: 0.7 });
+      var planoO = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
+      s.pvObst.forEach(function (o) {
+        var ox = o.x * okx, ow = o.w * okx, oz = o.y * okz, od = o.h * okz, mx = ox + ow / 2;
+        var c = planoO.filter(function (b) { return mx >= b.x0 && mx <= b.x1; })[0]; if (!c) return;
+        var cx = X0 + mx, cz = ZF - D + oz + od / 2;
+        if (!o.top) { var hh = 0.45 + 0.5 + 0.05; box(mOb, ow, hh, od, cx, c.top + hh / 2, cz); return; }
+        var ph = 0.45 + 2.6 - 0.1;
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (k) { box(mPg, 0.15, ph, 0.15, X0 + ox + 0.1 + k[0] * (ow - 0.2), c.top + ph / 2, ZF - D + oz + 0.1 + k[1] * (od - 0.2)); });
+        box(mPg, ow, 0.1, od, cx, c.top + ph + 0.05, cz);
       });
     }
     // Cargadores para autos eléctricos en la plaza, con su cajón pintado
