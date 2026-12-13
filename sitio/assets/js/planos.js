@@ -788,8 +788,8 @@
       o.push('<clipPath id="' + cid + '"><rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '"/></clipPath><image href="' + pic.src + '" x="' + f(x0 - fr.x / fr.w * W) + '" y="' + f(y0 - fr.y / fr.h * D) + '" width="' + f(W / fr.w) + '" height="' + f(D / fr.h) + '" preserveAspectRatio="none" opacity=".35" clip-path="url(#' + cid + ')"/>');
     }
     if (rz) {
-      rz.ok.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ZONA ÚTIL ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
-      (rz.top || []).forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">PÉRGOLA CON PANELES</text>'); });
+      rz.ok.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(46,139,87,.08)" stroke="#2E8B57" stroke-width="1.4" stroke-dasharray="7 4"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 5) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="10" font-weight="700" fill="#1E6B43" paint-order="stroke" stroke="#fff" stroke-width="3">ÁREA DE PANELES ' + (k + 1) + ' · ' + n1((z.x1 - z.x0) * (z.y1 - z.y0)) + ' m²</text>'); });
+      (rz.top || []).forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">ESTRUCTURA ELEVADA · ' + n1(z.hz || 2.6) + ' m</text>'); });
       rz.no.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/>' + (z.poly ? '' : '<line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/>') + '<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
     if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
@@ -803,7 +803,7 @@
     if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
     if (en.kwp && real) rows.push(['Azotea (plano)', n2(RW) + ' × ' + n2(RD) + ' m']);
     if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
-    if (en.kwp && en.roofTop) rows.push(['Sobre pérgola', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
+    if (en.kwp && en.roofTop) rows.push(['Sobre estructura elevada', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
     if (en.kwp && en.capConTodo > en.roofMax && !en.fits) rows.push(['Sobre todos los obst.', Math.min(en.capConTodo, en.panelsWanted) + ' módulos']);
     if (en.kwp && !en.fits) rows.push(['Faltan en total', (en.panelsWanted - en.panels) + ' módulos']);
     if (en.kwp && en.rack === 'compacto') rows.push(['Estructura', 'Compacta baja inclinación']);
@@ -898,6 +898,8 @@
     o.push('</g>');
     var notes = ['Prediseño conforme a NOM-001-SEDE-2012 art. 690 y 705.', 'Módulo ref.: Voc 49.6 V · Isc 14.0 A.', 'Fusibles de string 1.56 × Isc; protección CA 1.25 × I nominal.', 'Puesta a tierra de marcos, estructura y equipos (SPT).', 'Lo valida un instalador certificado con la ficha técnica de los equipos.'];
     if (d.short) notes.unshift('Algún string queda por debajo de ' + d.minLen + ' módulos: ajustar con el instalador.');
+    var nTop = (en.layoutRoof || []).filter(function (q) { return q.top; }).length;
+    if (nTop) { notes.unshift(nTop + ' módulos van sobre estructura elevada de acero: aterrizar la estructura al SPT y cablear por charola.'); }
     var ny = qy + 50 + rows.length * 20;
     o.push(T(qx, ny, 'NOTAS', { anchor: 'start', b: 1, fs: 9, c: MUTED }));
     notes.forEach(function (t, k) { o.push(T(qx, ny + 16 + k * 14, (k + 1) + '. ' + t, { anchor: 'start', fs: 8 })); });
