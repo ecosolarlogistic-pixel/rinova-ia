@@ -58,7 +58,8 @@
     h += '<p class="pf-h">Función</p><div class="pf-list">' + $$('button[data-pv]', tabs).map(function (b) {
       var ico = $('svg', b); return '<button type="button" data-pf-v="' + b.dataset.pv + '" aria-pressed="' + (b.dataset.pv === v) + '">' + (ico ? ico.outerHTML : '') + '<span>' + esc(b.textContent.trim()) + '</span></button>';
     }).join('') + '</div>';
-    var lv = levels(), sh = $('#planSheet'), shTxt = sh && sh.selectedOptions[0] ? sh.selectedOptions[0].textContent : '';
+    var lv = levels(); if (v === 'r3p' && lv.length) lv.push({ l: String(lv.length), n: 'Azotea', on: false });
+    var sh = $('#planSheet'), shTxt = sh && sh.selectedOptions[0] ? sh.selectedOptions[0].textContent : '';
     if (lv.length) {
       h += '<p class="pf-h">Planta</p><div class="seg pf-lvls">' + lv.map(function (x) {
         var act = v === 'r3p' ? window.RinovaPlanta3D && +x.l === window.RinovaPlanta3D.current() : v === 'espacios' ? x.on : v === 'laminas' && / · Arquitectónica · /.test(shTxt) && shTxt.split(' · ').pop() === x.n;
