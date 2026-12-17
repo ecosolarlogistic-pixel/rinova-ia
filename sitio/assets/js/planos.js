@@ -793,6 +793,14 @@
       rz.no.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/>' + (z.poly ? '' : '<line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/>') + '<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
     if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
+    // Carport: contorno de la estructura, columnas (máx. 4 m entre ejes) y alturas de inicio (frente) y fin (fondo)
+    var cpb = en.carport && en.carport.box;
+    if (cpb) {
+      var cX = x0 + cpb.x0 * s, cY = y0 + cpb.y0 * s, cW = (cpb.x1 - cpb.x0) * s, cH = (cpb.y1 - cpb.y0) * s, ncx = Math.max(1, Math.ceil((cpb.x1 - cpb.x0 - 0.2) / 4)), ncz = Math.max(1, Math.ceil((cpb.y1 - cpb.y0 - 0.2) / 4));
+      o.push('<rect x="' + f(cX) + '" y="' + f(cY) + '" width="' + f(cW) + '" height="' + f(cH) + '" fill="none" stroke="' + GOLD + '" stroke-width="2.2" stroke-dasharray="8 4"/>');
+      for (var ci = 0; ci <= ncx; ci++) for (var cj = 0; cj <= ncz; cj++) o.push('<rect x="' + f(cX + 0.1 * s + ci / ncx * (cW - 0.2 * s) - 3) + '" y="' + f(cY + 0.1 * s + cj / ncz * (cH - 0.2 * s) - 3) + '" width="6" height="6" fill="' + GOLD + '" stroke="#fff" stroke-width=".8"/>');
+      azLbl.push('<g font-size="10" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3"><text x="' + f(cX + 4) + '" y="' + f(cY - 6) + '">CARPORT · ' + n2(cpb.x1 - cpb.x0) + ' × ' + n2(cpb.y1 - cpb.y0) + ' m · fin (fondo) ' + n1(en.carport.h1) + ' m</text><text x="' + f(cX + 4) + '" y="' + f(cY + cH + 13) + '">inicio (frente) ' + n1(en.carport.h0) + ' m · inclinación ' + n1(Math.abs(en.carport.ang) * 180 / Math.PI) + '°</text></g>');
+    }
     o.push(azLbl.join(''));
     if (!real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola) o.push('<rect x="' + f(x0 + r.W * 0.06 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.55) * s) + '" width="' + f(r.W * 0.56 * s) + '" height="' + f(r.D * 0.55 * s) + '" fill="none" stroke="' + GOLD + '" stroke-dasharray="5 3"/><text x="' + f(x0 + r.W * 0.34 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.27) * s) + '" font-size="11" font-weight="700" text-anchor="middle" fill="' + GOLD + '">PÉRGOLA / TERRAZA</text>');
     o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 40) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
@@ -803,7 +811,8 @@
     if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
     if (en.kwp && real) rows.push(['Azotea (plano)', n2(RW) + ' × ' + n2(RD) + ' m']);
     if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
-    if (en.kwp && en.roofTop) rows.push(['Sobre estructura elevada', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
+    if (en.kwp && cpb) rows.push(['Carport (inicio → fin)', n1(en.carport.h0) + ' → ' + n1(en.carport.h1) + ' m'], ['Bloque carport', n2(cpb.x1 - cpb.x0) + ' × ' + n2(cpb.y1 - cpb.y0) + ' m · ' + n1(Math.abs(en.carport.ang) * 180 / Math.PI) + '°']);
+    else if (en.kwp && en.roofTop) rows.push(['Sobre estructura elevada', (en.layoutRoof || []).filter(function (q) { return q.top; }).length + ' módulos']);
     if (en.kwp && en.capConTodo > en.roofMax && !en.fits) rows.push(['Sobre todos los obst.', Math.min(en.capConTodo, en.panelsWanted) + ' módulos']);
     if (en.kwp && !en.fits) rows.push(['Faltan en total', (en.panelsWanted - en.panels) + ' módulos']);
     if (en.kwp && en.rack === 'compacto') rows.push(['Estructura', 'Compacta baja inclinación']);
@@ -899,7 +908,7 @@
     var notes = ['Prediseño conforme a NOM-001-SEDE-2012 art. 690 y 705.', 'Módulo ref.: Voc 49.6 V · Isc 14.0 A.', 'Fusibles de string 1.56 × Isc; protección CA 1.25 × I nominal.', 'Puesta a tierra de marcos, estructura y equipos (SPT).', 'Lo valida un instalador certificado con la ficha técnica de los equipos.'];
     if (d.short) notes.unshift('Algún string queda por debajo de ' + d.minLen + ' módulos: ajustar con el instalador.');
     var nTop = (en.layoutRoof || []).filter(function (q) { return q.top; }).length;
-    if (nTop) { notes.unshift(nTop + ' módulos van sobre estructura elevada de acero: aterrizar la estructura al SPT y cablear por charola.'); }
+    if (nTop) { notes.unshift(nTop + (en.carport ? ' módulos van juntos sobre un carport de acero (' + n1(en.carport.h0) + ' a ' + n1(en.carport.h1) + ' m): aterrizar la estructura al SPT y cablear por charola.' : ' módulos van sobre estructura elevada de acero: aterrizar la estructura al SPT y cablear por charola.')); }
     var ny = qy + 50 + rows.length * 20;
     o.push(T(qx, ny, 'NOTAS', { anchor: 'start', b: 1, fs: 9, c: MUTED }));
     notes.forEach(function (t, k) { o.push(T(qx, ny + 16 + k * 14, (k + 1) + '. ' + t, { anchor: 'start', fs: 8 })); });

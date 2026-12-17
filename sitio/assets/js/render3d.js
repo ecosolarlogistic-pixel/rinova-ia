@@ -380,8 +380,8 @@
         var pvY = Math.max(H + 0.6, bodyTop + 0.1), tilt = 0.17;
         s.pv.forEach(function (q) {
           var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2, up = q.top ? (q.hz || 2.6) : 0; // sobre pérgola o estructura elevada: a la altura de su cubierta
-          var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2 + up, cz); pm.rotation.x = tilt; pm.castShadow = true; root.add(pm);
-          box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1);
+          var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2 + up, cz); pm.rotation.x = q.cp != null ? q.cp : tilt; pm.castShadow = true; root.add(pm);
+          if (q.cp == null) box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1); // el carport lleva su propia estructura
         });
       }
       // ---- Obstáculos de la azotea (domos, cubos de escalera, tinacos): volúmenes 50 cm más altos que los paneles; pérgolas con paneles encima
@@ -391,6 +391,17 @@
         s.pvObst.forEach(function (o) {
           var cx = X0 + o.x + o.w / 2, cz = ZF - D + o.y + o.h / 2;
           if (!o.top) { var hh = pvTop + 0.5 - H; box(mOb, o.w, hh, o.h, cx, H + hh / 2, cz); return; }
+          if (o.cp) { // carport: columnas que suben de la altura de inicio (frente) a la final (fondo), vigas y largueros inclinados
+            var c0 = pvTop + o.hz - 0.12 - H, c1 = pvTop + (o.hz1 || o.hz) - 0.12 - H, cpx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), cpz = Math.max(1, Math.ceil((o.h - 0.2) / 4));
+            var hAt = function (zz) { return c0 + (c1 - c0) * (o.y + o.h - zz) / o.h; }, ang = Math.atan2(c1 - c0, o.h), len = Math.hypot(o.h, c1 - c0);
+            for (var kx = 0; kx <= cpx; kx++) {
+              var xx = X0 + o.x + 0.1 + kx / cpx * (o.w - 0.2);
+              for (var kz = 0; kz <= cpz; kz++) { var zz = o.y + 0.1 + kz / cpz * (o.h - 0.2), hc = hAt(zz); box(mPg, 0.2, hc, 0.2, xx, H + hc / 2, ZF - D + zz); }
+              var rf = box(mPg, 0.12, 0.22, len, xx, H + (c0 + c1) / 2 - 0.11, cz); rf.rotation.x = ang;
+            }
+            for (var kz2 = 0; kz2 <= cpz; kz2++) { var z2 = o.y + 0.1 + kz2 / cpz * (o.h - 0.2); box(mPg, o.w, 0.18, 0.14, cx, H + hAt(z2) - 0.09, ZF - D + z2); }
+            return;
+          }
           var ph = pvTop + (o.hz || 2.6) - 0.12 - H; // pérgola o estructura elevada: columnas (máx. 4 m entre ejes), vigas y cubierta bajo su arreglo
           var nx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), nz = Math.max(1, Math.ceil((o.h - 0.2) / 4));
           for (var ix = 0; ix <= nx; ix++) for (var iz = 0; iz <= nz; iz++) box(mPg, 0.18, ph, 0.18, X0 + o.x + 0.1 + ix / nx * (o.w - 0.2), H + ph / 2, ZF - D + o.y + 0.1 + iz / nz * (o.h - 0.2));

@@ -189,6 +189,7 @@
   }
   function roofForSim() {
     var o = { id: draft.id || (img ? 'tmp' : null), name: draft.name, rot: 0, frame: draft.frame, zones: draft.zones, rack: draft.rack };
+    if (draft.carport && draft.carport.on) o.carport = draft.carport;
     if (img && draft.quad) o.quad = draft.quad;
     if ((img || dimsTouched) && draft.W && draft.D) { o.W = draft.W; o.D = draft.D; }
     return o;
@@ -218,7 +219,10 @@
     var R = function (x, y) { return v.toImg(x / v.W, y / v.D); };
     // paneles que caben (todos, en tenue) y los que usa el sistema, en la perspectiva de la foto
     var pd = projDims();
-    var all = PR.pvLayoutRoof(Object.assign({}, E.project(), { energy: Object.assign({}, E.project().energy, { roof: roofForSim() }) }), pd.W, pd.D, 9999), used = en && en.layoutRoof ? en.layoutRoof.length : 0;
+    var all = PR.pvLayoutRoof(Object.assign({}, E.project(), { energy: Object.assign({}, E.project().energy, { roof: roofForSim() }) }), pd.W, pd.D, 9999), used = en && en.layoutRoof ? en.layoutRoof.length : 0, cap = all.length;
+    // carport: se dibuja el bloque real (todos los paneles juntos), no la cuadrícula de capacidad
+    var cpb = en && en.carport && en.carport.box;
+    if (en && en.carport) { all = en.layoutRoof || []; used = all.length; }
     var panel = function (q, k) { return el('path', { d: polyD([R(q.x, q.y), R(q.x + q.w, q.y), R(q.x + q.w, q.y + q.h), R(q.x, q.y + q.h)]), fill: k < used ? (q.top ? '#2B4C80' : '#1F3A66') : 'rgba(31,58,102,.25)', stroke: q.top ? '#E8C77A' : '#9FB4D6', 'stroke-width': 0.6 * u }); };
     all.forEach(function (q, k) { if (!q.top) svg.appendChild(panel(q, k)); });
     draft.zones.forEach(function (z, k) {
@@ -227,6 +231,10 @@
       var t = el('text', { x: P[0].x + 6 * u, y: P[0].y + 16 * u, 'font-size': 14 * u, 'font-weight': 700, fill: z.t === 'no' ? '#C0392B' : z.t === 'top' ? '#8A6418' : '#1E6B43', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t.textContent = (z.t === 'ok' ? 'A' : z.t === 'top' ? 'E' : 'O') + (k + 1); svg.appendChild(t);
     });
     all.forEach(function (q, k) { if (q.top) svg.appendChild(panel(q, k)); });
+    if (cpb) {
+      svg.appendChild(el('path', { d: polyD([R(cpb.x0, cpb.y0), R(cpb.x1, cpb.y0), R(cpb.x1, cpb.y1), R(cpb.x0, cpb.y1)]), fill: 'none', stroke: '#E5B64A', 'stroke-width': 2.6 * u, 'stroke-dasharray': 7 * u + ' ' + 4 * u }));
+      var cpt = R(cpb.x0, cpb.y0), tc = el('text', { x: cpt.x + 4 * u, y: cpt.y - 6 * u, 'font-size': 13 * u, 'font-weight': 700, fill: '#8A6418', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); tc.textContent = 'Carport ' + nf1.format(en.carport.h0) + ' → ' + nf1.format(en.carport.h1) + ' m'; svg.appendChild(tc);
+    }
     svg.appendChild(el('path', { d: polyD(v.Q), fill: 'none', stroke: '#B8862B', 'stroke-width': 3 * u }));
     var mF = { x: (v.Q[2].x + v.Q[3].x) / 2, y: (v.Q[2].y + v.Q[3].y) / 2 }, mL = { x: (v.Q[0].x + v.Q[3].x) / 2, y: (v.Q[0].y + v.Q[3].y) / 2 };
     var t1 = el('text', { x: mF.x, y: Math.min(vb[1] + vb[3] - 4 * u, mF.y + 18 * u), 'font-size': 15 * u, 'font-weight': 700, 'text-anchor': 'middle', fill: '#B8862B', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); t1.textContent = 'Frente ' + nf1.format(v.W) + ' m (calle)'; svg.appendChild(t1);
@@ -240,9 +248,9 @@
     });
     if (img) v.Q.forEach(function (c) { svg.appendChild(el('circle', { cx: c.x, cy: c.y, r: 9 * u, fill: '#E5B64A', stroke: '#fff', 'stroke-width': 3 * u, style: 'cursor:move' })); });
     lastU = u;
-    planDraw(v, all, used);
+    planDraw(v, all, used, cap, cpb && en.carport);
     dragRect(v, u);
-    list(v); stats(v, all.length, en); imgUI(); dimsUI();
+    list(v); stats(v, cap, en); imgUI(); dimsUI(); cpUI();
   }
   // Plano limpio a escala debajo de la foto: azotea, zonas, obstáculos, pérgolas y el acomodo de paneles (se actualiza solo)
   function clipZ(z) {
@@ -250,7 +258,7 @@
     for (var i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j].x + P[i].x) * (P[j].y - P[i].y);
     return { x: b.x, y: b.y, w: b.w, h: b.h, t: z.t, pts: P, a: Math.abs(a / 2) };
   }
-  function planDraw(v, all, used) {
+  function planDraw(v, all, used, cap, cp) {
     var P = $('#azPlan'); if (!P) return;
     var s = 760 / Math.max(v.W, v.D * 1.2), m = 46, W = v.W * s, D = v.D * s, o = [], f = function (n) { return Math.round(n * 10) / 10; };
     o.push('<rect x="' + m + '" y="' + m / 2 + '" width="' + f(W) + '" height="' + f(D) + '" fill="#F4F5F7" stroke="#18202B" stroke-width="3"/>');
@@ -260,10 +268,11 @@
     });
     all.forEach(function (q, k) { o.push('<rect x="' + f(m + q.x * s) + '" y="' + f(m / 2 + q.y * s) + '" width="' + f(q.w * s) + '" height="' + f(q.h * s) + '" fill="' + (k < used ? (q.top ? '#2B4C80' : '#1F3A66') : 'rgba(31,58,102,.18)') + '" stroke="' + (q.top ? '#E8C77A' : '#9FB4D6') + '" stroke-width=".6"/>'); });
     draft.zones.map(clipZ).forEach(function (z, k) { if (z.t === 'ok' || !z.w) return; o.push('<text x="' + f(m + z.x * W + 4) + '" y="' + f(m / 2 + z.y * D + 13) + '" font-size="12" font-weight="700" fill="' + (z.t === 'no' ? '#C0392B' : '#8A6418') + '" paint-order="stroke" stroke="#fff" stroke-width="3">' + (z.t === 'top' ? 'E' : 'O') + (k + 1) + (z.t === 'top' ? ' estructura ' + nf1.format(draft.zones[k].hz || 2.6) + ' m' : '') + '</text>'); });
+    if (cp) { var b = cp.box; o.push('<rect x="' + f(m + b.x0 * s) + '" y="' + f(m / 2 + b.y0 * s) + '" width="' + f((b.x1 - b.x0) * s) + '" height="' + f((b.y1 - b.y0) * s) + '" fill="none" stroke="#B8862B" stroke-width="2" stroke-dasharray="7 4"/><text x="' + f(m + b.x0 * s + 4) + '" y="' + f(m / 2 + b.y0 * s - 5) + '" font-size="12" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">Carport ' + nf1.format(b.x1 - b.x0) + ' × ' + nf1.format(b.y1 - b.y0) + ' m · inicio ' + nf1.format(cp.h0) + ' m (frente) → fin ' + nf1.format(cp.h1) + ' m (fondo)</text>'); }
     o.push('<g fill="#B8862B" font-size="13" font-weight="700"><text x="' + f(m + W / 2) + '" y="' + f(m / 2 + D + 20) + '" text-anchor="middle">Frente ' + nf1.format(v.W) + ' m (calle)</text><text x="' + (m - 10) + '" y="' + f(m / 2 + D / 2) + '" text-anchor="middle" transform="rotate(-90 ' + (m - 10) + ' ' + f(m / 2 + D / 2) + ')">Fondo ' + nf1.format(v.D) + ' m</text></g>');
     P.setAttribute('viewBox', '0 0 ' + f(W + m * 1.5) + ' ' + f(D + m * 1.2));
     P.innerHTML = o.join('');
-    $('#azPlanSum').textContent = '· ' + Math.min(used, all.length) + ' paneles acomodados de ' + all.length + ' que caben';
+    $('#azPlanSum').textContent = '· ' + Math.min(used, cap) + ' paneles acomodados de ' + cap + ' que caben' + (cp ? ' · todos juntos en carport' : '');
   }
   function dragRect(v, u) { if (drag && drag.cur) { var r = norm(drag.a, drag.cur); svg.appendChild(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: mode === 'no' ? 'rgba(192,57,43,.2)' : mode === 'ok' ? 'rgba(46,139,87,.2)' : 'rgba(184,134,43,.22)', stroke: mode === 'no' ? '#C0392B' : mode === 'ok' ? '#2E8B57' : '#B8862B', 'stroke-width': 2 * u, 'stroke-dasharray': 5 * u + ' ' + 3 * u })); } }
   function list(v) {
@@ -278,7 +287,8 @@
     if (img && !draft.frameSet) { $('#azStats').innerHTML = '<b>Marca primero el contorno de la azotea</b> para calcular cuántos paneles caben.'; return; }
     var ok = draft.zones.map(clipZ).filter(function (z) { return z.t === 'ok' && z.w > 0; }), area = ok.length ? ok.reduce(function (s, z) { return s + z.a * v.W * v.D; }, 0) : v.W * v.D;
     var t = '<b>Azotea:</b> ' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m (' + nf1.format(v.W * v.D) + ' m²)<br><b>' + (ok.length ? 'Área útil marcada' : 'Área útil (toda la azotea)') + ':</b> ' + nf1.format(area) + ' m²<br><b>Caben ' + cap + ' paneles</b> (' + nf1.format(cap * PR.FV.panelW / 1000) + ' kWp)';
-    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + ' en total</b>' + (draft.rack !== 'compacto' ? ' (prueba el acomodo compacto)' : ''));
+    if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + ' en total</b>' + (draft.rack !== 'compacto' && !en.carport ? ' (prueba el acomodo compacto)' : ''));
+    if (en && en.carport) t += '<br><b>Carport:</b> todos los paneles juntos sobre estructura de acero · inicio ' + nf1.format(en.carport.h0) + ' m (frente) → fin ' + nf1.format(en.carport.h1) + ' m (fondo)' + (en.carport.box ? ' · bloque de ' + nf1.format(en.carport.w) + ' × ' + nf1.format(en.carport.d) + ' m' : '');
     if (en && en.kwp && en.capSinTop != null && en.capConTodo > en.capSinTop) {
       var W0 = en.panelsWanted, f = function (c) { return c >= W0 ? 'caben los ' + W0 : 'caben ' + c + ', faltan ' + (W0 - c) + ' en total'; };
       var nObs = draft.zones.filter(function (z) { return z.t === 'no'; }).length;
@@ -429,7 +439,7 @@
     var btn = $('#azGo'); btn.disabled = true;
     rectify().then(function (rect) { btn.disabled = false; applyRoof(rect); });
   });
-  function applyRoof(rect) {
+  function applyRoof(rect, keep) {
     var p = E.project(), old = p.energy && p.energy.roof && p.energy.roof.id;
     if (img) img.rect = rect || img.rect || null;
     if (imgChanged || img) {
@@ -438,7 +448,9 @@
       if (img) { if (imgSet(id, img)) draft.id = id; else E.toast('El navegador no tiene espacio para guardar la imagen; se guardan solo las zonas.'); }
     }
     var real = (img || dimsTouched) && draft.W && draft.D;
-    var roof = draft.id || draft.zones.length || real || draft.rack === 'compacto' ? { id: draft.id, name: draft.id ? draft.name : '', rot: draft.rot, frame: draft.frame, zones: draft.zones, rack: draft.rack } : null;
+    var cpOn = !!(draft.carport && draft.carport.on);
+    var roof = draft.id || draft.zones.length || real || draft.rack === 'compacto' || cpOn ? { id: draft.id, name: draft.id ? draft.name : '', rot: draft.rot, frame: draft.frame, zones: draft.zones, rack: draft.rack } : null;
+    if (roof && cpOn) roof.carport = { on: true, h0: draft.carport.h0, h1: draft.carport.h1 };
     if (roof && img && draft.quad) roof.quad = draft.quad;
     if (roof && real) { roof.W = draft.W; roof.D = draft.D; }
     var en = Object.assign({}, p.energy); if (roof) en.roof = roof; else delete en.roof;
@@ -448,12 +460,65 @@
     if (roof && real && !$('#azFitRow').hidden && $('#azFitOn').checked && !p.sk) {
       var d = roofDims(); fit = { fitRoof: true, front: Math.max(p.front, Math.ceil(d.W / 0.92 * 2) / 2), depth: Math.max(p.depth, Math.ceil(d.D / 0.82 * 2) / 2) };
     }
-    E.apply(fit || {}); E.refresh(); close();
+    E.apply(fit || {}); E.refresh();
+    if (keep) { imgChanged = false; draw(); } else close();
     var r = E.result().energy, pd = projDims();
-    E.toast(r && r.kwp ? 'Cambios guardados: ' + r.panels + ' paneles' + (r.fits ? '' : ' (faltan ' + (r.panelsWanted - r.panels) + ')') + (fit ? ' · edificio de ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m' : '') + '. Ya se ven en el render 3D, FV-01 y FV-02.' : 'Plano de azotea guardado.');
+    if (keep) E.toast(r && r.carport ? 'Carport guardado: ' + r.panels + ' paneles juntos de ' + nf1.format(r.carport.h0) + ' a ' + nf1.format(r.carport.h1) + ' m. Ya se ve en planos (FV-01), Render 3D, Plantas 3D y recorrido virtual.' : 'Carport quitado: los paneles regresan al acomodo sobre la losa.');
+    else E.toast(r && r.kwp ? 'Cambios guardados: ' + r.panels + ' paneles' + (r.fits ? '' : ' (faltan ' + (r.panelsWanted - r.panels) + ')') + (fit ? ' · edificio de ' + nf1.format(pd.W) + ' × ' + nf1.format(pd.D) + ' m' : '') + '. Ya se ven en el render 3D, FV-01 y FV-02.' : 'Plano de azotea guardado.');
     // queda pendiente de guardar y, con sesión iniciada, se guarda en la cuenta
     document.dispatchEvent(new CustomEvent('rinova:dirty'));
     if (window.RinovaNube && window.RinovaNube.save && window.RinovaNube.current && window.RinovaNube.current()) setTimeout(function () { window.RinovaNube.save(); }, 900);
+  }
+  /* ---------- Carport: ventana emergente que agrupa todos los paneles en un solo bloque elevado ----------
+     Pide la altura donde comienza la base (frente) y donde termina (fondo); «Guardar» lo aplica al proyecto
+     (planos FV-01/FV-02, Render 3D, Plantas 3D y recorrido) sin cerrar el plano de azotea. */
+  var cpDlg = $('#dlgCarport');
+  function cpUI() {
+    var on = !!(draft && draft.carport && draft.carport.on), b = $('#azCp'); if (!b) return;
+    b.setAttribute('aria-pressed', String(on));
+    $('#azCpTxt').textContent = on ? 'Carport ' + nf1.format(draft.carport.h0) + ' → ' + nf1.format(draft.carport.h1) + ' m' : 'Carport';
+  }
+  function cpVals() {
+    var h = function (id, d) { var v = parseFloat($(id).value); return v >= 2 && v <= 8 ? Math.round(v * 10) / 10 : d; };
+    return { on: true, h0: h('#cpH0', 2.5), h1: h('#cpH1', 3.5) };
+  }
+  function cpPreview() {
+    var c = cpVals(), p = E.project(), roof = Object.assign({}, roofForSim(), { carport: c });
+    var en = E.simulate({ energy: Object.assign({}, p.energy, { roof: roof }) }).energy || {}, cp = en.carport, d = roofDims();
+    var bad = ['#cpH0', '#cpH1'].filter(function (id) { var v = parseFloat($(id).value); return !(v >= 2 && v <= 8); });
+    ['#cpH0', '#cpH1'].forEach(function (id) { $(id).setAttribute('aria-invalid', String(bad.indexOf(id) >= 0)); });
+    // corte lateral: losa, columnas del frente y del fondo con sus alturas, y el plano de paneles inclinado
+    var dep = cp && cp.box ? cp.d : d.D * 0.7, sx = 310 / Math.max(dep, 4), sy = 26, base = 190, x0 = 120, x1 = x0 + dep * sx, yF = base - c.h0 * sy, yB = base - c.h1 * sy, o = [];
+    o.push('<rect x="20" y="' + base + '" width="520" height="14" fill="#D9D4C8"/><text x="30" y="' + (base + 30) + '" font-size="12" fill="#5A6475">Losa de azotea</text>');
+    o.push('<g fill="#8E8A82"><rect x="' + (x1 - 6) + '" y="' + yF + '" width="8" height="' + (base - yF) + '"/><rect x="' + (x0 - 2) + '" y="' + yB + '" width="8" height="' + (base - yB) + '"/></g>');
+    o.push('<line x1="' + (x1 + 4) + '" y1="' + (yF - 6) + '" x2="' + (x0 - 4) + '" y2="' + (yB - 6) + '" stroke="#1F3A66" stroke-width="9" stroke-linecap="round"/><line x1="' + (x1 + 4) + '" y1="' + (yF - 6) + '" x2="' + (x0 - 4) + '" y2="' + (yB - 6) + '" stroke="#9FB4D6" stroke-width="1" stroke-dasharray="14 3"/>');
+    o.push('<g font-size="13" font-weight="700" fill="#8A6418"><text x="' + (x1 + 14) + '" y="' + ((yF + base) / 2) + '">Inicio ' + nf1.format(c.h0) + ' m</text><text x="' + (x1 + 14) + '" y="' + ((yF + base) / 2 + 16) + '" font-weight="400" font-size="11.5" fill="#5A6475">frente (calle)</text>' +
+      '<text x="' + (x0 - 12) + '" y="' + ((yB + base) / 2) + '" text-anchor="end">Fin ' + nf1.format(c.h1) + ' m</text><text x="' + (x0 - 12) + '" y="' + ((yB + base) / 2 + 16) + '" text-anchor="end" font-weight="400" font-size="11.5" fill="#5A6475">fondo</text></g>');
+    o.push('<text x="' + ((x0 + x1) / 2) + '" y="' + (base + 30) + '" text-anchor="middle" font-size="12" fill="#5A6475">' + nf1.format(dep) + ' m · inclinación ' + nf1.format(Math.abs(Math.atan2(c.h1 - c.h0, dep)) * 180 / Math.PI) + '°</text>');
+    var svgS = $('#cpSide'); var top = Math.min(yF, yB) - 30; svgS.setAttribute('viewBox', '0 ' + top + ' 560 ' + (base + 44 - top)); svgS.innerHTML = o.join('');
+    $('#cpSum').innerHTML = bad.length ? '<b style="color:#C0392B">Las alturas van de 2 a 8 m.</b>' : en.kwp && cp && cp.box ?
+      'Se agrupan <b>' + en.panels + ' paneles</b> en un solo bloque de ' + cp.cols + ' columnas × ' + cp.rows + ' filas (' + nf1.format(cp.w) + ' × ' + nf1.format(cp.d) + ' m), centrado en ' + (draft.zones.some(function (z) { return z.t === 'ok'; }) ? 'el área de paneles' : 'la azotea') + ', con columnas de acero a cada 4 m como máximo.' + (en.fits ? '' : ' <b style="color:#C0392B">Faltan ' + (en.panelsWanted - en.panels) + ' paneles: no caben en el área.</b>') :
+      'Activa los paneles solares del proyecto para armar el carport.';
+    $('#cpSave').disabled = !!bad.length;
+  }
+  function cpOpen() {
+    if (!cpDlg) return;
+    var c = draft && draft.carport && draft.carport.on ? draft.carport : { h0: 2.5, h1: 3.5 };
+    $('#cpH0').value = c.h0.toFixed(1); $('#cpH1').value = c.h1.toFixed(1); $('#cpOff').hidden = !(draft && draft.carport && draft.carport.on);
+    cpPreview();
+    if (cpDlg.showModal) cpDlg.showModal(); else cpDlg.setAttribute('open', '');
+  }
+  function cpClose() { if (cpDlg.close) cpDlg.close(); else cpDlg.removeAttribute('open'); }
+  function cpSave(on) {
+    draft.carport = on ? cpVals() : null; cpClose(); draw();
+    rectify().then(function (rect) { applyRoof(rect, true); });
+  }
+  if (cpDlg) {
+    $('#azCp').addEventListener('click', cpOpen);
+    ['#cpH0', '#cpH1'].forEach(function (id) { $(id).addEventListener('input', cpPreview); });
+    $('#cpSave').addEventListener('click', function () { cpSave(true); });
+    $('#cpOff').addEventListener('click', function () { cpSave(false); });
+    $('#cpCancel').addEventListener('click', cpClose); $('#cpX').addEventListener('click', cpClose);
   }
   window.RinovaAzotea.open = open; window.RinovaAzotea.close = function () { if (isOpen()) close(); }; window.RinovaAzotea.isInline = function () { return !!inline; };
   /* ---------- Visor: pantalla completa, zoom, PDF y WhatsApp ----------

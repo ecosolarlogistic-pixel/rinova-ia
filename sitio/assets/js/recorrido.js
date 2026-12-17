@@ -1156,9 +1156,21 @@
       // paneles solares en la azotea
       if (F.pv) {
         var Lt = model[top], pvY = Lt.base + Lt.H + 0.75, mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
-        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
+        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = q.cp != null ? q.cp : -0.17; pm.castShadow = true; g.add(pm); });
         // obstáculos: volúmenes 50 cm más altos que los paneles; pérgolas: cubierta bajo su arreglo
         (F.pvObst || []).forEach(function (o) {
+          if (o.cp) { // carport: columnas de la altura de inicio (frente) a la final (fondo), vigas y largueros inclinados
+            var rB = Lt.base + Lt.H, mS = new T.MeshStandardMaterial({ color: '#8E8A82', roughness: 0.7 }), c0 = pvY + o.hz - 0.12 - rB, c1 = pvY + (o.hz1 || o.hz) - 0.12 - rB;
+            var cpx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), cpz = Math.max(1, Math.ceil((o.h - 0.2) / 4)), hAt = function (zz) { return c0 + (c1 - c0) * (o.y + o.h - zz) / o.h; };
+            var bx = function (w, h, d, x, y, z, rx) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), mS); m.position.set(x, y, z); if (rx) m.rotation.x = rx; m.castShadow = true; g.add(m); };
+            for (var kx = 0; kx <= cpx; kx++) {
+              var xx = o.x + 0.1 + kx / cpx * (o.w - 0.2);
+              for (var kz = 0; kz <= cpz; kz++) { var zz = o.y + 0.1 + kz / cpz * (o.h - 0.2), hc = hAt(zz); bx(0.2, hc, 0.2, xx, rB + hc / 2, zz); }
+              bx(0.12, 0.2, Math.hypot(o.h, c1 - c0), xx, rB + (c0 + c1) / 2 - 0.1, o.y + o.h / 2, Math.atan2(c1 - c0, o.h));
+            }
+            for (var kz2 = 0; kz2 <= cpz; kz2++) { var z2 = o.y + 0.1 + kz2 / cpz * (o.h - 0.2); bx(o.w, 0.16, 0.14, o.x + o.w / 2, rB + hAt(z2) - 0.08, z2); }
+            return;
+          }
           var roof = Lt.base + Lt.H, hh = o.top ? pvY + (o.hz || 2.6) - 0.12 - roof : pvY + 0.5 - roof;
           var om = new T.Mesh(new T.BoxGeometry(o.w, o.top ? 0.12 : hh, o.h), new T.MeshStandardMaterial({ color: o.top ? '#8E8A82' : '#C9C4BA', roughness: 0.85 }));
           om.position.set(o.x + o.w / 2, o.top ? roof + hh + 0.06 : roof + hh / 2, o.y + o.h / 2); om.castShadow = true; g.add(om);
