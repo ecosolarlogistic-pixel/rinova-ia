@@ -625,6 +625,10 @@
   function clamp01(v) { v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
   // estructura elevada (t:'top'): altura libre sobre la azotea en metros (2 a 8 m; 2.6 m si no se indicó)
   function hzOf(o, z) { if (o.t === 'top') { var h = +z.hz; o.hz = h >= 2 && h <= 8 ? Math.round(h * 10) / 10 : 2.6; } return o; }
+  // Carport: todos los módulos juntos en un solo bloque sobre una estructura de acero inclinada.
+  // h0 = altura donde comienza la base (lado del frente / calle), h1 = altura donde termina (lado del fondo); 2 a 8 m
+  function cpH(v, d) { v = +v; return v >= 2 && v <= 8 ? Math.round(v * 10) / 10 : d; }
+  function cpOpts(c) { if (!c || typeof c !== 'object' || !c.on) return null; return { on: true, h0: cpH(c.h0, 2.5), h1: cpH(c.h1, 3.5) }; }
   function roofOpts(r) {
     if (!r || typeof r !== 'object') return null;
     var zones = (Array.isArray(r.zones) ? r.zones : []).map(function (z) {
@@ -640,8 +644,10 @@
     }).filter(function (z) { return z.w > 0.005 && z.h > 0.005; }).slice(0, 40);
     var fr = r.frame && typeof r.frame === 'object' ? { x: clamp01(r.frame.x), y: clamp01(r.frame.y), w: clamp01(r.frame.w) || 1, h: clamp01(r.frame.h) || 1 } : { x: 0, y: 0, w: 1, h: 1 };
     var W = +r.W, D = +r.D, real = W >= 2 && W <= 400 && D >= 2 && D <= 400;
-    if (!r.id && !zones.length && !real && r.rack !== 'compacto') return null;
+    var cp = cpOpts(r.carport);
+    if (!r.id && !zones.length && !real && r.rack !== 'compacto' && !cp) return null;
     var o = { id: r.id ? String(r.id).slice(0, 40) : null, name: r.name ? String(r.name).slice(0, 80) : '', rot: (r.rot | 0) % 360, frame: fr, zones: zones, rack: r.rack === 'compacto' ? 'compacto' : 'normal' };
+    if (cp) o.carport = cp;
     // contorno con 4 vértices libres sobre la foto (fondo-izq, fondo-der, frente-der, frente-izq; fracciones de la imagen)
     if (Array.isArray(r.quad) && r.quad.length === 4) o.quad = r.quad.map(function (q) { return { x: clamp01(q.x), y: clamp01(q.y) }; });
     if (real) { o.W = Math.round(W * 100) / 100; o.D = Math.round(D * 100) / 100; }
@@ -726,8 +732,34 @@
     var ok = rf.zones.filter(function (z) { return z.t === 'ok'; }).map(m), no = rf.zones.filter(function (z) { return z.t === 'no'; }).map(m), top = rf.zones.filter(function (z) { return z.t === 'top'; }).map(m);
     return { ok: ok, no: no, top: top, area: ok.reduce(function (s, z) { return s + polyArea(z); }, 0), topArea: top.reduce(function (s, z) { return s + (z.x1 - z.x0) * (z.y1 - z.y0); }, 0) };
   }
+  // Carport: bloque único con la proporción del área de paneles (o de la azotea), centrado en ella. Ignora obstáculos
+  // porque va por encima de ellos. Cada módulo lleva su altura sobre la losa (hz) y la inclinación del carport (cp, rad).
+  function carportBlock(p, W, D, n) {
+    var rf = roofOpts(p.energy && p.energy.roof), cp = rf && rf.carport; if (!cp) return null;
+    var d = roofDims(p, W, D), rz = roofZones(p, W, D), reg = { x0: 0.3, y0: 0.3, x1: d.W - 0.3, y1: d.D - 0.3 };
+    if (rz && rz.ok.length) reg = { x0: Math.max(0, Math.min.apply(null, rz.ok.map(function (z) { return z.x0; }))), y0: Math.max(0, Math.min.apply(null, rz.ok.map(function (z) { return z.y0; }))), x1: Math.min(d.W, Math.max.apply(null, rz.ok.map(function (z) { return z.x1; }))), y1: Math.min(d.D, Math.max.apply(null, rz.ok.map(function (z) { return z.y1; }))) };
+    var rw = Math.max(0, reg.x1 - reg.x0), rh = Math.max(0, reg.y1 - reg.y0), g = 0.02, best = null;
+    [[FV.panelA, FV.panelL], [FV.panelL, FV.panelA]].forEach(function (o) {
+      var cols = Math.max(0, Math.floor((rw + g) / (o[0] + g))), rows = Math.max(0, Math.floor((rh + g) / (o[1] + g)));
+      if (!best || cols * rows > best.cap) best = { pw: o[0], ph: o[1], cols: cols, rows: rows, cap: cols * rows };
+    });
+    var m = Math.min(n, best.cap), out = [];
+    if (!m) return { list: out, cap: 0, box: null, h0: cp.h0, h1: cp.h1, cols: 0, rows: 0 };
+    var c = Math.max(1, Math.min(best.cols, Math.round(Math.sqrt(m * rw * best.ph / (rh * best.pw))))), rr = Math.ceil(m / c);
+    if (rr > best.rows) { rr = best.rows; c = Math.ceil(m / rr); }
+    c = Math.ceil(m / rr);
+    var bw = c * best.pw + (c - 1) * g, bh = rr * best.ph + (rr - 1) * g, bx = reg.x0 + (rw - bw) / 2, by = reg.y0 + (rh - bh) / 2;
+    var ang = Math.atan2(cp.h1 - cp.h0, bh);
+    for (var i = 0; i < rr; i++) {
+      var nIn = Math.max(0, Math.min(c, i === 0 ? m - (rr - 1) * c : c)); // fila del fondo: la incompleta, centrada
+      var x0 = bx + (c - nIn) * (best.pw + g) / 2, y = by + i * (best.ph + g);
+      for (var j = 0; j < nIn; j++) { var cy = y + best.ph / 2; out.push({ x: x0 + j * (best.pw + g), y: y, w: best.pw, h: best.ph, top: true, hz: Math.round((cp.h0 + (cp.h1 - cp.h0) * (by + bh - cy) / bh) * 100) / 100, cp: ang }); }
+    }
+    return { list: out, cap: best.cap, box: { x0: bx, y0: by, x1: bx + bw, y1: by + bh }, h0: cp.h0, h1: cp.h1, ang: ang, cols: c, rows: rr };
+  }
   // Acomodo en coordenadas de la azotea (medidas reales si las hay)
   function pvLayoutRoof(p, W, D, n) {
+    var cb = carportBlock(p, W, D, n); if (cb) return cb.list;
     var d = roofDims(p, W, D), rf = roofOpts(p.energy && p.energy.roof), rack = rf ? rf.rack : 'normal';
     var av = !d.real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - D * 0.55, y1: D } : null;
     var rz = roofZones(p, W, D), blocks = (rz ? rz.no.concat(rz.top) : []).concat(av ? [av] : []), out = [];
@@ -749,7 +781,7 @@
     var d = roofDims(p, W, D), L = pvLayoutRoof(p, W, D, n);
     if (!d.real) return L;
     var t = roofToBldg(d, W, D);
-    return L.map(function (q) { return { x: t.ox + q.x * t.k, y: t.oy + q.y * t.k, w: q.w * t.k, h: q.h * t.k, top: q.top, hz: q.hz }; });
+    return L.map(function (q) { return { x: t.ox + q.x * t.k, y: t.oy + q.y * t.k, w: q.w * t.k, h: q.h * t.k, top: q.top, hz: q.hz, cp: q.cp }; });
   }
   function roofCapacity(p, W, D) { return pvLayoutRoof(p, W, D, 9999).length; }
   function energy(p, r) {
@@ -763,7 +795,8 @@
       o.exact = e.exact; o.panelsCover = byCover; o.panelsFull = Math.max(2, Math.ceil(mes / (H * 30 * FV.pr) * 1000 / FV.panelW));
       var rz = roofZones(p, r.W, r.D), rd = roofDims(p, r.W, r.D); o.roofArea = rz ? rz.area : null; o.roofPlan = !!e.roof;
       o.roofTop = rz ? rz.top.length : 0;
-      if (rz && (rz.top.length || rz.no.length)) {
+      var cpOn = !!(e.roof && e.roof.carport);
+      if (rz && !cpOn && (rz.top.length || rz.no.length)) {
         // ¿cuántos caben sin y con paneles encima de los obstáculos? (para avisar cuántos faltan en cada caso)
         var asT = function (t) { var q = Object.assign({}, p, { energy: Object.assign({}, p.energy, { roof: Object.assign({}, e.roof, { zones: e.roof.zones.map(function (z) { return z.t === 'ok' ? z : Object.assign({}, z, { t: t(z) }); }) }) }) }); return pvLayoutRoof(q, r.W, r.D, 9999).length; };
         o.capSinTop = asT(function () { return 'no'; }); o.capConTodo = asT(function () { return 'top'; });
@@ -773,7 +806,16 @@
       o.kwp = o.panels * FV.panelW / 1000; o.gen = o.kwp * H * 30 * FV.pr; o.cobertura = o.gen / mes;
       o.layoutRoof = pvLayoutRoof(p, r.W, r.D, o.panels);
       // obstáculos y pérgolas para el 3D, en coordenadas del edificio (caja que los encierra)
-      if (rz) { var tb = rd.real ? roofToBldg(rd, r.W, r.D) : { k: 1, ox: 0, oy: 0 }, ob = function (top) { return function (z) { return { x: tb.ox + z.x0 * tb.k, y: tb.oy + z.y0 * tb.k, w: (z.x1 - z.x0) * tb.k, h: (z.y1 - z.y0) * tb.k, top: top, hz: top ? z.hz || 2.6 : 0 }; }; }; o.obst = rz.no.map(ob(false)).concat(rz.top.map(ob(true))); }
+      var tb = rd.real ? roofToBldg(rd, r.W, r.D) : { k: 1, ox: 0, oy: 0 };
+      if (rz) { var ob = function (top) { return function (z) { return { x: tb.ox + z.x0 * tb.k, y: tb.oy + z.y0 * tb.k, w: (z.x1 - z.x0) * tb.k, h: (z.y1 - z.y0) * tb.k, top: top, hz: top ? z.hz || 2.6 : 0 }; }; }; o.obst = rz.no.map(ob(false)).concat(rz.top.map(ob(!cpOn))); }
+      // Carport: estructura de acero inclinada bajo el bloque de módulos (en el 3D, el render y el recorrido)
+      if (cpOn) {
+        var cb = carportBlock(p, r.W, r.D, o.panels);
+        if (cb && cb.box) {
+          var bx = cb.box; o.carport = { h0: cb.h0, h1: cb.h1, ang: cb.ang, cols: cb.cols, rows: cb.rows, box: bx, w: bx.x1 - bx.x0, d: bx.y1 - bx.y0 };
+          (o.obst = o.obst || []).push({ x: tb.ox + bx.x0 * tb.k, y: tb.oy + bx.y0 * tb.k, w: (bx.x1 - bx.x0) * tb.k, h: (bx.y1 - bx.y0) * tb.k, top: true, cp: true, hz: cb.h0, hz1: cb.h1 });
+        } else o.carport = { h0: e.roof.carport.h0, h1: e.roof.carport.h1, box: null };
+      }
       o.roofFit = !rd.real || (Math.abs(r.W - rd.W) < 0.3 && Math.abs(r.D - rd.D) < 0.3);
       o.layout = pvLayout(p, r.W, r.D, o.panels);
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
@@ -842,7 +884,7 @@
   window.RinovaProyecto = {
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
-    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
+    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, carportBlock: carportBlock, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, pbEstac: pbEstac, pbEstacTipo: pbEstacTipo, LADOS: LADOS, deptoArea: deptoArea, minFor: minFor
   };
 })();
