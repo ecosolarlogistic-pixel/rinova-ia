@@ -201,6 +201,17 @@
   function el(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
   function polyD(P) { return 'M' + P.map(function (q) { return q.x.toFixed(1) + ' ' + q.y.toFixed(1); }).join('L') + 'Z'; }
   function zoneColor(t) { return t === 'no' ? '#C0392B' : t === 'top' ? '#B8862B' : '#2E8B57'; }
+  /* Carport: área con vértices libres (fracciones de la azotea). Si aún no tiene, se propone alrededor del bloque de paneles. */
+  function cpOn() { return !!(draft && draft.carport && draft.carport.on); }
+  function cpArea() {
+    if (!cpOn()) return [];
+    if (!draft.carport.pts || draft.carport.pts.length < 3) {
+      var en = sim(), b = en && en.carport && en.carport.box, d = roofDims();
+      var r = b ? { x0: Math.max(0, (b.x0 - 0.3) / d.W), y0: Math.max(0, (b.y0 - 0.3) / d.D), x1: Math.min(1, (b.x1 + 0.3) / d.W), y1: Math.min(1, (b.y1 + 0.3) / d.D) } : { x0: 0.1, y0: 0.1, x1: 0.9, y1: 0.9 };
+      draft.carport.pts = [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }];
+    }
+    return draft.carport.pts;
+  }
   function draw() {
     var v = view(), en = sim(), vb = [0, 0, v.vw, v.vh];
     // con el contorno marcado, se acerca a la azotea (en modo Contorno se ve la foto completa)
@@ -233,6 +244,7 @@
     all.forEach(function (q, k) { if (q.top) svg.appendChild(panel(q, k)); });
     if (cpb) {
       svg.appendChild(el('path', { d: polyD([R(cpb.x0, cpb.y0), R(cpb.x1, cpb.y0), R(cpb.x1, cpb.y1), R(cpb.x0, cpb.y1)]), fill: 'none', stroke: '#E5B64A', 'stroke-width': 2.6 * u, 'stroke-dasharray': 7 * u + ' ' + 4 * u }));
+      if (cpOn()) svg.appendChild(el('path', { d: polyD(cpArea().map(function (q) { return v.toImg(q.x, q.y); })), fill: 'rgba(229,182,74,.10)', stroke: '#B8862B', 'stroke-width': 1.6 * u, 'stroke-dasharray': 3 * u + ' ' + 3 * u }));
       var cpt = R(cpb.x0, cpb.y0), tc = el('text', { x: cpt.x + 4 * u, y: cpt.y - 6 * u, 'font-size': 13 * u, 'font-weight': 700, fill: '#8A6418', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 * u }); tc.textContent = 'Carport ' + nf1.format(en.carport.h0) + ' → ' + nf1.format(en.carport.h1) + ' m'; svg.appendChild(tc);
     }
     svg.appendChild(el('path', { d: polyD(v.Q), fill: 'none', stroke: '#B8862B', 'stroke-width': 3 * u }));
@@ -246,6 +258,12 @@
       P.forEach(function (q, i) { var n = P[(i + 1) % P.length], p = v.toImg((q.x + n.x) / 2, (q.y + n.y) / 2); svg.appendChild(el('circle', { cx: p.x, cy: p.y, r: 4 * u, fill: '#fff', stroke: zoneColor(z.t), 'stroke-width': 1.6 * u, style: 'cursor:copy' })); });
       P.forEach(function (q) { var p = v.toImg(q.x, q.y); svg.appendChild(el('circle', { cx: p.x, cy: p.y, r: 5.5 * u, fill: zoneColor(z.t), stroke: '#fff', 'stroke-width': 2 * u, style: 'cursor:move' })); });
     });
+    // área del carport: vértices dorados cuadrados (se mueven por separado) y puntos medios para agregar vértices
+    if (cpOn()) {
+      var CA = cpArea();
+      CA.forEach(function (q, i) { var n = CA[(i + 1) % CA.length], p = v.toImg((q.x + n.x) / 2, (q.y + n.y) / 2); svg.appendChild(el('circle', { cx: p.x, cy: p.y, r: 4 * u, fill: '#fff', stroke: '#B8862B', 'stroke-width': 1.6 * u, style: 'cursor:copy' })); });
+      CA.forEach(function (q) { var p = v.toImg(q.x, q.y); svg.appendChild(el('rect', { x: p.x - 6 * u, y: p.y - 6 * u, width: 12 * u, height: 12 * u, rx: 2 * u, fill: '#E5B64A', stroke: '#fff', 'stroke-width': 2 * u, style: 'cursor:move' })); });
+    }
     if (img) v.Q.forEach(function (c) { svg.appendChild(el('circle', { cx: c.x, cy: c.y, r: 9 * u, fill: '#E5B64A', stroke: '#fff', 'stroke-width': 3 * u, style: 'cursor:move' })); });
     lastU = u;
     planDraw(v, all, used, cap, cpb && en.carport);
@@ -268,6 +286,7 @@
     });
     all.forEach(function (q, k) { o.push('<rect x="' + f(m + q.x * s) + '" y="' + f(m / 2 + q.y * s) + '" width="' + f(q.w * s) + '" height="' + f(q.h * s) + '" fill="' + (k < used ? (q.top ? '#2B4C80' : '#1F3A66') : 'rgba(31,58,102,.18)') + '" stroke="' + (q.top ? '#E8C77A' : '#9FB4D6') + '" stroke-width=".6"/>'); });
     draft.zones.map(clipZ).forEach(function (z, k) { if (z.t === 'ok' || !z.w) return; o.push('<text x="' + f(m + z.x * W + 4) + '" y="' + f(m / 2 + z.y * D + 13) + '" font-size="12" font-weight="700" fill="' + (z.t === 'no' ? '#C0392B' : '#8A6418') + '" paint-order="stroke" stroke="#fff" stroke-width="3">' + (z.t === 'top' ? 'E' : 'O') + (k + 1) + (z.t === 'top' ? ' estructura ' + nf1.format(draft.zones[k].hz || 2.6) + ' m' : '') + '</text>'); });
+    if (cp && cp.pts) o.push('<path d="M' + cp.pts.map(function (q) { return f(m + q.x * s) + ' ' + f(m / 2 + q.y * s); }).join('L') + 'Z" fill="rgba(229,182,74,.08)" stroke="#B8862B" stroke-width="1.2" stroke-dasharray="3 3"/>');
     if (cp) { var b = cp.box; o.push('<rect x="' + f(m + b.x0 * s) + '" y="' + f(m / 2 + b.y0 * s) + '" width="' + f((b.x1 - b.x0) * s) + '" height="' + f((b.y1 - b.y0) * s) + '" fill="none" stroke="#B8862B" stroke-width="2" stroke-dasharray="7 4"/><text x="' + f(m + b.x0 * s + 4) + '" y="' + f(m / 2 + b.y0 * s - 5) + '" font-size="12" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">Carport ' + nf1.format(b.x1 - b.x0) + ' × ' + nf1.format(b.y1 - b.y0) + ' m · inicio ' + nf1.format(cp.h0) + ' m (frente) → fin ' + nf1.format(cp.h1) + ' m (fondo)</text>'); }
     o.push('<g fill="#B8862B" font-size="13" font-weight="700"><text x="' + f(m + W / 2) + '" y="' + f(m / 2 + D + 20) + '" text-anchor="middle">Frente ' + nf1.format(v.W) + ' m (calle)</text><text x="' + (m - 10) + '" y="' + f(m / 2 + D / 2) + '" text-anchor="middle" transform="rotate(-90 ' + (m - 10) + ' ' + f(m / 2 + D / 2) + ')">Fondo ' + nf1.format(v.D) + ' m</text></g>');
     P.setAttribute('viewBox', '0 0 ' + f(W + m * 1.5) + ' ' + f(D + m * 1.2));
@@ -288,7 +307,7 @@
     var ok = draft.zones.map(clipZ).filter(function (z) { return z.t === 'ok' && z.w > 0; }), area = ok.length ? ok.reduce(function (s, z) { return s + z.a * v.W * v.D; }, 0) : v.W * v.D;
     var t = '<b>Azotea:</b> ' + nf1.format(v.W) + ' × ' + nf1.format(v.D) + ' m (' + nf1.format(v.W * v.D) + ' m²)<br><b>' + (ok.length ? 'Área útil marcada' : 'Área útil (toda la azotea)') + ':</b> ' + nf1.format(area) + ' m²<br><b>Caben ' + cap + ' paneles</b> (' + nf1.format(cap * PR.FV.panelW / 1000) + ' kWp)';
     if (en && en.kwp) t += '<br>El sistema ' + (en.exact ? 'que pediste' : 'calculado') + ' usa ' + en.panels + ' de ' + en.panelsWanted + (en.fits ? '' : ' · <b style="color:#C0392B">faltan ' + (en.panelsWanted - en.panels) + ' en total</b>' + (draft.rack !== 'compacto' && !en.carport ? ' (prueba el acomodo compacto)' : ''));
-    if (en && en.carport) t += '<br><b>Carport:</b> todos los paneles juntos sobre estructura de acero · inicio ' + nf1.format(en.carport.h0) + ' m (frente) → fin ' + nf1.format(en.carport.h1) + ' m (fondo)' + (en.carport.box ? ' · bloque de ' + nf1.format(en.carport.w) + ' × ' + nf1.format(en.carport.d) + ' m' : '');
+    if (en && en.carport) t += '<br><b>Carport:</b> todos los paneles juntos sobre estructura de acero · inicio ' + nf1.format(en.carport.h0) + ' m (frente) → fin ' + nf1.format(en.carport.h1) + ' m (fondo)' + (en.carport.box ? ' · bloque de ' + nf1.format(en.carport.w) + ' × ' + nf1.format(en.carport.d) + ' m' : '') + '<br><small>Mueve los vértices dorados (cuadrados) para ajustar el área del carport; los paneles no se ponen sobre los obstáculos. Doble clic en un vértice lo quita; arrastra un punto blanco dorado para agregar uno.</small>';
     if (en && en.kwp && en.capSinTop != null && en.capConTodo > en.capSinTop) {
       var W0 = en.panelsWanted, f = function (c) { return c >= W0 ? 'caben los ' + W0 : 'caben ' + c + ', faltan ' + (W0 - c) + ' en total'; };
       var nObs = draft.zones.filter(function (z) { return z.t === 'no'; }).length;
@@ -309,11 +328,17 @@
     if (e.button > 0) return; e.preventDefault(); svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
     var a = pt(e), v = view(), best = null, near = function (p, r, o) { var d = Math.hypot(p.x - a.x, p.y - a.y); if (d < r * lastU && (!best || d < best.d)) best = Object.assign({ d: d }, o); };
     if (img) v.Q.forEach(function (c, i) { near(c, 22, { quad: i }); });
+    if (cpOn()) { var CA = cpArea(); CA.forEach(function (q, i) { near(v.toImg(q.x, q.y), 18, { cpv: i, d0: -1 }); }); CA.forEach(function (q, i) { var n = CA[(i + 1) % CA.length]; near(v.toImg((q.x + n.x) / 2, (q.y + n.y) / 2), 12, { cpm: i }); }); }
+    var cpBest = best && (best.cpv != null || best.cpm != null) ? best : null;
     draft.zones.forEach(function (z, zi) {
       var P = zonePts(z);
       P.forEach(function (q, i) { near(v.toImg(q.x, q.y), 16, { zone: zi, vtx: i }); });
       P.forEach(function (q, i) { var n = P[(i + 1) % P.length]; near(v.toImg((q.x + n.x) / 2, (q.y + n.y) / 2), 12, { zone: zi, mid: i }); });
     });
+    // el carport tiene prioridad sobre las zonas cuando sus puntos coinciden
+    if (cpBest && best && best.cpv == null && best.cpm == null && cpBest.d <= best.d + 6 * lastU) best = cpBest;
+    if (best && best.cpm != null) { var CP = draft.carport.pts, nn = CP[(best.cpm + 1) % CP.length]; if (CP.length < 16) { CP.splice(best.cpm + 1, 0, { x: (CP[best.cpm].x + nn.x) / 2, y: (CP[best.cpm].y + nn.y) / 2 }); best = { cpv: best.cpm + 1 }; } else best = null; }
+    if (best && best.cpv != null) { drag = { cpv: best.cpv, a: a, cur: null }; return; }
     if (best && best.mid != null) { // agrega un vértice en ese lado y lo empieza a mover
       var zz = draft.zones[best.zone], PP = zonePts(zz).map(function (q) { return Object.assign({}, q); }), nx = PP[(best.mid + 1) % PP.length];
       if (PP.length < 16) { PP.splice(best.mid + 1, 0, { x: (PP[best.mid].x + nx.x) / 2, y: (PP[best.mid].y + nx.y) / 2 }); setPts(zz, PP); best = { zone: best.zone, vtx: best.mid + 1 }; } else best = null;
@@ -328,6 +353,8 @@
       var nq = drag.q0.map(function (q) { return Object.assign({}, q); });
       nq[drag.quad] = { x: Math.max(0, Math.min(1, drag.cur.x / img.w)), y: Math.max(0, Math.min(1, drag.cur.y / img.h)) };
       remap(nq, drag.q0, drag.zones); autoDims();
+    } else if (drag.cpv != null) { // vértice del área del carport
+      var rc = view().toRoof(drag.cur.x, drag.cur.y); draft.carport.pts[drag.cpv] = { x: Math.max(0, Math.min(1, rc.x)), y: Math.max(0, Math.min(1, rc.y)) };
     } else if (drag.zone != null) { // vértice de una zona u obstáculo
       var z = draft.zones[drag.zone], r = view().toRoof(drag.cur.x, drag.cur.y), pts = zonePts(z).map(function (q) { return Object.assign({}, q); });
       pts[drag.vtx] = { x: Math.max(-0.2, Math.min(1.2, r.x)), y: Math.max(-0.2, Math.min(1.2, r.y)) }; setPts(z, pts);
@@ -337,7 +364,7 @@
   function up(e) {
     if (!drag) return;
     var d = drag; drag = null; if (!d.cur) { draw(); return; }
-    if (d.quad != null || d.zone != null) { draw(); return; }
+    if (d.quad != null || d.zone != null || d.cpv != null) { draw(); return; }
     var v = view(), r = norm(d.a, pt(e)), min = Math.max(v.vw, v.vh) * 0.015;
     if (r.w < min || r.h < min) { draw(); return; }
     if (mode === 'frame') {
@@ -357,6 +384,7 @@
   // doble clic sobre un vértice de una zona: se quita (mínimo 3)
   svg.addEventListener('dblclick', function (e) {
     var a = pt(e), v = view(), hitZ = null;
+    if (cpOn()) { var CA = cpArea(), hc = -1; CA.forEach(function (q, i) { var p = v.toImg(q.x, q.y); if (Math.hypot(p.x - a.x, p.y - a.y) < 14 * lastU) hc = i; }); if (hc >= 0) { if (CA.length > 3) { CA.splice(hc, 1); draw(); } return; } }
     draft.zones.forEach(function (z, zi) { zonePts(z).forEach(function (q, i) { var p = v.toImg(q.x, q.y); if (Math.hypot(p.x - a.x, p.y - a.y) < 14 * lastU) hitZ = [zi, i]; }); });
     if (!hitZ) return; var z = draft.zones[hitZ[0]], P = zonePts(z).slice(); if (P.length <= 3) return; P.splice(hitZ[1], 1); setPts(z, P); draw();
   });
@@ -450,7 +478,7 @@
     var real = (img || dimsTouched) && draft.W && draft.D;
     var cpOn = !!(draft.carport && draft.carport.on);
     var roof = draft.id || draft.zones.length || real || draft.rack === 'compacto' || cpOn ? { id: draft.id, name: draft.id ? draft.name : '', rot: draft.rot, frame: draft.frame, zones: draft.zones, rack: draft.rack } : null;
-    if (roof && cpOn) roof.carport = { on: true, h0: draft.carport.h0, h1: draft.carport.h1 };
+    if (roof && cpOn) { roof.carport = { on: true, h0: draft.carport.h0, h1: draft.carport.h1 }; if (draft.carport.pts) roof.carport.pts = draft.carport.pts.map(function (q) { return { x: q.x, y: q.y }; }); }
     if (roof && img && draft.quad) roof.quad = draft.quad;
     if (roof && real) { roof.W = draft.W; roof.D = draft.D; }
     var en = Object.assign({}, p.energy); if (roof) en.roof = roof; else delete en.roof;
@@ -483,7 +511,7 @@
     return { on: true, h0: h('#cpH0', 2.5), h1: h('#cpH1', 3.5) };
   }
   function cpPreview() {
-    var c = cpVals(), p = E.project(), roof = Object.assign({}, roofForSim(), { carport: c });
+    var c = cpVals(), p = E.project(); if (draft.carport && draft.carport.pts) c.pts = draft.carport.pts; var roof = Object.assign({}, roofForSim(), { carport: c });
     var en = E.simulate({ energy: Object.assign({}, p.energy, { roof: roof }) }).energy || {}, cp = en.carport, d = roofDims();
     var bad = ['#cpH0', '#cpH1'].filter(function (id) { var v = parseFloat($(id).value); return !(v >= 2 && v <= 8); });
     ['#cpH0', '#cpH1'].forEach(function (id) { $(id).setAttribute('aria-invalid', String(bad.indexOf(id) >= 0)); });
@@ -497,7 +525,7 @@
     o.push('<text x="' + ((x0 + x1) / 2) + '" y="' + (base + 30) + '" text-anchor="middle" font-size="12" fill="#5A6475">' + nf1.format(dep) + ' m · inclinación ' + nf1.format(Math.abs(Math.atan2(c.h1 - c.h0, dep)) * 180 / Math.PI) + '°</text>');
     var svgS = $('#cpSide'); var top = Math.min(yF, yB) - 30; svgS.setAttribute('viewBox', '0 ' + top + ' 560 ' + (base + 44 - top)); svgS.innerHTML = o.join('');
     $('#cpSum').innerHTML = bad.length ? '<b style="color:#C0392B">Las alturas van de 2 a 8 m.</b>' : en.kwp && cp && cp.box ?
-      'Se agrupan <b>' + en.panels + ' paneles</b> en un solo bloque de ' + cp.cols + ' columnas × ' + cp.rows + ' filas (' + nf1.format(cp.w) + ' × ' + nf1.format(cp.d) + ' m), centrado en ' + (draft.zones.some(function (z) { return z.t === 'ok'; }) ? 'el área de paneles' : 'la azotea') + ', con columnas de acero a cada 4 m como máximo.' + (en.fits ? '' : ' <b style="color:#C0392B">Faltan ' + (en.panelsWanted - en.panels) + ' paneles: no caben en el área.</b>') :
+      'Se agrupan <b>' + en.panels + ' paneles</b> en un solo bloque de ' + cp.cols + ' columnas × ' + cp.rows + ' filas (' + nf1.format(cp.w) + ' × ' + nf1.format(cp.d) + ' m), dentro del área del carport y sin paneles sobre los obstáculos, con columnas de acero a cada 4 m como máximo. Después de guardar puedes mover los vértices dorados del área en el plano.' + (en.fits ? '' : ' <b style="color:#C0392B">Faltan ' + (en.panelsWanted - en.panels) + ' paneles: no caben en el área.</b>') :
       'Activa los paneles solares del proyecto para armar el carport.';
     $('#cpSave').disabled = !!bad.length;
   }
@@ -510,7 +538,7 @@
   }
   function cpClose() { if (cpDlg.close) cpDlg.close(); else cpDlg.removeAttribute('open'); }
   function cpSave(on) {
-    draft.carport = on ? cpVals() : null; cpClose(); draw();
+    var keepPts = draft.carport && draft.carport.pts; draft.carport = on ? cpVals() : null; if (on && keepPts) draft.carport.pts = keepPts; if (on) cpArea(); cpClose(); draw();
     rectify().then(function (rect) { applyRoof(rect, true); });
   }
   if (cpDlg) {
