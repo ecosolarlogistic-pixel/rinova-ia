@@ -437,7 +437,7 @@
 
     /* ---------- Cámara orbital ---------- */
     // «azotea»: cenital con el frente (calle) abajo, orientada igual que el plano de azotea y la lámina FV-01
-    var VIEWS = { frente: [0, 0.12, 1], esquina: [0.62, 0.26, 1], aerea: [0.55, 0.85, 1.15], posterior: [Math.PI, 0.22, 1], azotea: [0, 1.5, 1.05] };
+    var VIEWS = { frente: [0, 0.12, 1], esquina: [0.62, 0.26, 1], aerea: [0.55, 0.85, 1.15], aerea2: [-0.55, 0.85, 1.15], posterior: [Math.PI, 0.22, 1], azotea: [0, 1.5, 1.05], cenital: [0, 1.5, 1.3] };
     function setView(v) { var c = VIEWS[v] || VIEWS.esquina; state.tAz = nearestAngle(state.az, c[0]); state.tEl = c[1]; state.tRad = state.fit * c[2]; state.dirty = true; }
     function nearestAngle(cur, t) { var d = ((t - cur) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; return cur + d; }
     function place() {
