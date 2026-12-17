@@ -10,7 +10,9 @@
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
   var ctl = null, busy = false, stale = true, open = false, hora = 'dia', vista = 'iso', want = 0, lastFac = '';
 
-  function lvName(i) { return i === 0 ? 'Planta baja' : 'Nivel ' + i; }
+  // La opción después de la última planta es la azotea: el edificio completo con losa, pretil, paneles y obstáculos
+  function nLv() { return ctl ? ctl.maqueta().levels : 0; }
+  function lvName(i) { return nLv() && i === nLv() ? 'Azotea' : i === 0 ? 'Planta baja' : 'Nivel ' + i; }
   function slug(t) { return String(t || '').replace(/[^\wáéíóúñü -]+/gi, '').trim().replace(/\s+/g, '-'); }
   // Mismos datos que el recorrido virtual: niveles del juego de planos, alturas y terreno
   function data() {
@@ -25,11 +27,12 @@
   function chip() {
     if (!ctl) return; var m = ctl.maqueta(), L = m.L; if (!L) return;
     var area = L.rooms.filter(function (R) { return !R.ext; }).reduce(function (a, R) { return a + R.w * R.h; }, 0);
-    $('#r3pChip').textContent = lvName(m.level) + ' · ' + Math.round(area) + ' m² · corte a ' + m.cut.toFixed(2) + ' m';
+    $('#r3pChip').textContent = m.roof ? 'Azotea · ' + Math.round(area) + ' m² · ' + (m.pv ? m.pv + ' paneles' : 'sin paneles') + ' · ' + (L.base + L.H).toFixed(2) + ' m'
+      : lvName(m.level) + ' · ' + Math.round(area) + ' m² · corte a ' + m.cut.toFixed(2) + ' m';
   }
   function levelsUi() {
     var m = ctl.maqueta();
-    $('#r3pLevels').innerHTML = Array.apply(null, Array(m.levels)).map(function (_, i) { return '<button type="button" data-l="' + i + '" aria-pressed="' + (i === m.level) + '">' + lvName(i) + '</button>'; }).join('');
+    $('#r3pLevels').innerHTML = Array.apply(null, Array(m.levels + 1)).map(function (_, i) { return '<button type="button" data-l="' + i + '" aria-pressed="' + (i === m.level) + '">' + lvName(i) + '</button>'; }).join('');
     chip();
     document.dispatchEvent(new CustomEvent('rinova:r3p-level', { detail: m.level }));
   }
@@ -37,7 +40,7 @@
     var d = data(); stale = false;
     var FU = window.RinovaFachadaUI; if (FU && FU.facade) ctl.setFacade(FU.facade()); lastFac = facSig();
     ctl.setModel(d.levels, d.W, d.D, true, d.site);
-    if (want != null && want !== ctl.maqueta().level) ctl.level(Math.min(want, d.levels.length - 1));
+    if (want != null && want !== ctl.maqueta().level) ctl.level(Math.min(want, d.levels.length));
     ctl.orbitView(vista);
     levelsUi();
   }
@@ -89,10 +92,10 @@
   $('#r3pPng').addEventListener('click', function () { if (!ctl) return; download(ctl.snapshot(), fileName(ctl.maqueta().level)); E.toast('Imagen de ' + lvName(ctl.maqueta().level) + ' descargada'); });
   // Una imagen por planta con la vista elegida (y regresa a la planta que estabas viendo)
   $('#r3pAll').addEventListener('click', function () {
-    if (!ctl) return; var m = ctl.maqueta(), back = m.level, n = m.levels, i = 0;
+    if (!ctl) return; var m = ctl.maqueta(), back = m.level, n = m.levels + 1, i = 0;
     ctl.spin(false); spinUi(false);
     (function next() {
-      if (i >= n) { setLevel(back); E.toast(n === 1 ? 'Imagen de la planta descargada' : n + ' imágenes descargadas, una por planta'); return; }
+      if (i >= n) { setLevel(back); E.toast(n + ' imágenes descargadas: una por planta y la azotea'); return; }
       ctl.level(i); ctl.orbitView(vista); download(ctl.snapshot(), fileName(i)); i++;
       setTimeout(next, 350); // los navegadores bloquean muchas descargas seguidas
     })();
