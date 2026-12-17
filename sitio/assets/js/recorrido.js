@@ -1154,7 +1154,7 @@
         });
       }
       // paneles solares en la azotea
-      if (F.pv && !MQ) {
+      if (F.pv) {
         var Lt = model[top], pvY = Lt.base + Lt.H + 0.75, mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
         F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; g.add(pm); });
         // obstáculos: volúmenes 50 cm más altos que los paneles; pérgolas: cubierta bajo su arreglo
@@ -1281,47 +1281,9 @@
       scene.add(shellGroup);
     }
     var parapetPart = null;
-    /* ---------- Maqueta «Azotea»: el edificio completo con losas, pretil, paneles, obstáculos y estructuras elevadas ---------- */
-    var roofOn = false, roofGroup = null, PVS = null;
-    function dropRoof() { if (!roofGroup) return; scene.remove(roofGroup); roofGroup.traverse(function (o) { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); roofGroup = null; }
-    function buildRoof() {
-      dropRoof(); if (!model || !model.length) return;
-      var raw = new T.Group(), top = model.length - 1, Lt = model[top], roofY = Lt.base + Lt.H;
-      var mRoof = new T.MeshStandardMaterial({ color: '#D3CCC0', roughness: 0.95 }), mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
-      var mRack = new T.MeshStandardMaterial({ color: '#B9BEC6', roughness: 0.5, metalness: 0.6 }), mOb = new T.MeshStandardMaterial({ color: '#C9C4BA', roughness: 0.85 }), mPg = new T.MeshStandardMaterial({ color: '#8E8A82', roughness: 0.7 });
-      // losas de cada planta (en la maqueta por planta no se dibujan) y acabado de azotea en la última
-      model.forEach(function (Lk, k) {
-        var g = new T.Group(); g.position.y = Lk.base; raw.add(g);
-        Lk.rooms.forEach(function (R) {
-          if (R.outer || R.ext) return;
-          cutRect(rectOfR(R), TR.filter(function (Tt) { return Tt.k === k; }).map(function (Tt) { return Tt.box; })).forEach(function (q) {
-            K.box(g, q.x1 - q.x0, Lk.H - Lk.Hc + 0.02, q.z1 - q.z0, M.facade, (q.x0 + q.x1) / 2, Lk.Hc - 0.01, (q.z0 + q.z1) / 2);
-            if (k === top) K.box(g, q.x1 - q.x0, 0.03, q.z1 - q.z0, mRoof, (q.x0 + q.x1) / 2, Lk.H + 0.01, (q.z0 + q.z1) / 2, { noShadow: true });
-          });
-        });
-      });
-      // paneles con el mismo acomodo que la lámina FV-01 (sobre pérgola o estructura elevada: a la altura de su cubierta)
-      var pvY = roofY + 0.75;
-      ((PVS && PVS.pv) || []).forEach(function (q) {
-        var up = q.top ? (q.hz || 2.6) : 0, pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV);
-        pm.position.set(q.x + q.w / 2, pvY + up, q.y + q.h / 2); pm.rotation.x = -0.17; pm.castShadow = true; pm.receiveShadow = true; raw.add(pm);
-        // patas hasta la losa; sobre una terraza de la última planta bajan a su piso
-        var cx = q.x + q.w / 2, cz = q.y + q.h / 2, onSlab = Lt.rooms.some(function (R) { return !R.ext && !R.outer && cx >= R.x - 0.05 && cx <= R.x + R.w + 0.05 && cz >= R.y - 0.05 && cz <= R.y + R.h + 0.05; }), y0 = onSlab ? roofY : Lt.base;
-        if (!q.top) [0.12, q.w - 0.12].forEach(function (dx) { K.box(raw, 0.05, pvY - y0, 0.05, mRack, q.x + dx, y0, cz); });
-      });
-      // obstáculos (domos, cubos de escalera, tinacos): 50 cm más altos que los paneles; pérgolas y estructuras: columnas (máx. 4 m entre ejes), vigas y cubierta
-      ((PVS && PVS.obst) || []).forEach(function (o) {
-        if (!o.top) { K.box(raw, o.w, pvY + 0.5 - roofY, o.h, mOb, o.x + o.w / 2, roofY, o.y + o.h / 2); return; }
-        var ph = pvY + (o.hz || 2.6) - 0.12 - roofY, nx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), nz = Math.max(1, Math.ceil((o.h - 0.2) / 4));
-        for (var ix = 0; ix <= nx; ix++) for (var iz = 0; iz <= nz; iz++) K.box(raw, 0.18, ph, 0.18, mPg, o.x + 0.1 + ix / nx * (o.w - 0.2), roofY, o.y + 0.1 + iz / nz * (o.h - 0.2));
-        for (var jz = 0; jz <= nz; jz++) K.box(raw, o.w, 0.2, 0.14, mPg, o.x + o.w / 2, roofY + ph - 0.2, o.y + 0.1 + jz / nz * (o.h - 0.2));
-        K.box(raw, o.w, 0.12, o.h, mPg, o.x + o.w / 2, roofY + ph, o.y + o.h / 2);
-      });
-      roofGroup = new T.Group(); merge(raw, roofGroup); roofGroup.visible = roofOn; scene.add(roofGroup);
-    }
     function showShells() {
       // maqueta: se ven la planta elegida (cortada) y las de abajo; las de arriba no existen (tampoco dan sombra)
-      Object.keys(shellParts).forEach(function (k) { shellParts[k].visible = MQ ? roofOn || +k <= li : +k !== li && +k !== shownNb; });
+      Object.keys(shellParts).forEach(function (k) { shellParts[k].visible = MQ ? +k <= li : +k !== li && +k !== shownNb; });
       if (parapetPart) parapetPart.visible = !MQ || parapetPart.userData.k <= li;
     }
     function extEdge(e) { var iA = !!isInt(e.A), iB = !!isInt(e.B); return iA !== iB ? (iA ? 1 : -1) : 0; } // !!: un balcón sin vecino (null) no es muro
@@ -1435,8 +1397,6 @@
       floors = c.floors; picks = c.picks; solids = c.solids; blockers = c.blockers; furn = c.furn; lightSpots = c.lightSpots; reserved = c.reserved; gates = c.gates;
       levelGroup = c.group; scene.add(c.group);
       if (!shellGroup) buildShells(); showShells();
-      // azotea: el interior queda bajo la losa (no se dibuja) y se apagan sus luces
-      if (MQ) { if (roofOn && !roofGroup) buildRoof(); if (roofGroup) roofGroup.visible = roofOn; levelGroup.visible = !roofOn; if (roofOn) { lightSpots = []; pool.forEach(function (pl) { pl.intensity = 0; pl.userData.spot = null; pl.userData.cur = 0; }); } }
       // sombras sólo cubren el nivel
       updateSun(); renderer.shadowMap.needsUpdate = true; dirty = true;
       if (opts.onLevel) opts.onLevel(L);
@@ -2722,7 +2682,7 @@
     function updateSun() {
       var bb = bounds(true), cx = (bb.x0 + bb.x1) / 2, cz = (bb.z0 + bb.z1) / 2, R = Math.max(bb.x1 - bb.x0, bb.z1 - bb.z0);
       var dir = hora === 'tarde' ? new T.Vector3(-0.75, 0.32, 0.58) : hora === 'noche' ? new T.Vector3(0.4, 0.8, 0.45) : new T.Vector3(-0.45, 0.85, 0.5);
-      dir.normalize(); var base = L ? L.base + (roofOn ? L.H : 0) : 0;
+      dir.normalize(); var base = L ? L.base : 0;
       sun.position.set(cx + dir.x * R * 1.5, dir.y * R * 1.5, cz + dir.z * R * 1.5); sun.target.position.set(cx, base, cz); sun.position.y += base;
       var c = sun.shadow.camera, e = R * 0.75 + 2; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0.5; c.far = R * 4; c.updateProjectionMatrix();
       scene.background = X.sky(hora);
@@ -2956,8 +2916,8 @@
     function mqCut(Lk) { return clamp(2.4, 1.75, Math.max(1.75, Lk.Hc - 0.15)); } // como una maqueta: arriba de las puertas, abajo del plafón
     function mqFit() {
       if (!L) return;
-      orb.cut = roofOn ? L.H + 0.75 : mqCut(L); clipP.constant = roofOn ? 1e4 : L.base + orb.cut + 0.001;
-      orb.r = 0.5 * Math.sqrt(W * W + D * D); orb.tgt.set(W / 2, L.base + (roofOn ? L.H : 0.5), D / 2);
+      orb.cut = mqCut(L); clipP.constant = L.base + orb.cut + 0.001;
+      orb.r = 0.5 * Math.sqrt(W * W + D * D); orb.tgt.set(W / 2, L.base + 0.5, D / 2);
       var v = camera.fov * Math.PI / 180, h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
       orb.dist = orb.fitD = orb.r / Math.sin(Math.min(v, h) / 2) * 1.02;
       pos.set(W / 2, 0, D / 2); curRoom = null; dirty = true;
@@ -3027,9 +2987,9 @@
           // punto de vista de la fachada: lo bastante lejos para ver el edificio completo (si hace falta, desde la calle)
           var Ht = levels.reduce(function (a, Lk) { return a + Lk.H; }, 0), dist = clamp(Math.max(W * 0.62, Ht * 1.05), 7, 24);
           lot.z1 = Math.min(Math.max(lot.zF + 2.2, D + dist + 0.6), lot.zF + 11); lot.view = Math.min(D + Math.max(sb + 1.3, dist), lot.z1 - 0.5); }
-        dropCache(); dropRoof(); if (shellGroup) { scene.remove(shellGroup); shellGroup.traverse(function (o) { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); shellGroup = null; }
+        dropCache(); if (shellGroup) { scene.remove(shellGroup); shellGroup.traverse(function (o) { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); shellGroup = null; }
         model.forEach(prepLevel); planStairs(); hNow = 0; buildOutdoor();
-        if (!keep) roofOn = false; var idx = keep && !roofOn ? Math.min(prevLevel, model.length - 1) : roofOn ? model.length - 1 : 0; buildLevel(idx);
+        var idx = keep ? Math.min(prevLevel, model.length - 1) : 0; buildLevel(idx);
         if (MQ) { mqFit(); return; }
         var same = keep && roomAt(prevPos.x, prevPos.z); if (same && same.label === prevRoom) { pos.copy(prevPos); yaw = prevYaw; } else this.gotoStart();
         dirty = true;
@@ -3044,9 +3004,7 @@
         path = { pts: pre.concat(pts), i: 0, look: lk, free: false, stairFrom: pre.length }; dirty = true; hideHint();
       },
       level: function (i, arrive) {
-        if (!model) return;
-        if (MQ) { roofOn = i === model.length; if (roofOn) i = model.length - 1; }
-        if (i < 0 || i >= model.length) return; tour = null; path = null; buildLevel(i);
+        if (!model || i < 0 || i >= model.length) return; tour = null; path = null; buildLevel(i);
         if (MQ) { mqFit(); return; }
         var st = L.rooms.filter(function (R) { return /Escalera/.test(R.n); })[0];
         if (arrive && st) { var vp = viewpoint(st); teleport(vp.x, vp.z, vp.yaw); pitch = vp.pitch != null ? vp.pitch : -0.05; } else this.gotoStart();
@@ -3073,8 +3031,6 @@
         if (fc.cancel) M.alu.color.set(fc.cancel);
         if (fc.porton) M.garage.color.set(fc.porton);
         FAC = fc.spec && fc.spec.ops ? fc.spec : null;
-        var pvs = fc.spec ? { pv: fc.spec.pv || null, obst: fc.spec.pvObst || null } : null;
-        if (JSON.stringify(pvs) !== JSON.stringify(PVS)) { PVS = pvs; if (roofGroup) { dropRoof(); if (roofOn && model) { buildRoof(); updateSun(); renderer.shadowMap.needsUpdate = true; } } }
         var FDm = global.RinovaFachadaDetalle; FDD = null;
         if (!FAC && fc.spec && fc.spec.pbPuertas && fc.spec.pbPuertas.length) FDD = fc.spec.pbPuertas.map(function (q) { return { f: q.f, w: q.w, h: q.h, main: q.main, veh: q.veh }; });
         else if (!FAC && fc.spec && fc.spec.fd && FDm && FDm.puertas) { var An = fc.spec.fd.ancho || 1; FDD = FDm.puertas(fc.spec.fd).filter(function (q) { return q.x1 - q.x0 > 0.9; }).map(function (q) { return { f: (q.x0 + q.x1) / 2 / An, w: q.x1 - q.x0, h: q.y1, main: q.main }; }); if (!FDD.length) FDD = null; }
@@ -3087,7 +3043,7 @@
       // Maqueta: vista preestablecida, giro automático y planta cortada a la altura de corte
       orbitView: function (v) { var q = MQV[v]; if (!q) return; orb.az = q[0]; orb.pol = q[1]; mqFit(); },
       spin: function (on) { orb.spin = !!on; dirty = true; },
-      maqueta: function () { return { level: roofOn && model ? model.length : li, roof: roofOn, levels: model ? model.length : 0, pv: PVS && PVS.pv ? PVS.pv.length : 0, cut: orb.cut, az: orb.az, pol: orb.pol, dist: orb.dist, L: L }; },
+      maqueta: function () { return { level: li, levels: model ? model.length : 0, cut: orb.cut, az: orb.az, pol: orb.pol, dist: orb.dist, L: L }; },
       snapshot: function () { if (MQ) { mqPlace(); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.92); } camera.position.set(pos.x, L.base + hNow + eye, pos.z); camera.rotation.set(pitch, yaw, 0, 'YXZ'); renderer.render(scene, camera); return canvas.toDataURL('image/jpeg', 0.92); },
       setStick: function (x, y) { stick.x = x; stick.y = y; if (x || y) { tour = null; hideHint(); } },
       state: function () { var u = Math.abs(hNow) < 0.3 ? nearStair(1, 2.6) : null, dn = Math.abs(hNow) < 0.3 ? nearStair(-1, 2.6) : null; return { x: pos.x, z: pos.z, yaw: yaw, level: li, room: curRoom, L: L, W: W, D: D, B: bounds(), h: hNow, near: { up: u ? li + 1 : null, down: dn ? li - 1 : null }, stairs: TR.length }; },
