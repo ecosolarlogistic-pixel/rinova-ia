@@ -391,12 +391,13 @@
         s.pvObst.forEach(function (o) {
           var cx = X0 + o.x + o.w / 2, cz = ZF - D + o.y + o.h / 2;
           if (!o.top) { var hh = pvTop + 0.5 - H; box(mOb, o.w, hh, o.h, cx, H + hh / 2, cz); return; }
+          var inOb = function (L, x, y) { return (L || []).some(function (b) { return !b.top && x > b.x - 0.1 && x < b.x + b.w + 0.1 && y > b.y - 0.1 && y < b.y + b.h + 0.1; }); }; // columna sobre un obstáculo: se omite (la viga pasa por encima)
           if (o.cp) { // carport: columnas que suben de la altura de inicio (frente) a la final (fondo), vigas y largueros inclinados
             var c0 = pvTop + o.hz - 0.12 - H, c1 = pvTop + (o.hz1 || o.hz) - 0.12 - H, cpx = Math.max(1, Math.ceil((o.w - 0.2) / 4)), cpz = Math.max(1, Math.ceil((o.h - 0.2) / 4));
             var hAt = function (zz) { return c0 + (c1 - c0) * (o.y + o.h - zz) / o.h; }, ang = Math.atan2(c1 - c0, o.h), len = Math.hypot(o.h, c1 - c0);
             for (var kx = 0; kx <= cpx; kx++) {
               var xx = X0 + o.x + 0.1 + kx / cpx * (o.w - 0.2);
-              for (var kz = 0; kz <= cpz; kz++) { var zz = o.y + 0.1 + kz / cpz * (o.h - 0.2), hc = hAt(zz); box(mPg, 0.2, hc, 0.2, xx, H + hc / 2, ZF - D + zz); }
+              for (var kz = 0; kz <= cpz; kz++) { var zz = o.y + 0.1 + kz / cpz * (o.h - 0.2), hc = hAt(zz); if (inOb(s.pvObst, xx - X0, zz)) continue; box(mPg, 0.2, hc, 0.2, xx, H + hc / 2, ZF - D + zz); }
               var rf = box(mPg, 0.12, 0.22, len, xx, H + (c0 + c1) / 2 - 0.11, cz); rf.rotation.x = ang;
             }
             for (var kz2 = 0; kz2 <= cpz; kz2++) { var z2 = o.y + 0.1 + kz2 / cpz * (o.h - 0.2); box(mPg, o.w, 0.18, 0.14, cx, H + hAt(z2) - 0.09, ZF - D + z2); }
