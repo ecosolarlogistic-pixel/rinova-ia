@@ -383,8 +383,8 @@
       s.pv.forEach(function (q) {
         var qw = q.w * T0.k, qh = q.h * T0.k, qx = T0.ox + q.x * T0.k + qw / 2, qz = T0.oz + q.y * T0.k + qh / 2;
         var c = plano.filter(function (b) { return qx >= b.x0 && qx <= b.x1; })[0]; if (!c) return;
-        var y = c.top + 0.45 + (q.top ? (q.hz || 2.6) * T0.k : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = 0.17; pvN++;
-        box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + qh / 2 - 0.1);
+        var y = c.top + 0.45 + (q.top ? (q.hz || 2.6) * T0.k : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = q.cp != null ? q.cp : 0.17; pvN++;
+        if (q.cp == null) box(mRack, 0.05, 0.45, 0.05, cx, c.top + 0.22, cz + qh / 2 - 0.1);
       });
     }
     // Obstáculos de la azotea: volúmenes 50 cm más altos que los paneles; pérgolas con su cubierta bajo los paneles
@@ -397,6 +397,17 @@
         var c = planoO.filter(function (b) { return mx >= b.x0 && mx <= b.x1; })[0]; if (!c) return;
         var cx = X0 + mx, cz = ZF - D + oz + od / 2;
         if (!o.top) { var hh = 0.45 + 0.5 + 0.05; box(mOb, ow, hh, od, cx, c.top + hh / 2, cz); return; }
+        if (o.cp) { // carport: columnas de la altura de inicio (frente) a la final (fondo), vigas y largueros inclinados
+          var c0 = 0.45 + o.hz * T1.k - 0.1, c1 = 0.45 + (o.hz1 || o.hz) * T1.k - 0.1, cpx = Math.max(1, Math.ceil((ow - 0.2) / 4)), cpz = Math.max(1, Math.ceil((od - 0.2) / 4));
+          var hAt = function (zz) { return c0 + (c1 - c0) * (oz + od - zz) / od; }, ang = Math.atan2(c1 - c0, od), len = Math.hypot(od, c1 - c0);
+          for (var kx = 0; kx <= cpx; kx++) {
+            var xx = X0 + ox + 0.1 + kx / cpx * (ow - 0.2);
+            for (var kz = 0; kz <= cpz; kz++) { var zz = oz + 0.1 + kz / cpz * (od - 0.2), hc = hAt(zz); box(mPg, 0.2, hc, 0.2, xx, c.top + hc / 2, ZF - D + zz); }
+            var rf = box(mPg, 0.12, 0.2, len, xx, c.top + (c0 + c1) / 2 - 0.1, cz); if (rf) rf.rotation.x = ang;
+          }
+          for (var kz2 = 0; kz2 <= cpz; kz2++) { var z2 = oz + 0.1 + kz2 / cpz * (od - 0.2); box(mPg, ow, 0.16, 0.14, cx, c.top + hAt(z2) - 0.08, ZF - D + z2); }
+          return;
+        }
         var ph = 0.45 + (o.hz || 2.6) * T1.k - 0.1, nx = Math.max(1, Math.ceil((ow - 0.2) / 4)), nz = Math.max(1, Math.ceil((od - 0.2) / 4));
         for (var ix = 0; ix <= nx; ix++) for (var iz = 0; iz <= nz; iz++) box(mPg, 0.18, ph, 0.18, X0 + ox + 0.1 + ix / nx * (ow - 0.2), c.top + ph / 2, ZF - D + oz + 0.1 + iz / nz * (od - 0.2));
         box(mPg, ow, 0.1, od, cx, c.top + ph + 0.05, cz);
