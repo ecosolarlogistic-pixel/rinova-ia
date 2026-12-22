@@ -360,5 +360,5 @@
     showCurrent(); E.generate('Croquis retirado: los planos vuelven a generarse con el programa del formulario');
   });
   showCurrent();
-  window.RinovaCroquis = { open: handleFiles };
+  window.RinovaCroquis = { open: handleFiles, actualizar: showCurrent };
 })();

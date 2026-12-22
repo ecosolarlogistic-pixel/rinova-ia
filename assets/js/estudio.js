@@ -815,6 +815,7 @@
     refresh: function () { renderAll(); },
     setType: function (t) { if (PR.TIPOS[t]) { delete p.tipoPropio; setType(t); } },
     sync: function () { syncForm(); },
+    guardar: function () { save(); },
     // Ficha técnica: ¿ya se capturaron los datos reales del proyecto? (sin ella no se genera ningún boceto)
     fichaOk: function () { return !!(p.ficha && p.ficha.ok); },
     // Foto de referencia por proyecto

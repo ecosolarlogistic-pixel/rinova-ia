@@ -41,7 +41,8 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261256">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261257">
+<link rel="stylesheet" href="assets/css/boceto.css?v=20261257">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -832,6 +833,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
           <form class="card params" id="params" aria-label="Parámetros del proyecto">
             <h3>Parámetros del proyecto</h3>
             <div class="cq-up">
+              <button type="button" class="btn btn-gold btn-sm bo-abre" data-boceto><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/><path d="M13.500 7l3.500 3.500M14 20h6"/></svg><span>Crear boceto</span></button>
               <label class="btn btn-ink btn-sm" for="upCroquis"><svg><use href="#i-up"/></svg>Subir croquis, planos o fachada</label>
               <input type="file" id="upCroquis" accept="image/*,application/pdf,.pdf,.heic" multiple class="sr">
               <small>Fotos o PDF; puedes subir varios a la vez (planta baja, planta alta, fachada). RINOVAIA lee medidas y espacios y redibuja el juego completo de planos con tu distribución.</small>
@@ -1301,7 +1303,8 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   <form method="dialog" id="fiForm" novalidate>
     <div class="fi-head">
       <small id="fiKicker">Proyecto nuevo · ficha técnica</small>
-      <h3 id="fiTitle">Datos del proyecto antes del primer boceto</h3>
+      <div class="fi-tit"><h3 id="fiTitle">Datos del proyecto antes del primer boceto</h3><button type="button" class="btn btn-gold btn-sm fi-boceto" id="fiBoceto" data-boceto><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/><path d="M13.500 7l3.500 3.500M14 20h6"/></svg><span>Crear boceto</span></button></div>
+      <p class="fi-bo-ok" id="fiBoNota" role="status" hidden></p>
       <ol class="fi-steps" id="fiSteps" aria-label="Pasos">
         <li data-s="0">Proyecto</li><li data-s="1">Ubicación</li><li data-s="2">Terreno y programa</li><li data-s="3">Fachada</li><li data-s="4">Planos</li><li data-s="5">Revisión</li>
       </ol>
@@ -1546,36 +1549,39 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261256"></script>
-<script src="assets/js/proyecto.js?v=20261256"></script>
-<script src="assets/js/planos.js?v=20261256"></script>
-<script src="assets/js/fachada.js?v=20261256"></script>
-<script src="assets/js/svg-multiformato.js?v=20261256"></script>
-<script src="assets/js/exportar-plano.js?v=20261256"></script>
-<script src="assets/js/geoubicacion.js?v=20261256"></script>
-<script src="assets/js/estudio.js?v=20261256"></script>
-<script src="assets/js/visor-pantalla.js?v=20261256"></script>
-<script src="assets/js/modelo-foto.js?v=20261256"></script>
-<script src="assets/js/render3d.js?v=20261256"></script>
-<script src="assets/js/fachada-ui.js?v=20261256"></script>
-<script src="assets/js/fachada-detalle.js?v=20261256"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261256"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261256"></script>
-<script src="assets/js/recorrido.js?v=20261256"></script>
-<script src="assets/js/recorrido-ui.js?v=20261256"></script>
-<script src="assets/js/planta3d.js?v=20261256"></script>
-<script src="assets/js/espacios.js?v=20261256"></script>
-<script src="assets/js/planos-pantalla.js?v=20261256"></script>
-<script src="assets/js/visor-plano.js?v=20261256"></script>
-<script src="assets/js/presentar.js?v=20261256"></script>
-<script src="assets/js/lectura-plano.js?v=20261256"></script>
-<script src="assets/js/croquis.js?v=20261256"></script>
-<script src="assets/js/ficha.js?v=20261256"></script>
-<script src="assets/js/azotea.js?v=20261256"></script>
-<script src="assets/js/plataforma.js?v=20261256"></script>
+<script src="assets/js/facade.js?v=20261257"></script>
+<script src="assets/js/proyecto.js?v=20261257"></script>
+<script src="assets/js/planos.js?v=20261257"></script>
+<script src="assets/js/fachada.js?v=20261257"></script>
+<script src="assets/js/svg-multiformato.js?v=20261257"></script>
+<script src="assets/js/exportar-plano.js?v=20261257"></script>
+<script src="assets/js/geoubicacion.js?v=20261257"></script>
+<script src="assets/js/estudio.js?v=20261257"></script>
+<script src="assets/js/visor-pantalla.js?v=20261257"></script>
+<script src="assets/js/modelo-foto.js?v=20261257"></script>
+<script src="assets/js/render3d.js?v=20261257"></script>
+<script src="assets/js/fachada-ui.js?v=20261257"></script>
+<script src="assets/js/fachada-detalle.js?v=20261257"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261257"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261257"></script>
+<script src="assets/js/recorrido.js?v=20261257"></script>
+<script src="assets/js/recorrido-ui.js?v=20261257"></script>
+<script src="assets/js/planta3d.js?v=20261257"></script>
+<script src="assets/js/espacios.js?v=20261257"></script>
+<script src="assets/js/planos-pantalla.js?v=20261257"></script>
+<script src="assets/js/visor-plano.js?v=20261257"></script>
+<script src="assets/js/presentar.js?v=20261257"></script>
+<script src="assets/js/lectura-plano.js?v=20261257"></script>
+<script src="assets/js/croquis.js?v=20261257"></script>
+<script src="assets/js/boceto-motor.js?v=20261257"></script>
+<script src="assets/js/boceto.js?v=20261257"></script>
+<script src="assets/js/ficha.js?v=20261257"></script>
+<script src="assets/js/boceto-app.js?v=20261257"></script>
+<script src="assets/js/azotea.js?v=20261257"></script>
+<script src="assets/js/plataforma.js?v=20261257"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261256"></script>
-<script src="assets/js/nube.js?v=20261256"></script>
-<script src="pwa.js?v=20261256" defer></script>
+<script src="assets/js/sesion.js?v=20261257"></script>
+<script src="assets/js/nube.js?v=20261257"></script>
+<script src="pwa.js?v=20261257" defer></script>
 </body>
 </html>

@@ -83,7 +83,9 @@
         if (cells[a].g && cells[a].g === cells[b].g && sharedEdge(cells[a], cells[b])) removed.push({ a: cells[a].wk, b: cells[b].wk, auto: true });
       cells.forEach(function (c) { c.m2 = c.w * c.h; c.a = c.base = Math.round(c.m2 * 2) / 2; });
       var doors = (li < sk.levels.length ? src.doors || [] : []).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: (d.w || 0.9) * (d.o === 'v' ? ky : kx), main: !!d.main }; });
-      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, sk: true });
+      // ventanas dibujadas en el boceto (si el origen no las trae, se proponen por espacio)
+      var wins = li < sk.levels.length && Array.isArray(src.wins) && src.wins.length ? src.wins.map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: d.w * (d.o === 'v' ? ky : kx) }; }) : null;
+      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, wins: wins, sk: true });
     }
     return levels;
   }
@@ -610,7 +612,12 @@
     });
     // ventanas en los muros exteriores de los espacios habitables y baños
     o.push('<g stroke="' + TECH + '" stroke-width="1.4">');
-    cells.forEach(function (c) {
+    function ventana(or, c, a, L) { // or: 'h' | 'v' · c: posición del muro · a: inicio (m) · L: largo en unidades de la lámina
+      if (or === 'h') { var wx = X(a), ey = Y(c); o.push('<rect x="' + wx + '" y="' + f(ey - 3) + '" width="' + f(L) + '" height="6" fill="#fff" stroke="none"/><line x1="' + wx + '" y1="' + f(ey - 2) + '" x2="' + f(+wx + L) + '" y2="' + f(ey - 2) + '"/><line x1="' + wx + '" y1="' + f(ey + 2) + '" x2="' + f(+wx + L) + '" y2="' + f(ey + 2) + '"/>'); }
+      else { var ex = X(c), wy = Y(a); o.push('<rect x="' + f(ex - 3) + '" y="' + wy + '" width="6" height="' + f(L) + '" fill="#fff" stroke="none"/><line x1="' + f(ex - 2) + '" y1="' + wy + '" x2="' + f(ex - 2) + '" y2="' + f(+wy + L) + '"/><line x1="' + f(ex + 2) + '" y1="' + wy + '" x2="' + f(ex + 2) + '" y2="' + f(+wy + L) + '"/>'); }
+    }
+    if (lv.wins) lv.wins.forEach(function (w) { ventana(w.o, w.o === 'h' ? w.y : w.x, w.o === 'h' ? w.x : w.y, w.w * s); });
+    else cells.forEach(function (c) {
       var hab = /soc|rec|ofi|depto|com/.test(c.k) || (c.k === 'serv' && /Cocina/.test(c.n)), small = c.k === 'bano';
       if (!hab && !small) return;
       var k = small ? 0.3 : 0.6, ed = [];
@@ -619,8 +626,7 @@
       ed.forEach(function (q) {
         var a = q[2] + q[3] * (1 - k) / 2, L = q[3] * k * s;
         if (main && q[0] === main.o && Math.abs(q[1] - (main.o === 'h' ? main.y : main.x)) < 0.05) return;
-        if (q[0] === 'h') { var wx = X(a), ey = Y(q[1]); o.push('<rect x="' + wx + '" y="' + f(ey - 3) + '" width="' + f(L) + '" height="6" fill="#fff" stroke="none"/><line x1="' + wx + '" y1="' + f(ey - 2) + '" x2="' + f(+wx + L) + '" y2="' + f(ey - 2) + '"/><line x1="' + wx + '" y1="' + f(ey + 2) + '" x2="' + f(+wx + L) + '" y2="' + f(ey + 2) + '"/>'); }
-        else { var ex = X(q[1]), wy = Y(a); o.push('<rect x="' + f(ex - 3) + '" y="' + wy + '" width="6" height="' + f(L) + '" fill="#fff" stroke="none"/><line x1="' + f(ex - 2) + '" y1="' + wy + '" x2="' + f(ex - 2) + '" y2="' + f(+wy + L) + '"/><line x1="' + f(ex + 2) + '" y1="' + wy + '" x2="' + f(ex + 2) + '" y2="' + f(+wy + L) + '"/>'); }
+        ventana(q[0], q[1], a, L);
       });
     });
     o.push('</g>');
