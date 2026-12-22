@@ -166,7 +166,7 @@
       // proyectos anteriores no traen espacios ni jardín: que no hereden los del proyecto abierto antes
       d.rooms = d.rooms || {}; d.extra = d.extra || []; d.garden = d.garden || []; d.walls = d.walls || { m: [], x: [] };
       // ni la fachada leída de una foto, ni la foto, ni el croquis del proyecto abierto antes
-      ['fd', 'refFoto', 'sk', 'geo', 'ficha', 'tipoPropio', 'pbEstac', 'pbAccP', 'pbAccV'].forEach(function (k) { if (!(k in d)) d[k] = undefined; });
+      ['fd', 'refFoto', 'sk', 'boceto', 'geo', 'ficha', 'tipoPropio', 'pbEstac', 'pbAccP', 'pbAccV'].forEach(function (k) { if (!(k in d)) d[k] = undefined; });
       E.apply(d); if (E.fotosDelProyecto) E.fotosDelProyecto(); E.refresh(); E.showView('studio');
       setCode(r.data); markClean(); toast('Abriste ' + r.data.name);
     });

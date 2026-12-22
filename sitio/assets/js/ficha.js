@@ -86,7 +86,7 @@
   }
   function plUI() {
     var prev = planosPrevios(), no = $('#fiNoPl').checked;
-    $('#fiPlList').innerHTML = plFiles.length ? plFiles.map(function (f, i) { return '<li>' + (i + 1) + '. ' + esc(f.name) + '</li>'; }).join('') : prev ? '<li>Planos ya leídos en el proyecto: ' + prev + (prev === 1 ? ' nivel' : ' niveles') + '</li>' : '';
+    $('#fiPlList').innerHTML = plFiles.length ? plFiles.map(function (f, i) { return '<li>' + (i + 1) + '. ' + esc(f.name) + '</li>'; }).join('') : prev ? '<li>' + (p().sk.by === 'Boceto CAD' ? 'Tu boceto CAD: ' : 'Planos ya leídos en el proyecto: ') + prev + (prev === 1 ? ' nivel' : ' niveles') + '</li>' : '';
     $('#fiPlDrop').style.opacity = no ? 0.5 : '';
   }
   /* ---------- Sin planos: medidas del terreno ---------- */
@@ -184,7 +184,7 @@
   }
   function open() {
     var q = p(), F = q.ficha || {};
-    facFile = null; plFiles = [];
+    facFile = null; plFiles = []; $('#fiBoNota').hidden = true;
     $('#fiKicker').textContent = q.ficha && q.ficha.ok ? 'Ficha técnica · editar' : /^proyecto nuevo/i.test(q.name || '') ? 'Proyecto nuevo · ficha técnica' : 'Proyecto existente · completa la ficha técnica';
     $('#fiName').value = /^proyecto nuevo$/i.test(q.name || '') ? '' : q.name || '';
     $('#fiType').innerHTML = PR.tipoOptions(true); $('#fiTypeNew').hidden = true;
@@ -258,7 +258,7 @@
     if ($('#pState').value !== $('#fiState').value) setField('#pState', $('#fiState').value, 'change');
     setField('#pCity', $('#fiCity').value, 'change');
     setField('#pFront', num($('#fiFront').value)); setField('#pDepth', num($('#fiDepth').value)); setField('#pFloors', num($('#fiFloors').value));
-    [['#pBeds', '#fiBeds'], ['#pBaths', '#fiBaths'], ['#pHalf', '#fiHalf'], ['#pParking', '#fiParking'], ['#pUnits', '#fiUnits']].forEach(function (k) { if (!$(k[1]).closest('[hidden]')) setField(k[0], num($(k[1]).value)); });
+    [['#pBeds', '#fiBeds'], ['#pBaths', '#fiBaths'], ['#pHalf', '#fiHalf'], ['#pParking', '#fiParking'], ['#pUnits', '#fiUnits']].forEach(function (k) { if (!$(k[1]).closest('[hidden]:not(.fi-step)')) setField(k[0], num($(k[1]).value)); });
     if (PR.pbEstacTipo(baseType())) {
       setField('#pPbAccV', $('#fiPbAccV').value, 'change'); setField('#pPbAccP', $('#fiPbAccP').value, 'change');
       var pc = $('#pPbEstac'); pc.checked = $('#fiPbSi').checked; pc.dispatchEvent(new Event('change', { bubbles: true }));
@@ -293,5 +293,12 @@
   gate();
   // Al abrir: un proyecto sin ficha (nuevo o guardado antes de este cambio) pide sus datos antes de cualquier boceto
   if (!E.fichaOk() && !/#(proyectos|presentar)$/.test(location.hash)) setTimeout(function () { if (!E.fichaOk() && !opened) open(); }, 700);
-  window.RinovaFicha = { open: open, gate: gate };
+  // El boceto CAD ya trae la distribución: llena medidas y programa, y el paso «Planos» queda resuelto
+  function desdeBoceto(v, nota) {
+    [['#fiFront', 'front'], ['#fiDepth', 'depth'], ['#fiFloors', 'floors'], ['#fiBeds', 'beds'], ['#fiBaths', 'baths'], ['#fiHalf', 'halfBaths'], ['#fiParking', 'parking']].forEach(function (k) { if (v[k[1]] != null) $(k[0]).value = v[k[1]]; });
+    $('#fiNoPl').checked = false; plFiles = []; $('#fiPl').value = '';
+    progUI(); plUI(); terrPrefill(); show(step);
+    var ok = $('#fiBoNota'); ok.hidden = false; ok.textContent = 'Tu boceto quedó como plano del proyecto. Completa la ficha para generar todo.' + (nota || '');
+  }
+  window.RinovaFicha = { open: open, gate: gate, desdeBoceto: desdeBoceto };
 })();
