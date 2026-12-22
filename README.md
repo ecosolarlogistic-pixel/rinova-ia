@@ -40,6 +40,9 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/planta3d.js         vista Plantas 3D: render de cada nivel como maqueta sin techo (motor del recorrido en modo maqueta), con imagen por planta
   assets/js/planos-pantalla.js    pantalla completa de Planos: botón flotante y menú desplegable para cambiar de función y de planta sin salir
   assets/js/ficha.js              ficha técnica obligatoria (ubicación, suelo, terreno, alturas, programa, fachada y planos; sin planos pide las medidas del terreno) antes del primer boceto
+  assets/js/boceto-motor.js       Boceto CAD: geometría (muros unidos, espacios y áreas, recorte, desfase), lámina a escala, PDF vectorial y paso a planos
+  assets/js/boceto.js             Boceto CAD: ventana «Crear boceto» con herramientas, capas, niveles, bloques y línea de comandos
+  assets/js/boceto-app.js         conexión del boceto con la ficha, los planos y la cuenta (p.boceto → p.sk)
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
   assets/js/xlsx-lite.js          generador de Excel (.xlsx) sin dependencias
   assets/js/plataforma.js         Obra, archivos de planos y RINOVAIA AI
