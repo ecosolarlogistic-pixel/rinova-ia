@@ -32,7 +32,7 @@ const N=+process.argv[2],DE=+(process.argv[3]||0),A=+(process.argv[4]||1e9),PASO
       k++;
     }
     await p.clock.runFor(1000/FPS);
-    if(f%PASO===0&&t>=DE&&t<=A){const n=String(f).padStart(5,'0');await p.screenshot({path:`${dir}/${n}.jpg`,type:'jpeg',quality:93});ult=n}
+    if(f%PASO===0&&t>=DE&&t<=A){const n=String(f).padStart(5,'0');await p.screenshot({path:`${dir}/${n}.jpg`,type:'jpeg',quality:93});ult=n}else await new Promise(r=>setTimeout(r,120)); // en ensayo, da tiempo real a que cargue el 3D
     mapa.push([+cur[0].toFixed(1),+cur[1].toFixed(1)]);
   }
   if(S.verifica)await S.verifica(h);

@@ -5,11 +5,11 @@
 (function () {
   'use strict';
   var DIR = 'assets/capacitacion/', V = '?v=1';
-  var TEMAS = [/*TEMAS*/['La casa que vamos a construir', 0]/*FIN*/];
+  var TEMAS = [/*TEMAS*/['La casa que vamos a construir', 0], ['Conoce la ventana', 29.5], ['Muros de la planta baja', 56.7], ['Puertas y ventanas', 90.1], ['Muebles y piezas a tu medida', 115.9], ['Capas propias y muro de color', 152.1], ['Planta alta', 175.5], ['Interiores premium', 206.4], ['Espacios, áreas y cotas', 239.5], ['Azotea, paneles y baterías', 264.3], ['Instalaciones por especialidad', 295.2], ['Lámina y exportar', 318.5], ['Del boceto a los planos', 344.3], ['Fachada, 3D y recorrido', 371.7], ['Guarda y presenta', 400.2]/*FIN*/];
   var dlg = null, vid, foco = null;
   function hora(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function arma() {
-    var chico = Math.min(screen.width, screen.height) * (window.devicePixelRatio || 1) < 1000 || (navigator.connection && navigator.connection.saveData);
+    var chico = Math.min(screen.width, screen.height) < 700 || (navigator.connection && navigator.connection.saveData);
     dlg = document.createElement('dialog'); dlg.className = 'bv'; dlg.setAttribute('aria-labelledby', 'bvT');
     dlg.innerHTML = '<div class="bv-hd"><div><small>Video capacitación</small><h3 id="bvT">Construye una casa completa con Crear boceto</h3></div><button type="button" class="bv-x" id="bvX" aria-label="Cerrar el video">Cerrar ×</button></div>' +
       '<div class="bv-cu"><div class="bv-vi"><video id="bvV" controls playsinline preload="metadata" poster="' + DIR + 'boceto.jpg' + V + '" src="' + DIR + (chico ? 'boceto-720.mp4' : 'boceto-1080.mp4') + V + '"><track kind="captions" srclang="es" label="Español" src="' + DIR + 'boceto.vtt' + V + '" default></video><p class="bv-er" id="bvE" role="alert" hidden>No se pudo cargar el video. Revisa tu conexión y vuelve a abrirlo.</p></div>' +
