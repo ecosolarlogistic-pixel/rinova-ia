@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.rinovaia.com/</loc><lastmod>2026-11-18</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://www.rinovaia.com/instalar.html</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.rinovaia.com/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://www.rinovaia.com/planos-arquitectonicos.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://www.rinovaia.com/presupuesto-de-obra.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://www.rinovaia.com/control-de-obra.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://www.rinovaia.com/glosario-construccion.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://www.rinovaia.com/instalar.html</loc><lastmod>2026-11-22</lastmod></url>
 </urlset>
