@@ -729,6 +729,21 @@
   }
   // Medidas de la azotea: las reales del plano de azotea (si se capturaron) o la huella del proyecto
   function roofDims(p, W, D) { var rf = roofOpts(p.energy && p.energy.roof); return rf && rf.W && rf.D ? { W: rf.W, D: rf.D, real: true } : { W: W, D: D, real: false }; }
+  // Patios interiores abiertos al cielo: un «Patio» de la planta baja rodeado por la casa y repetido en todos los niveles de arriba.
+  // En metros del edificio (x a lo ancho del frente, y desde el fondo). La losa de azotea, los paneles y el área construida los respetan.
+  function patios(p, W, D) {
+    var sk = p.sk; if (!sk || !sk.levels || !sk.levels.length || !(sk.W > 0) || !(sk.D > 0)) return [];
+    var kx = W / sk.W, ky = D / sk.D, es = function (q) { return q.k === 'ext' && /patio/i.test(q.n || '') && !/servicio/i.test(q.n); }, LV = sk.levels.slice(0, Math.max(1, p.floors | 0));
+    return (LV[0].rooms || []).filter(function (q) {
+      if (!es(q) || q.x < 0.3 || q.y < 0.3 || q.x + q.w > sk.W - 0.3 || q.y + q.h > sk.D - 0.3) return false;
+      var cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+      return LV.every(function (l) { return (l.rooms || []).some(function (z) { return es(z) && cx > z.x && cx < z.x + z.w && cy > z.y && cy < z.y + z.h; }); });
+    }).map(function (q) { return { x: q.x * kx, y: q.y * ky, w: q.w * kx, h: q.h * ky, n: q.n }; });
+  }
+  // Fondo libre para la pérgola de la azotea: del frente hacia atrás, sin invadir el patio
+  function pergolaFondo(p, W, D, x0, x1) {
+    return patios(p, W, D).reduce(function (m, q) { return q.x < x1 && q.x + q.w > x0 ? Math.min(m, Math.max(2, D - 0.6 - q.y - q.h)) : m; }, D * 0.55);
+  }
   function polyArea(z) { if (!z.poly) return (z.x1 - z.x0) * (z.y1 - z.y0); var a = 0, P = z.poly; for (var i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j].x + P[i].x) * (P[j].y - P[i].y); return Math.abs(a / 2); }
   // Zonas útiles y obstáculos de la azotea en metros (coordenadas de la azotea); null = toda la azotea
   function roofZones(p, W, D) {
@@ -779,8 +794,9 @@
   function pvLayoutRoof(p, W, D, n) {
     var cb = carportBlock(p, W, D, n); if (cb) return cb.list;
     var d = roofDims(p, W, D), rf = roofOpts(p.energy && p.energy.roof), rack = rf ? rf.rack : 'normal';
-    var av = !d.real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - D * 0.55, y1: D } : null;
-    var rz = roofZones(p, W, D), blocks = (rz ? rz.no.concat(rz.top) : []).concat(av ? [av] : []), out = [];
+    var av = !d.real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - pergolaFondo(p, W, D, W * 0.08, W * 0.6), y1: D } : null;
+    var pt = d.real ? [] : patios(p, W, D).map(function (q) { return { x0: q.x - 0.2, y0: q.y - 0.2, x1: q.x + q.w + 0.2, y1: q.y + q.h + 0.2 }; });
+    var rz = roofZones(p, W, D), blocks = (rz ? rz.no.concat(rz.top) : []).concat(av ? [av] : [], pt), out = [];
     if (rz && rz.ok.length) rz.ok.forEach(function (z) {
       // los módulos de una zona no se enciman con los de las zonas anteriores
       var placed = out.map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }; });
@@ -902,7 +918,7 @@
   window.RinovaProyecto = {
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
-    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, carportBlock: carportBlock, carportArea: carportArea, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
+    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, patios: patios, pergolaFondo: pergolaFondo, carportBlock: carportBlock, carportArea: carportArea, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, pbEstac: pbEstac, pbEstacTipo: pbEstacTipo, LADOS: LADOS, deptoArea: deptoArea, minFor: minFor
   };
 })();

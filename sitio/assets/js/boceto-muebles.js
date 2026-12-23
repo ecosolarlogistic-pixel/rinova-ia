@@ -179,6 +179,12 @@
     pecera: { n: 'Pecera', w: 1.2, d: 0.45, m: 1, s: 'acuario', f: [caja(1.2, 0.45), mete(1.2, 0.45, 0.04), ['l', -0.35, 0.02, -0.15, -0.06, 0.02, 0.02, -0.15, 0.1, -0.35, 0.02]] },
     camaperro: { n: 'Cama de mascota', w: 0.8, d: 0.6, s: 'perro gato', f: [caja(0.8, 0.6), mete(0.8, 0.6, 0.1)] }
   });
+  add('Solar', {
+    bateria: { n: 'Batería de litio', w: 0.65, d: 0.25, m: 1, l: 'FV-SOLAR', s: 'almacenamiento respaldo energia solar', f: [caja(0.65, 0.25), ['l', -0.22, 0, -0.1, 0], ['l', -0.16, -0.06, -0.16, 0.06], ['l', 0.1, 0, 0.22, 0]], v: [['5 kWh', 0.65, 0.2], ['10 kWh', 0.65, 0.25], ['15 kWh', 0.8, 0.3]] },
+    gabbat: { n: 'Gabinete de baterías', w: 0.8, d: 0.6, m: 1, l: 'FV-SOLAR', s: 'rack banco almacenamiento respaldo bateria', f: [caja(0.8, 0.6), mete(0.8, 0.6, 0.06), ['l', -0.34, -0.08, 0.34, -0.08], ['l', -0.34, 0.08, 0.34, 0.08]] },
+    cargadorev: { n: 'Cargador para auto eléctrico', w: 0.35, d: 0.2, m: 1, l: 'FV-SOLAR', s: 'wallbox ev electrolinera cochera', f: [caja(0.35, 0.2), ['l', 0.03, -0.07, -0.05, 0.01, 0.04, 0.01, -0.03, 0.08]] },
+    protecciones: { n: 'Tablero de protecciones CD/CA', w: 0.5, d: 0.2, m: 1, l: 'FV-SOLAR', s: 'desconectador fusibles supresor solar', f: [caja(0.5, 0.2), ['l', -0.25, 0.1, 0.25, -0.1], ['l', -0.25, -0.1, 0.25, 0.1]] }
+  });
   // Piezas que ya existían y también van contra el muro
   'cama camai closet escritorio sofa sillon wc lavabo regadera tina tarja estufa refri lavadora exhibidor'.split(' ').forEach(function (k) { if (M.BLOQUES[k]) M.BLOQUES[k].m = 1; });
   M.BLOQUES.mesa.g = 'Comedor'; M.BLOQUES.sofa.g = M.BLOQUES.sillon.g = 'Sala'; M.BLOQUES.lavadora.g = 'Lavado'; M.BLOQUES.escritorio.g = 'Oficina'; M.BLOQUES.auto.g = M.BLOQUES.arbol.g = 'Exterior';

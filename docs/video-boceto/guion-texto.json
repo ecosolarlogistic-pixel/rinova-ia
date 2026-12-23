@@ -1,0 +1,62 @@
+[
+ [
+  "La casa que vamos a construir",
+  "Bienvenido a la capacitación de Crear boceto. Vamos a construir, paso a paso, la Casa estilo Mexicana: dos plantas alrededor de un patio central, cuatro recámaras, tres baños y medio, cochera para dos autos, y azotea con paneles y baterías. El diseño toma como referencia a tres maestros mexicanos: el color y el agua de Luis Barragán, el patio y la celosía de Pedro Ramírez Vázquez, y el concreto y la pérgola de Teodoro González de León."
+ ],
+ [
+  "Conoce la ventana",
+  "Crea tu proyecto, escribe el nombre y presiona Crear boceto. A la izquierda están las herramientas: dibujar, construir, anotar y editar. Arriba, el nivel, la escala, y los botones para exportar y guardar. A la derecha, las capas, como en AutoCAD: muros, instalaciones, red y solar, cada una con su color. Abajo está la línea de comandos: ahí escribes medidas exactas."
+ ],
+ [
+  "Muros de la planta baja",
+  "Empieza por el contorno. Elige Cuarto, escribe la esquina, cero coma cero, y luego las medidas: diez coma diecisiete. Listo: diez metros de frente por diecisiete de fondo. Ahora las divisiones. Elige Muro, cambia el espesor a doce centímetros y marca cada punto. Así separas la cochera, el vestíbulo, la escalera, la recámara de visitas, y la cocina. Y al centro, el corazón de la casa: el patio central, con la sala, el comedor y la recámara a su alrededor."
+ ],
+ [
+  "Puertas y ventanas",
+  "Con Puerta defines el ancho y el tipo. Para la cochera elige Portón, de cinco metros, y señala el muro. La entrada es abatible, de un metro con diez. Con Vano sin puerta unes la sala con la cocina, y una Corrediza abre la casa al patio. Con Ventana eliges el ancho y tocas el muro. Así, cada espacio tiene su propia luz."
+ ],
+ [
+  "Muebles y piezas a tu medida",
+  "Abre Muebles. Hay más de ciento sesenta piezas en medidas reales. Escribe comedor, elige el de ocho lugares y colócalo. Las piezas de muro se pegan solas a la pared. Para la cochera busca auto, pide dos en fila, y da un clic. ¿No está el mueble que buscas? Presiona Mueble a mi medida. Aquí creamos el espejo de agua del patio, con su árbol, como homenaje a Barragán. Repite con cada cuarto, y la planta baja queda amueblada."
+ ],
+ [
+  "Capas propias y muro de color",
+  "También puedes crear tus capas. Presiona Nueva capa, llámala Muros de color, y elige un rosa mexicano. Dibuja un muro libre que abraza la alberca, y en Propiedades pásalo a tu nueva capa. Agrega camastros y árboles para completar el jardín. Cada capa se puede apagar o bloquear, y al exportar llega con su nombre a AutoCAD."
+ ],
+ [
+  "Planta alta",
+  "Para subir de piso, presiona el signo de más, junto a Nivel, y escribe Planta alta. Los muros de abajo quedan tenues, como guía, para que la escalera y el patio coincidan. Traza el contorno y las divisiones: recámara principal con vestidor y baño, dos recámaras más, un baño compartido, estancia familiar, estudio y terraza. Coloca puertas y ventanas igual que antes. El patio sigue abierto, a doble altura."
+ ],
+ [
+  "Interiores premium",
+  "Ahora los interiores. Cama king con burós, lavabo doble, tina exenta, y regadera con cancel: una suite completa. En la recámara tres, pide dos camas en fila con su separación. En la terraza creamos una Celosía a la medida, inspirada en el patio del Museo de Antropología. Y si una pieza no quedó como querías, tócala: en Propiedades cambias sus medidas, la giras o la volteas."
+ ],
+ [
+  "Espacios, áreas y cotas",
+  "Dale nombre a cada lugar. Con Espacio escribes Recámara principal, tocas dentro del cuarto, y aparece su área exacta. En Propiedades tienes la lista completa, con los metros cuadrados de cada espacio. Después presiona Acotar todos los muros, y las cotas se colocan solas, a ejes. Y con Medir revisas cualquier distancia sin dibujar nada."
+ ],
+ [
+  "Azotea, paneles y baterías",
+  "Agrega un nivel más y llámalo Azotea. El pretil es otro contorno, y dentro van el cubo de escalera y el cuarto de energía. Busca panel, pide ocho en fila, y coloca dos hileras: dieciséis paneles de quinientos cincuenta watts, casi nueve kilowatts. En el cuarto de energía van dos gabinetes de baterías, el inversor y las protecciones. Y con una pérgola, como las de González de León, la azotea también se vive."
+ ],
+ [
+  "Instalaciones por especialidad",
+  "Cada especialista trabaja en su propia capa. En Eléctrica colocas las luminarias, los contactos y el centro de carga. En Hidrosanitaria, tomas de agua y coladeras. En la capa de IT, los puntos de WiFi y las cámaras. Y en la cochera, el cargador para el auto eléctrico. Apaga las capas que no necesites, y entrega a cada equipo solo lo suyo."
+ ],
+ [
+  "Lámina y exportar",
+  "Cuando el dibujo está listo, presiona Lámina y exportar. Elige la hoja y la escala; si el dibujo no cabe, Rinovaia te dice cuál usar. Llena los datos del cuadro: proyecto, plano, cliente, y quién dibujó. Y descarga: PDF a escala para imprimir, DXF para AutoCAD, o una imagen para compartir. El PDF incluye todos los niveles."
+ ],
+ [
+  "Del boceto a los planos",
+  "Ahora presiona Usar en los planos. La ficha técnica se llena sola: dos niveles, cuatro recámaras, tres baños, un medio baño, y dos lugares de estacionamiento. Elige acabados Premium, confirma las medidas del terreno, y avanza hasta Generar primer boceto. En segundos tienes estructura, instalaciones, planos y presupuesto, con tus paneles y baterías incluidos."
+ ],
+ [
+  "Fachada, 3D y recorrido",
+  "Falta darle carácter. En Mejorar fachada elige Contemporáneo, concreto aparente, y un acento en cantera rosa, con celosía, pérgola y jardineras. Render 3D te deja girar la casa, de día, al atardecer o de noche. En Plantas 3D ves cada piso por dentro. Y con Recorrido virtual caminas por la sala, la cocina y las recámaras."
+ ],
+ [
+  "Guarda y presenta",
+  "Para terminar, presiona Guardar, y Presentar para mostrarlo a tu cliente. Dibujaste una residencia completa, con medidas reales, muebles, energía solar y planos para tu equipo. Recuerda que un perito o director responsable de obra debe revisar y firmar antes de construir. Este video está siempre en el botón Video capacitación, dentro de Crear boceto. Ahora te toca a ti."
+ ]
+]

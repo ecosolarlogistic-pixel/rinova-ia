@@ -790,6 +790,10 @@
     var areaW = VW - 470, areaH = VH - TB - 150, s = Math.min(areaW / RW, areaH / RD), W = RW * s, D = RD * s, x0 = 90 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
     o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" fill="#F4F5F7" stroke="' + INK + '" stroke-width="4"/>');
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
+    (real || !PR.patios ? [] : PR.patios(p, r.W, r.D)).forEach(function (q) { // vacío del patio
+      var a = x0 + q.x * s, b = y0 + q.y * s, w = q.w * s, h = q.h * s;
+      o.push('<rect x="' + f(a) + '" y="' + f(b) + '" width="' + f(w) + '" height="' + f(h) + '" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M' + f(a) + ' ' + f(b) + 'l' + f(w) + ' ' + f(h) + 'M' + f(a + w) + ' ' + f(b) + 'l' + f(-w) + ' ' + f(h) + '" stroke="' + MUTED + '" stroke-dasharray="8 5"/>' + T(a + w / 2, b + h / 2, q.n.toUpperCase() + ' · VACÍO', { fs: 13, b: 1 }));
+    });
     // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
     var azLbl = [], rf = p.energy && p.energy.roof, pic = rf && rf.id && window.RinovaAzotea ? window.RinovaAzotea.img(p) : null, rz = PR.roofZones ? PR.roofZones(p, r.W, r.D) : null;
     if (pic && pic.rect) o.push('<image href="' + pic.rect + '" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" preserveAspectRatio="none" opacity=".4"/>');

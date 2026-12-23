@@ -221,6 +221,7 @@
         C: { n: 'Cancelería como tu fachada', c: R.cancel }, base: fx.opts.basamento ? MATERIALES.piedra : null,
         ref: R, porch: null, doorC: R.puerta, slabC: G.slabC, slats: G.slats, panels: G.panels, sal: G.sal, alero: G.alero, steps: G.steps, mods: R.modulos,
         pv: r.energy && r.energy.layout && r.energy.layout.length ? r.energy.layout : null, pvObst: r.energy && r.energy.obst && r.energy.obst.length ? r.energy.obst : null, evs: r.energy ? r.energy.chargers || 0 : 0,
+        patios: global.RinovaProyecto && global.RinovaProyecto.patios ? global.RinovaProyecto.patios(p, r.W, r.D) : [],
         yard: global.RinovaProyecto && global.RinovaProyecto.siteYard ? global.RinovaProyecto.siteYard(p, r) : null,
         lot: lotOf(p, r, D)
       };
@@ -274,6 +275,7 @@
       M: M, A: A, C: { n: 'Cancelería como tu fachada', c: R.cancel }, base: fx.opts.basamento ? MATERIALES.piedra : null,
       ref: R, porch: porch, doorC: R.puerta, slabC: shade(R.muro, -6),
       pv: r.energy && r.energy.layout && r.energy.layout.length ? r.energy.layout : null, pvObst: r.energy && r.energy.obst && r.energy.obst.length ? r.energy.obst : null, evs: r.energy ? r.energy.chargers || 0 : 0,
+      patios: global.RinovaProyecto && global.RinovaProyecto.patios ? global.RinovaProyecto.patios(p, r.W, r.D) : [],
       yard: global.RinovaProyecto && global.RinovaProyecto.siteYard ? global.RinovaProyecto.siteYard(p, r) : null,
       lot: lotOf(p, r, D)
     };
@@ -362,6 +364,7 @@
       ops: ops, accent: accent, cant: cant, celosia: celosia, volado: volado, pergola: pergola,
       M: MATERIALES[fx.material], A: MATERIALES[fx.acento], C: CANCEL[fx.cancel], base: fx.opts.basamento ? MATERIALES.piedra : null,
       pv: r.energy && r.energy.layout && r.energy.layout.length ? r.energy.layout : null, pvObst: r.energy && r.energy.obst && r.energy.obst.length ? r.energy.obst : null, evs: r.energy ? r.energy.chargers || 0 : 0,
+      patios: global.RinovaProyecto && global.RinovaProyecto.patios ? global.RinovaProyecto.patios(p, r.W, r.D) : [],
       yard: global.RinovaProyecto && global.RinovaProyecto.siteYard ? global.RinovaProyecto.siteYard(p, r) : null,
       lot: { W: p.front, D: p.depth, setback: (function () { var y = global.RinovaProyecto && global.RinovaProyecto.siteYard && global.RinovaProyecto.siteYard(p, r); return y ? Math.max(1, y.front) : Math.max(1.5, (p.depth - D) * 0.7); })() }
     };
