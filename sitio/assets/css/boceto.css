@@ -19,7 +19,7 @@ dialog.bo{--b0:#0B0F17;--b1:#111722;--b2:#182031;--ln:#263045;--tx:#E8EBF1;--mu:
 .bo-ib:hover{border-color:var(--or)}
 .bo-ib svg{width:18px;height:18px}
 .bo-f{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mu);min-width:0}
-.bo-f input,.bo-f select,.bo-cl input{min-height:36px;min-width:0;padding:5px 9px;border-radius:9px;border:1px solid var(--ln);background:var(--b2);color:var(--tx);font-size:13px}
+.bo-f input,.bo-f select,.bo-cl input,.bo-mb input,.bo-mb select{min-height:36px;min-width:0;padding:5px 9px;border-radius:9px;border:1px solid var(--ln);background:var(--b2);color:var(--tx);font-size:13px}
 .bo-f input[type=number]{width:78px}
 .bo select option{background:var(--b1);color:var(--tx)}
 .bo input:focus,.bo select:focus{border-color:var(--or);outline:none}
@@ -122,6 +122,10 @@ dialog.bo{--b0:#0B0F17;--b1:#111722;--b2:#182031;--ln:#263045;--tx:#E8EBF1;--mu:
 .bo-bl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .bo-bl button{display:grid;justify-items:center;gap:4px;padding:7px 3px;border-radius:10px;border:1px solid var(--ln);background:var(--b0);min-width:0}
 .bo-bl button:hover,.bo-bl button[aria-pressed=true]{border-color:var(--or)}
+.bo-bl small{font-size:10px;color:var(--mu);font-variant-numeric:tabular-nums}
+.bo-mb{display:grid;gap:8px;position:sticky;top:-12px;z-index:1;margin:-12px -12px 0;padding:12px;background:var(--b1);border-bottom:1px solid var(--ln)}.bo-mb input,.bo-mb select{width:100%;min-width:0;height:38px}
+.bo-ml{display:grid;gap:12px}.bo-mio{position:relative;display:grid}.bo-mx{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0!important;border-color:transparent!important;background:var(--b2)!important;color:var(--mu)}
+.bo-mn{color:#fff;font-size:13.5px;white-space:nowrap}.bo-op input[type=number]{width:78px}.bo-op .bo-b[aria-pressed=true]{border-color:var(--or);color:var(--or)}
 .bo-bl svg{width:54px;height:54px}.bo-bl span{font-size:10.5px;line-height:1.2;color:var(--mu)}
 /* Lámina */
 .bo-lam{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--b0)}
@@ -161,6 +165,7 @@ dialog.bo{--b0:#0B0F17;--b1:#111722;--b2:#182031;--ln:#263045;--tx:#E8EBF1;--mu:
   .bo-pn.ab{transform:none;visibility:visible}
   .bo-pc{display:grid!important;margin:2px 6px}
   .bo-cp li{grid-template-columns:32px 32px minmax(0,1fr) auto 42px 42px}.bo-cp .bo-ib{width:42px;height:42px}.bo-cp input[type=color]{width:30px;height:30px}.bo-cn{font-size:16px!important;height:40px}
+  .bo-mb input,.bo-mb select{height:44px;font-size:16px}.bo-mx{width:34px;height:34px}
   .bo-bl{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
   .bo-lg{display:block;overflow-y:auto}.bo-lp{padding:12px;height:auto}.bo-lp svg{height:auto}.bo-lf{border-left:0;overflow:visible}
 }

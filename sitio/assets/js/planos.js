@@ -85,7 +85,9 @@
       var doors = (li < sk.levels.length ? src.doors || [] : []).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: (d.w || 0.9) * (d.o === 'v' ? ky : kx), main: !!d.main }; });
       // ventanas dibujadas en el boceto (si el origen no las trae, se proponen por espacio)
       var wins = li < sk.levels.length && Array.isArray(src.wins) && src.wins.length ? src.wins.map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: d.w * (d.o === 'v' ? ky : kx) }; }) : null;
-      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, wins: wins, sk: true });
+      // muebles dibujados en el boceto: conservan su medida real
+      var mob = li < sk.levels.length && Array.isArray(src.mob) && src.mob.length ? src.mob.map(function (q) { return Object.assign({}, q, { x: q.x * kx, y: q.y * ky }); }) : null;
+      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, wins: wins, mob: mob, sk: true });
     }
     return levels;
   }
@@ -381,8 +383,10 @@
       if (c.sub) c.sub.forEach(function (u) { if (u.id) o.push('<rect data-rid="' + esc(u.id) + '" x="' + X(u.x) + '" y="' + Y(u.y) + '" width="' + f(u.w * s) + '" height="' + f(u.h * s) + '" fill="transparent"/>'); });
     });
     o.push('</g>');
-    // Mobiliario
-    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + furniture(lv.cells, X, Y, s, p, r) + '</g>');
+    // Mobiliario: los espacios que la persona amuebló en su boceto llevan sus piezas; los demás, la propuesta automática
+    var propio = lv.mob && window.BocetoMotor;
+    function conMueble(c) { return lv.cells.some(function (o) { return (o === c || (c.g && o.g === c.g)) && lv.mob.some(function (q) { return q.x > o.x && q.x < o.x + o.w && q.y > o.y && q.y < o.y + o.h; }); }); }
+    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + (propio ? furniture(lv.cells.filter(function (c) { return !conMueble(c); }), X, Y, s, p, r) + window.BocetoMotor.mobiliarioSvg(lv.mob, s, +X(0), +Y(0)) : furniture(lv.cells, X, Y, s, p, r)) + '</g>');
     // Muros interiores
     o.push('<g fill="none" stroke="' + (faint ? '#9AA3B2' : INK) + '" stroke-linecap="square" data-cad-layer="A-MUROS">');
     var segs = wallSegments(lv), offs = segs.filter(function (e) { return e.off; });

@@ -71,6 +71,14 @@
     caja: { n: 'Mostrador / caja', g: 'Comercial', w: 1.8, d: 0.7, l: 'MK-COMERCIAL', f: [['r', -0.9, -0.35, 1.8, 0.7], ['r', 0.35, -0.22, 0.4, 0.36]] }
   };
 
+  // Pieza de un bloque dibujado. Las propias (k:'propio') y las que no están en el catálogo se dibujan con su nombre y sus medidas
+  function pieza(e) {
+    if (BLOQUES[e.k]) return BLOQUES[e.k];
+    var w = e.w, d = e.d, n = e.n || 'Mueble', x = w / 2, y = d / 2, b = Math.min(0.6, w * 0.45, d * 0.45), h = Math.min(0.18, d * (e.f === 'l' ? 0.2 : 0.4), w * 0.85 / (Math.max(3, n.length) * 0.8));
+    return { n: n, g: 'Mis muebles', w: w, d: d, m: 1, f: [e.f === 'c' ? ['e'] : e.f === 'l' ? ['l', -x, -y, x, -y, x, -y + b, -x + b, -y + b, -x + b, y, -x, y, -x, -y] : ['r', -x, -y, w, d], ['t', n, 0, e.f === 'l' ? -y + b / 2 : 0, e.f === 'l' ? Math.min(h, b * 0.5) : h]] };
+  }
+  function formaPropia(f) { return f === 'c' || f === 'l' ? f : 'r'; }
+
   /* ---------- Utilidades ---------- */
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
@@ -92,15 +100,17 @@
     if (!o.capas.length) o.capas = b.capas.length ? b.capas : nuevo().capas;
     if (!Array.isArray(o.niveles) || !o.niveles.length) o.niveles = ['Planta baja'];
     o.niveles = o.niveles.slice(0, 8).map(function (n) { return String(n).slice(0, 30); });
+    o.propios = (Array.isArray(o.propios) ? o.propios : []).filter(function (q) { return q && q.n && q.w > 0 && q.d > 0; }).slice(0, 40).map(function (q) { return { n: String(q.n).slice(0, 40), w: +q.w, d: +q.d, f: formaPropia(q.f) }; });
     var ids = {}; o.capas.forEach(function (c) { ids[c.id] = 1; }); if (!ids[o.capa]) o.capa = o.capas[0].id;
     var N = function (v) { return typeof v === 'number' && isFinite(v); }, P = function (p) { return Array.isArray(p) && N(p[0]) && N(p[1]); }, mx = 0;
     o.ents = o.ents.filter(function (e) {
       if (!e || !e.t) return false; var ok;
       if (e.t === 'pl' || e.t === 'sp' || e.t === 'wall') ok = Array.isArray(e.p) && e.p.length > 1 && e.p.every(P) && (e.t !== 'wall' || e.e > 0);
       else if (e.t === 'circ') ok = P(e.c) && e.r > 0; else if (e.t === 'arc' || e.t === 'warc') ok = P(e.c) && e.r > 0 && N(e.a0) && N(e.a1) && (e.t === 'arc' || e.e > 0);
-      else if (e.t === 'dim') ok = P(e.a) && P(e.b) && N(e.o); else if (e.t === 'sym') ok = N(e.x) && N(e.y) && BLOQUES[e.k] && e.w > 0 && e.d > 0;
+      else if (e.t === 'dim') ok = P(e.a) && P(e.b) && N(e.o); else if (e.t === 'sym') ok = N(e.x) && N(e.y) && e.w > 0 && e.d > 0;
       else if (e.t === 'door' || e.t === 'win') ok = N(e.x) && N(e.y) && N(e.a) && e.w > 0; else ok = (e.t === 'text' || e.t === 'room') && N(e.x) && N(e.y);
       if (!ok) return false;
+      if (e.t === 'sym') { e.k = String(e.k || 'propio').slice(0, 30); e.a = N(e.a) ? e.a : 0; if (!BLOQUES[e.k]) { e.n = String(e.n || 'Mueble').slice(0, 40); e.f = formaPropia(e.f); } }
       if (!ids[e.l]) e.l = o.capas[0].id; if (!(e.lv >= 0 && e.lv < o.niveles.length)) e.lv = 0; if (!(e.i > 0)) e.i = 0; mx = Math.max(mx, e.i); return true;
     });
     var seen = {}; o.ents.forEach(function (e) { if (!e.i || seen[e.i]) e.i = ++mx; seen[e.i] = 1; }); o.sig = mx + 1;
@@ -374,10 +384,11 @@
           pt(e, { k: 't', x: e.x, y: e.y, s: e.n, h: H2, al: 'm', b: 1 }); if (f) pt(e, { k: 't', x: e.x, y: e.y + H2 * 1.35, s: m2(f.neta) + ' m²', h: H2 * 0.78, al: 'm' }); break;
         }
         case 'sym': {
-          var B = BLOQUES[e.k], kx = e.w / B.w, ky = e.d / B.d, ks = Math.min(kx, ky), G = function (x, y) { var q = rot([x * kx, y * ky], e.a || 0); return [e.x + q[0], e.y + q[1]]; };
+          var B = pieza(e), kx = e.w / B.w, ky = e.d / B.d, ks = Math.min(kx, ky), sx = e.fx ? -kx : kx, G = function (x, y) { var q = rot([x * sx, y * ky], e.a || 0); return [e.x + q[0], e.y + q[1]]; };
           B.f.forEach(function (s) {
             if (s[0] === 'r' || s[0] === 'R') poly(e, [G(s[1], s[2]), G(s[1] + s[3], s[2]), G(s[1] + s[3], s[2] + s[4]), G(s[1], s[2] + s[4])], true, s[0] === 'R' ? { f: 1 } : null);
             else if (s[0] === 'c') { var c0 = G(s[1], s[2]); if (Math.abs(kx - ky) < 0.02) pt(e, { k: 'c', x: c0[0], y: c0[1], r: s[3] * ks }); else elip(s[1], s[2], s[3], 0, 2 * PI, true); }
+            else if (s[0] === 'e') bz(e, arcBez([0, 0], 1, 0, 2 * PI).map(function (b) { return b.map(function (p) { return G(p[0] * B.w / 2, p[1] * B.d / 2); }); }), true);
             else if (s[0] === 'a') elip(s[1], s[2], s[3], s[4] * PI / 180, s[5] * PI / 180, false);
             else if (s[0] === 'l') { var q = []; for (var i = 1; i < s.length; i += 2) q.push(G(s[i], s[i + 1])); poly(e, q); }
             else if (s[0] === 't') { var t0 = G(s[2], s[3] + s[4] * 0.36), ra = Math.round((e.a || 0) * 1e6) / 1e6; pt(e, { k: 't', x: t0[0], y: t0[1], s: s[1], h: s[4] * ks, al: 'm', rot: ra }); }
@@ -480,7 +491,7 @@
     if (o.p) o.p = o.p.map(P);
     if (o.c && Array.isArray(o.c)) { o.c = P(o.c); if (o.a0 != null) { if (es != null) { var a0 = A(o.a1), a1 = A(o.a0); var k = norm(a0) - a0; o.a0 = a0 + k; o.a1 = a1 + k; } else { o.a0 += an || 0; o.a1 += an || 0; } } }
     if (e.t === 'dim') { var c0 = cota(e), m0 = g(mid(c0.p, c0.q)); o.a = P(e.a); o.b = P(e.b); if (o.m !== 'a' && an && Math.abs(Math.sin(2 * an)) > 0.01) o.m = 'a'; else if (o.m !== 'a' && (Math.abs(Math.cos(an || 0)) < 0.01 || (es != null && Math.abs(Math.cos(2 * es)) < 0.01))) o.m = o.m === 'h' ? 'v' : 'h'; o.o = desfaseCota(o, m0); }
-    if (o.x != null) { var q = P([o.x, o.y]); o.x = q[0]; o.y = q[1]; if (o.t === 'text' || o.t === 'room') { if (es == null && o.t === 'text') o.a = norm((o.a || 0) + (an || 0)); } else { o.a = A(o.a || 0); if (es != null) { if (o.t === 'sym') o.a += PI; else o.sd = -(o.sd || 1); } } }
+    if (o.x != null) { var q = P([o.x, o.y]); o.x = q[0]; o.y = q[1]; if (o.t === 'text' || o.t === 'room') { if (es == null && o.t === 'text') o.a = norm((o.a || 0) + (an || 0)); } else { o.a = A(o.a || 0); if (es != null) { if (o.t === 'sym') { o.a += PI; if (o.fx) delete o.fx; else o.fx = 1; } else o.sd = -(o.sd || 1); } } }
     return o;
   }
   function r5(v) { return Math.round(v * 1e5) / 1e5; }
@@ -529,6 +540,12 @@
 
   /* ---------- Boceto → distribución de los planos de la app (p.sk) ----------
      Cada espacio cerrado por muros se descompone en rectángulos; lo que queda libre dentro del contorno es exterior. */
+  function mueble(e) { return e.t === 'sym' && !pieza(e).l; }
+  // Muebles de una distribución → SVG de la lámina (s: unidades por metro; x0, y0: origen)
+  function mobiliarioSvg(L, s, x0, y0) {
+    var c = { id: 'A-MOBILIARIO', n: '', c: '#7D8696', w: 0.18, on: true }, E = L.map(function (q) { return Object.assign({ t: 'sym', l: c.id }, q); });
+    return aSvg(primitivas({ esc: 100, capas: [c], niveles: [''], ents: E }, E, { luz: true }), { k: s, x: x0, y: y0, kw: 5.5 });
+  }
   function aDistribucion(doc) {
     var N = doc.niveles.map(function (_, lv) { var E = deNivel(doc, lv); return { E: E, F: espacios(E), T: tramos(E) }; }), used = -1; N.forEach(function (n, i) { if (n.F.length) used = i; });
     if (used < 0) return { error: 'Todavía no hay ningún espacio cerrado por muros. Dibuja con «Muro» o «Cuarto», o convierte tus líneas a muros.' };
@@ -553,14 +570,14 @@
       function pos(o) { var h = Math.abs(Math.sin(o.a)) < 0.03, vt = Math.abs(Math.cos(o.a)) < 0.03; if (!h && !vt) return null; var q = h ? { x: mx(o.x) - o.w / 2, y: my(o.y), o: 'h', w: r2(o.w) } : { x: mx(o.x), y: my(o.y) - o.w / 2, o: 'v', w: r2(o.w) }; q.x = r2(q.x); q.y = r2(q.y); return q; }
       var ext = function (o) { var u = [-Math.sin(o.a) * 0.4, Math.cos(o.a) * 0.4]; return !espacioEn(n.F, [o.x + u[0], o.y + u[1]]) || !espacioEn(n.F, [o.x - u[0], o.y - u[1]]); };
       var ds = n.E.filter(function (q) { return q.t === 'door' && q.k !== 'po' && anfitrion(q, n.T); }), main = null; if (!lv) ds.filter(ext).forEach(function (q) { if (!main || q.y > main.y) main = q; });
-      return { rooms: rooms, doors: ds.map(function (q) { var o = pos(q); if (o && q === main) o.main = true; return o; }).filter(Boolean), wins: n.E.filter(function (q) { return q.t === 'win' && anfitrion(q, n.T); }).map(pos).filter(Boolean) };
+      return { rooms: rooms, doors: ds.map(function (q) { var o = pos(q); if (o && q === main) o.main = true; return o; }).filter(Boolean), wins: n.E.filter(function (q) { return q.t === 'win' && anfitrion(q, n.T); }).map(pos).filter(Boolean), mob: n.E.filter(mueble).map(function (q) { var o = { k: q.k, x: r2(q.x - b[0] + e / 2), y: r2(q.y - b[1] + e / 2), a: r3(q.a || 0), w: q.w, d: q.d }; if (!BLOQUES[q.k]) { o.n = q.n; o.f = q.f; } if (q.fx) o.fx = 1; return o; }).filter(function (q) { return q.x > 0 && q.x < W && q.y > 0 && q.y < D; }).slice(0, 400) };
     });
     return { sk: { W: r2(W), D: r2(D), levels: levels }, avisos: avisos, sinNombre: sin };
   }
   function r2(v) { return Math.round(v * 100) / 100; }
 
-  return { ESCALAS: ESCALAS, HOJAS: HOJAS, CAPAS: CAPAS, BLOQUES: BLOQUES, ESPACIOS: ESPACIOS, nuevo: nuevo, sanear: sanear, clone: clone, idCapa: idCapa, capa: capa, tinta: tinta, dist: dist, rot: rot, pol: pol, mid: mid, segDist: segDist, dentro: dentro,
+  return { ESCALAS: ESCALAS, HOJAS: HOJAS, CAPAS: CAPAS, BLOQUES: BLOQUES, pieza: pieza, ESPACIOS: ESPACIOS, nuevo: nuevo, sanear: sanear, clone: clone, idCapa: idCapa, capa: capa, tinta: tinta, dist: dist, rot: rot, pol: pol, mid: mid, segDist: segDist, dentro: dentro,
     arco3: arco3, tray: tray, distancia: distancia, caja: caja, cajaTexto: cajaTexto, cruce: cruce, referencias: referencias, tramos: tramos, anfitrion: anfitrion, muros: muros, espacios: espacios, espacioEn: espacioEn, area: area,
     primitivas: primitivas, aSvg: aSvg, visibles: visibles, deNivel: deNivel, svgCad: svgCad, zona: zona, cabe: cabe, escalaIdeal: escalaIdeal, resumen: resumen, lamina: lamina, laminaSvg: laminaSvg, pdf: pdf, cota: cota,
-    transformar: transformar, desfaseCota: desfaseCota, desfase: desfase, recortar: recortar, aMuro: aMuro, cotasAuto: cotasAuto, aDistribucion: aDistribucion };
+    transformar: transformar, desfaseCota: desfaseCota, desfase: desfase, recortar: recortar, aMuro: aMuro, cotasAuto: cotasAuto, aDistribucion: aDistribucion, mueble: mueble, mobiliarioSvg: mobiliarioSvg };
 });
