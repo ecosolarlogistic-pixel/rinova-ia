@@ -1,7 +1,7 @@
 /* RINOVAIA — Estudio conectado a Supabase.
    - La plataforma solo se usa con sesión: sin ella manda a acceso.html y regresa aquí.
    - «Guardar» guarda el proyecto del Estudio en public.projects (cada usuario ve los suyos; el equipo, todos).
-   - app.html?p=<id> abre un proyecto guardado; #nuevo empieza uno nuevo.
+   - app.html?p=<id> abre un proyecto guardado; #nuevo empieza uno nuevo; #boceto, uno nuevo con el editor de boceto abierto.
    - La vista Proyectos muestra la cartera real del usuario en lugar de los ejemplos. */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
     addSignOut();
     var id = params.get('p');
     if (id && /^[0-9a-f-]{36}$/i.test(id)) openProject(id);
-    else if (location.hash === '#nuevo') { setCode(null); markDirty(); }
+    else if (/^#(nuevo|boceto)$/.test(location.hash)) { setCode(null); markDirty(); }
     else setCode(null);
     loadList();
   });
