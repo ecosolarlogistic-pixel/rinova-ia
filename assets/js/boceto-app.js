@@ -61,5 +61,13 @@
     e.stopImmediatePropagation(); nav.value = $('.view.on').dataset.v; abrir();
   }, true);
   document.addEventListener('rinova:change', botones); botones();
+  // app.html#boceto (menú del Portal interno): proyecto nuevo con el editor abierto sobre la ficha técnica.
+  // Espera a que se confirme la sesión; al usar el dibujo, la ficha queda llena con sus datos.
+  if (location.hash === '#boceto') {
+    var espera = setInterval(function () {
+      if (document.documentElement.classList.contains('auth-wait') || !enFicha()) return;
+      clearInterval(espera); history.replaceState(history.state, '', location.pathname + '#nuevo'); abrir();
+    }, 100);
+  }
   window.RinovaBoceto = { abrir: abrir };
 })();
