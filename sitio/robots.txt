@@ -1,6 +1,9 @@
+# Todo el sitio público se puede rastrear, incluidos los buscadores con IA:
+# Googlebot, Bingbot, OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot, Claude-SearchBot,
+# Claude-User, PerplexityBot, Perplexity-User y Google-Extended.
+# Las páginas privadas llevan <meta name="robots" content="noindex">. No se bloquean aquí:
+# si se bloquean, el buscador no puede leer ese noindex.
 User-agent: *
 Allow: /
-Disallow: /app.html
-Disallow: /distribuidores.html
 
 Sitemap: https://www.rinovaia.com/sitemap.xml

@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>RINOVAIA · Arquitectura, ingeniería y gestión de proyectos</title>
-<meta name="description" content="RINOVAIA: una sola plataforma para diseñar, construir y administrar proyectos. Planos, cálculo estructural, presupuestos, control de obra y administración, del concepto a la obra con control en cada etapa.">
+<title>RINOVAIA · Planos, presupuesto y control de obra en México</title>
+<meta name="description" content="Diseña, presupuesta y controla tu obra en una sola plataforma: planos, render 3D, cálculo estructural revisado por ingenieros y administración de proyectos.">
 <meta name="theme-color" content="#0B0F17">
 <link rel="canonical" href="https://www.rinovaia.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RINOVAIA">
+<meta property="og:locale" content="es_MX">
 <meta property="og:title" content="RINOVAIA · Diseña. Construye. Administra.">
 <meta property="og:description" content="Del concepto a la obra, con control en cada etapa. Arquitectura, ingeniería, control de obra y administración en una sola plataforma.">
 <meta property="og:url" content="https://www.rinovaia.com/">
@@ -53,7 +54,146 @@
 <link rel="stylesheet" href="assets/css/rinova.css?v=20261125">
 <link rel="stylesheet" href="assets/css/nosotros.css?v=20261210">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Organization","name":"RINOVAIA","url":"https://www.rinovaia.com/","logo":"https://www.rinovaia.com/assets/img/icon-512.png","slogan":"Diseña. Construye. Administra.","description":"Plataforma integral de arquitectura, ingeniería, control de obra y administración de proyectos de construcción."}
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://www.rinovaia.com/#organizacion",
+   "name": "RINOVAIA",
+   "url": "https://www.rinovaia.com/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://www.rinovaia.com/assets/img/icon-512.png",
+    "width": 512,
+    "height": 512
+   },
+   "slogan": "Diseña. Construye. Administra.",
+   "description": "RINOVAIA es una plataforma de arquitectura, ingeniería y gestión de obra en México. Reúne planos, cálculo estructural, presupuesto por partidas, control de obra y administración en un solo expediente para particulares, arquitectos, constructoras y desarrolladores. La inteligencia artificial acelera el trabajo; un profesional con cédula revisa y firma.",
+   "email": "hola@rinovaia.com",
+   "areaServed": {
+    "@type": "Country",
+    "name": "México"
+   },
+   "knowsAbout": [
+    "Planos arquitectónicos",
+    "Cálculo estructural",
+    "Presupuesto de obra",
+    "Precios unitarios",
+    "Control de obra"
+   ],
+   "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Servicios de RINOVAIA",
+    "itemListElement": [
+     {
+      "@type": "Offer",
+      "itemOffered": {
+       "@type": "Service",
+       "@id": "https://www.rinovaia.com/planos-arquitectonicos.html#servicio",
+       "name": "Planos arquitectónicos",
+       "url": "https://www.rinovaia.com/planos-arquitectonicos.html"
+      }
+     },
+     {
+      "@type": "Offer",
+      "itemOffered": {
+       "@type": "Service",
+       "@id": "https://www.rinovaia.com/presupuesto-de-obra.html#servicio",
+       "name": "Presupuesto de obra",
+       "url": "https://www.rinovaia.com/presupuesto-de-obra.html"
+      }
+     },
+     {
+      "@type": "Offer",
+      "itemOffered": {
+       "@type": "Service",
+       "@id": "https://www.rinovaia.com/control-de-obra.html#servicio",
+       "name": "Control de obra",
+       "url": "https://www.rinovaia.com/control-de-obra.html"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://www.rinovaia.com/#sitio",
+   "url": "https://www.rinovaia.com/",
+   "name": "RINOVAIA",
+   "inLanguage": "es-MX",
+   "publisher": {
+    "@id": "https://www.rinovaia.com/#organizacion"
+   }
+  },
+  {
+   "@type": "WebApplication",
+   "@id": "https://www.rinovaia.com/#plataforma",
+   "name": "RINOVAIA",
+   "url": "https://www.rinovaia.com/",
+   "applicationCategory": "DesignApplication",
+   "operatingSystem": "Navegador web, Windows, macOS, Android, iOS",
+   "description": "Plataforma para desarrollar planos, visualizar en 3D, presupuestar y dar seguimiento a obras.",
+   "provider": {
+    "@id": "https://www.rinovaia.com/#organizacion"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://www.rinovaia.com/#faq",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "¿Qué es RINOVAIA?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "RINOVAIA es una plataforma de arquitectura, ingeniería y gestión de obra en México. Reúne planos, cálculo estructural, presupuesto por partidas, control de obra y administración en un solo expediente para particulares, arquitectos, constructoras y desarrolladores. La inteligencia artificial acelera el trabajo; un profesional con cédula revisa y firma."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Quién firma los planos y el cálculo estructural?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Un arquitecto o ingeniero con cédula profesional. RINOVAIA organiza y acelera el trabajo técnico, pero la responsabilidad profesional y las firmas siempre son de una persona calificada."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Puedo usar RINOVAIA solo para supervisar mi obra?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sí. Puedes contratar únicamente el control de obra: bitácora digital, avance físico y financiero, incidencias y reportes periódicos."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Qué hace exactamente RINOVAIA AI?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Resume bitácoras, compara presupuestos, detecta inconsistencias entre documentos y prepara reportes. Siempre indica cuándo un tema requiere la revisión de un especialista; nunca presenta sus resultados como cálculos certificados."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Qué tan exacto es el presupuesto?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Se elabora con la cuantificación del proyecto y precios unitarios de tu región. Es una estimación profesional para decidir; el monto final se confirma con la cotización del constructor."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Cómo gano como distribuidor?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Cada proyecto presentado con tu enlace queda registrado a tu nombre. Cuando el cliente contrata, la comisión aparece en tu tablero junto con la de tu red."
+     }
+    }
+   ]
+  }
+ ]
+}
 </script>
 <style>
 /* ---------- Navegación (azul profundo) ---------- */
@@ -149,6 +289,7 @@ section{padding:104px 0}
 .pillar p{margin:0;color:var(--muted);font-size:15px}
 .pillar ul{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:14px;color:var(--graphite)}
 .pillar li{display:flex;gap:10px;align-items:baseline}
+.pillar-mas{font-size:14px;font-weight:600;color:var(--gold-ink);padding:6px 0}
 .pillar li::before{content:"";width:12px;height:1px;background:var(--gold);flex:none;transform:translateY(-4px)}
 @media(max-width:1020px){.pillars{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.pillars{grid-template-columns:1fr}}
@@ -285,7 +426,7 @@ section{padding:104px 0}
 
 /* Pie */
 footer{background:var(--navy);color:var(--navy-text);padding:72px 0 36px;font-size:14px}
-.foot{display:grid;grid-template-columns:1.5fr repeat(3,1fr);gap:40px}
+.foot{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:40px}
 footer h4{color:#fff;font-size:12px;letter-spacing:.2em;text-transform:uppercase;margin:0 0 14px}
 footer a{color:var(--navy-text);text-decoration:none;display:block;padding:5px 0}
 footer a:hover{color:#fff}
@@ -419,10 +560,10 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
         <p class="lead">Arquitectura e ingeniería que construyen confianza. Cada disciplina trabaja sobre el mismo expediente, así que lo que se diseña es lo que se presupuesta y lo que se construye.</p>
       </div>
       <div class="pillars">
-        <article class="card pillar reveal"><span class="ico"><svg><use href="#i-plano"/></svg></span><h3>Arquitectura</h3><p>Planos, diseño, distribución y documentación.</p><ul><li>Anteproyecto y proyecto ejecutivo</li><li>Instalaciones eléctricas e hidrosanitarias</li><li>Renders y visualización</li></ul></article>
+        <article class="card pillar reveal"><span class="ico"><svg><use href="#i-plano"/></svg></span><h3>Arquitectura</h3><p>Planos, diseño, distribución y documentación.</p><ul><li>Anteproyecto y proyecto ejecutivo</li><li>Instalaciones eléctricas e hidrosanitarias</li><li>Renders y visualización</li></ul><a class="pillar-mas" href="planos-arquitectonicos.html">Guía de planos arquitectónicos</a></article>
         <article class="card pillar reveal" style="--d:.08s"><span class="ico"><svg><use href="#i-cercha"/></svg></span><h3>Ingeniería</h3><p>Cálculo estructural, criterios técnicos y coordinación.</p><ul><li>Memorias de cálculo</li><li>Revisión de planos estructurales</li><li>Coordinación entre disciplinas</li></ul></article>
-        <article class="card pillar reveal" style="--d:.16s"><span class="ico"><svg><use href="#i-casco"/></svg></span><h3>Control de obra</h3><p>Seguimiento, avances, calidad y supervisión.</p><ul><li>Bitácora digital con evidencias</li><li>Avance físico y financiero</li><li>Incidencias y alertas de retraso</li></ul></article>
-        <article class="card pillar reveal" style="--d:.24s"><span class="ico"><svg><use href="#i-clip"/></svg></span><h3>Administración</h3><p>Costos, presupuestos, recursos y gestión del proyecto.</p><ul><li>Presupuesto por partidas</li><li>Compras, pagos y estimaciones</li><li>Reportes ejecutivos</li></ul></article>
+        <article class="card pillar reveal" style="--d:.16s"><span class="ico"><svg><use href="#i-casco"/></svg></span><h3>Control de obra</h3><p>Seguimiento, avances, calidad y supervisión.</p><ul><li>Bitácora digital con evidencias</li><li>Avance físico y financiero</li><li>Incidencias y alertas de retraso</li></ul><a class="pillar-mas" href="control-de-obra.html">Guía de control de obra</a></article>
+        <article class="card pillar reveal" style="--d:.24s"><span class="ico"><svg><use href="#i-clip"/></svg></span><h3>Administración</h3><p>Costos, presupuestos, recursos y gestión del proyecto.</p><ul><li>Presupuesto por partidas</li><li>Compras, pagos y estimaciones</li><li>Reportes ejecutivos</li></ul><a class="pillar-mas" href="presupuesto-de-obra.html">Guía de presupuesto de obra</a></article>
       </div>
     </div>
   </section>
@@ -569,7 +710,8 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow">Preguntas frecuentes</p><h2 id="h-faq">Lo que nos preguntan antes de empezar.</h2></div></div>
       <div class="faq">
-        <details open><summary><span>¿Quién firma los planos y el cálculo estructural?</span></summary><p>Un arquitecto o ingeniero con cédula profesional. RINOVAIA organiza y acelera el trabajo técnico, pero la responsabilidad profesional y las firmas siempre son de una persona calificada.</p></details>
+        <details open><summary><span>¿Qué es RINOVAIA?</span></summary><p>RINOVAIA es una plataforma de arquitectura, ingeniería y gestión de obra en México. Reúne planos, cálculo estructural, presupuesto por partidas, control de obra y administración en un solo expediente para particulares, arquitectos, constructoras y desarrolladores. La inteligencia artificial acelera el trabajo; un profesional con cédula revisa y firma.</p></details>
+        <details><summary><span>¿Quién firma los planos y el cálculo estructural?</span></summary><p>Un arquitecto o ingeniero con cédula profesional. RINOVAIA organiza y acelera el trabajo técnico, pero la responsabilidad profesional y las firmas siempre son de una persona calificada.</p></details>
         <details><summary><span>¿Puedo usar RINOVAIA solo para supervisar mi obra?</span></summary><p>Sí. Puedes contratar únicamente el control de obra: bitácora digital, avance físico y financiero, incidencias y reportes periódicos.</p></details>
         <details><summary><span>¿Qué hace exactamente RINOVAIA AI?</span></summary><p>Resume bitácoras, compara presupuestos, detecta inconsistencias entre documentos y prepara reportes. Siempre indica cuándo un tema requiere la revisión de un especialista; nunca presenta sus resultados como cálculos certificados.</p></details>
         <details><summary><span>¿Qué tan exacto es el presupuesto?</span></summary><p>Se elabora con la cuantificación del proyecto y precios unitarios de tu región. Es una estimación profesional para decidir; el monto final se confirma con la cotización del constructor.</p></details>
@@ -614,6 +756,7 @@ footer .motto{font-family:var(--display);color:var(--gold);letter-spacing:.24em;
         <p class="motto">DISEÑA · CONSTRUYE · ADMINISTRA</p></div>
       <div><h4>Plataforma</h4><a href="acceso.html?next=interno.html" data-auth-link>Iniciar sesión</a><a href="acceso.html?modo=alta&amp;next=app.html%23nuevo">Crear proyecto</a><a href="#plataforma">Módulos</a><a href="#ai">RINOVAIA AI</a><a href="instalar.html" data-pwa-link>Instalar la app</a></div>
       <div><h4>Empresa</h4><a href="#servicios">Servicios</a><a href="#planes">Planes y precios</a><a href="distribuidores.html">Portal de distribuidores</a></div>
+      <div><h4>Guías</h4><a href="planos-arquitectonicos.html">Planos arquitectónicos</a><a href="presupuesto-de-obra.html">Presupuesto de obra</a><a href="control-de-obra.html">Control de obra</a><a href="glosario-construccion.html">Glosario</a></div>
       <div><h4>Contacto</h4><a href="#contacto">Solicitar cotización</a><a href="mailto:hola@rinovaia.com">hola@rinovaia.com</a></div>
     </div>
     <div class="legal"><span>© <span id="yr">2026</span> RINOVAIA. Construyendo un mejor futuro.</span><span><a href="#" style="display:inline">Aviso de privacidad</a> · <a href="#" style="display:inline">Términos</a></span></div>
