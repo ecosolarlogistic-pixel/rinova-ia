@@ -31,7 +31,7 @@
   Q.prototype.single=Q.prototype.maybeSingle=function(){this.one=true;return this};
   Q.prototype.insert=Q.prototype.update=function(r){this.w=r;return this};
   Q.prototype.delete=function(){this.w={};return this};
-  Q.prototype.then=function(a,b){var d=this.w?(Array.isArray(this.w)?this.w:Object.assign({id:'n'+Date.now()},this.w)):(T[this.t]||[]);if(this.one&&Array.isArray(d))d=d[0]||null;return Promise.resolve({data:d,error:null,count:Array.isArray(d)?d.length:1}).then(a,b)};
+  Q.prototype.then=function(a,b){var d=this.w?(Array.isArray(this.w)?this.w:Object.assign({id:'n'+Date.now()},this.t==='projects'?{code:'RV-0147',status:'borrador',stage:'diseno',updated_at:new Date().toISOString()}:{},this.w)):(T[this.t]||[]);if(this.w&&this.t==='projects'&&d.name)T.projects=[d].concat(projects);if(this.one&&Array.isArray(d))d=d[0]||null;return Promise.resolve({data:d,error:null,count:Array.isArray(d)?d.length:1}).then(a,b)};
   var user={id:U,email:'admin@rinovaia.com',user_metadata:{full_name:'Vicente Cermeño'}};
   var session={access_token:'demo',user:user};
   window.supabase={createClient:function(){return{

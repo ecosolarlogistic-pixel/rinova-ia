@@ -37,6 +37,9 @@
     if (sk.W < 3 || sk.D < 3) return { error: 'El dibujo mide ' + sk.W.toFixed(2) + ' × ' + sk.D.toFixed(2) + ' m. Para generar planos se necesitan al menos 3 × 3 m.' };
     if (sk.W > 119 || sk.D > 114) return { error: 'El dibujo mide ' + sk.W.toFixed(2) + ' × ' + sk.D.toFixed(2) + ' m y el máximo para generar planos es 119 × 114 m. Revisa las medidas.' };
     nombrar(sk); sk.by = 'Boceto CAD'; sk.at = Date.now(); p.sk = sk; p.walls = { m: [], x: [] }; Object.keys(p.rooms || {}).forEach(function (k) { if (/^sk/.test(k)) delete p.rooms[k]; });
+    // Paneles, baterías y cargadores dibujados: pasan a la sección de energía del proyecto
+    var z = R.solar, en = {}; if (z.paneles) { en.solar = true; en.exact = true; en.n = z.paneles; } if (z.baterias && !(p.energy && p.energy.battery === 'aislado')) en.battery = 'respaldo'; if (z.cargadores) en.chargers = z.cargadores;
+    p.energy = Object.assign({}, p.energy, en);
     var c = LP.counts(sk.levels), v = { floors: sk.levels.length, beds: c.beds, baths: c.baths, halfBaths: c.halfBaths, front: Math.max(8, p.front, Math.ceil(sk.W + 1)), depth: Math.max(10, p.depth, Math.ceil(sk.D + 6)) }; if (c.parking) v.parking = c.parking;
     var ficha = enFicha(), nota = (R.sinNombre ? ' Se propuso nombre para ' + R.sinNombre + (R.sinNombre === 1 ? ' espacio' : ' espacios') + ' sin etiqueta.' : '') + (R.avisos.length ? ' ' + R.avisos[0] : '');
     if (ficha) { v.front = Math.max(8, Math.ceil(sk.W + 1), +$('#fiFront').value || 0); v.depth = Math.max(10, Math.ceil(sk.D + 6), +$('#fiDepth').value || 0); }

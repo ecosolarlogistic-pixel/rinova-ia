@@ -1,0 +1,16 @@
+// Imágenes de la casa terminada para la portada y el cierre: /tmp/v/b-*.png y plano.png. Uso: node fotos.js 3d | plantas | plano
+const L=require('./pagina'),fs=require('fs'),que=process.argv[2]||'3d';
+(async()=>{const {p,url,err,end}=await L.start({viewport:{width:1440,height:810},deviceScaleFactor:que==='plano'?1:1.6});p.setDefaultTimeout(9000);const W=ms=>p.waitForTimeout(ms);
+await p.goto(url+'/app.html#nuevo');await W(1200);
+if(que==='plano'){const s=await p.evaluate(d=>{d.hoja='a2';const M=BocetoMotor;return[0,1].map(i=>M.laminaSvg(M.lamina(M.sanear(d),i)))},JSON.parse(fs.readFileSync('/tmp/v/doc.json')));
+  await p.setViewportSize({width:3000,height:1700});
+  for(const[n,an,x,y]of[['plano',3000/.78,.04,.137],['barragan',3000/.24,.3,.146]]){await p.setContent('<body style="margin:0;background:#fff;overflow:hidden"><div style="position:absolute;left:'+(-x*an)+'px;top:'+(-y*an)+'px">'+s[0].replace('<svg','<svg style="width:'+an+'px;height:auto;display:block"')+'</div>');await p.screenshot({path:'/tmp/v/'+n+'.png'})}
+  await end();return}
+await p.fill('#fiName','Casa estilo Mexicana');await p.evaluate(d=>{RinovaEstudio.project().boceto=d},JSON.parse(fs.readFileSync('/tmp/v/doc.json')));await p.click('#fiBoceto');await W(200);await p.click('#boUse');await W(700);
+for(let i=0;i<5;i++){if(await p.locator('#fiFinish').isVisible())await p.selectOption('#fiFinish','pre');if(await p.locator('#fiFront').isVisible()){await p.fill('#fiFront','12');await p.fill('#fiDepth','26')}if(await p.locator('#fiNoFac').isVisible())await p.check('#fiNoFac');await p.click('#fiNext');await W(150)}
+await p.click('#fiGo');await W(4500);await p.click('[data-pv-jump=fachada]');await W(700);await p.locator('#fxStyles button',{hasText:'Contemporáneo'}).click();await p.selectOption('#fxMat','concreto');await p.selectOption('#fxAcc','cantera');for(const t of['Celosía','Pérgola','Jardineras']){const c=p.locator('#fxOpts label',{hasText:t}).locator('input');if(!await c.isChecked())await c.check()}await W(600);
+const limpia=id=>p.evaluate(id=>{let e=document.getElementById(id).parentElement;while(e&&!e.querySelector('canvas'))e=e.parentElement;e.querySelectorAll('*').forEach(x=>{if(x.tagName!=='CANVAS'&&!x.querySelector('canvas'))x.style.visibility='hidden'})},id),T=n=>p.screenshot({path:'/tmp/v/b-'+n+'.png',timeout:40000});
+const clic=s=>p.evaluate(s=>document.querySelector(s).click(),s);
+if(que==='3d'){await clic('[data-pv-jump=r3d]');await W(2500);await clic('#r3dFull');await W(500);await limpia('r3dFull');for(const[v,h]of[['esquina','tarde'],['aerea','dia'],['azotea','dia'],['frente','noche']]){await clic('#r3dHora [data-v='+h+']');await clic('#r3dViews [data-v='+v+']');await W(1500);await T('3d-'+v);}}
+if(que==='plantas'){await clic('[data-pv-jump=r3d]');await W(1500);await clic('[data-pv=r3p]');await W(2500);await clic('#r3pFull');await W(600);await limpia('r3pFull');await p.evaluate(()=>{let e=r3pLevels;while(e.parentElement&&!e.parentElement.querySelector('canvas'))e=e.parentElement;e.style.visibility='hidden';e.querySelectorAll('*').forEach(x=>x.style.visibility='hidden')});for(const n of[1,2]){await clic('#r3pLevels button:nth-child('+n+')');await W(2000);await T('r3p'+n)}}
+console.log(que,err);await end()})().catch(async e=>{console.error(String(e).slice(0,300));process.exit(1)});

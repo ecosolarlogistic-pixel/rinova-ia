@@ -139,7 +139,7 @@
     // Planta baja de estacionamiento: los cajones se generan solos con el frente y el fondo construidos
     var pbPark = !sk && PR.pbEstac(p) ? PL.parkingPlan(p, W, D) : null;
     if (pbPark && pbPark.ok) p.parking = pbPark.cars + surf;
-    var footprint = W * D, area = footprint * p.floors;
+    var footprint = W * D, area = (footprint - (PR.patios ? PR.patios(p, W, D).reduce(function (s, q) { return s + q.w * q.h; }, 0) : 0)) * p.floors; // el patio abierto al cielo no cuenta como construcción
     var L = W / p.bays;                       // claro en fachada
     var rows = Math.max(2, Math.round(D / 5.5));
     var Ly = D / rows;                         // claro perpendicular
