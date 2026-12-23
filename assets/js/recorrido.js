@@ -338,6 +338,8 @@
     var gc = {};
     function key(a) { return a.map(function (v) { return typeof v === 'number' ? v.toFixed(3) : v; }).join(','); }
     function G(k, fn) { return gc[k] || (gc[k] = fn()); }
+    // Al cambiar de modelo se sueltan las piezas del anterior (cada medida distinta guarda su geometría)
+    function limpia() { Object.keys(gc).forEach(function (k) { gc[k].dispose(); }); gc = {}; }
     function boxUV(geo, w, h, d) {
       var uv = geo.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
       for (var f = 0; f < 6; f++) for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]); }
@@ -367,7 +369,7 @@
     function plane(g, w, h, mat, x, y, z, o) { return mesh(g, G(key(['p', w, h, o && o.uvm ? 1 : 0]), function () { var p = new T.PlaneGeometry(w, h); if (o && o.uvm) { var uv = p.attributes.uv; for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h); } return p; }), mat, x, y, z, o); }
     function tube(g, pts, r, mat, o) { var c = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], p[1], p[2]); })); return mesh(g, new T.TubeGeometry(c, 24, r, 8, false), mat, 0, 0, 0, o); }
     function torus(g, r, t, mat, x, y, z, o) { return mesh(g, G(key(['t', r, t]), function () { return new T.TorusGeometry(r, t, 8, 24); }), mat, x, y, z, o); }
-    return { box: box, rbox: rbox, cyl: cyl, sph: sph, lathe: lathe, plane: plane, tube: tube, torus: torus, G: G, boxUV: boxUV };
+    return { box: box, rbox: rbox, cyl: cyl, sph: sph, lathe: lathe, plane: plane, tube: tube, torus: torus, G: G, boxUV: boxUV, limpia: limpia };
   }
 
   /* ================= Mobiliario (coordenadas locales: x a lo largo del muro, z hacia el espacio, y arriba;
@@ -1059,7 +1061,7 @@
 
     /* ---------- Exterior (terreno, árboles) ---------- */
     function buildOutdoor() {
-      while (outdoor.children.length) outdoor.remove(outdoor.children[0]);
+      while (outdoor.children.length) { var viejo = outdoor.children[0]; outdoor.remove(viejo); libera(viejo); }
       var b = bounds(true), cx = (b.x0 + b.x1) / 2;
       var gnd = new T.Mesh(new T.PlaneGeometry(160, 160), M.grass); gnd.rotation.x = -Math.PI / 2; gnd.position.set(W / 2, -0.03, D / 2); gnd.receiveShadow = true;
       var uv = gnd.geometry.attributes.uv; for (var k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 160, uv.getY(k) * 160); outdoor.add(gnd);
@@ -1401,19 +1403,22 @@
       return h % 5 === 0 ? M.paintWarm : M.paint;
     }
     function prepLevel(Lk, k) { if (!Lk.edges) { Lk.edges = edgesOf(Lk.rooms); planOpenings(Lk, D, k); if (k === 0) addSite(Lk); } }
-    // Cada planta se arma una vez y se guarda: al subir o bajar por la escalera se ve también la otra planta
+    // Se guardan la planta actual y la vecina: al subir o bajar por la escalera se ve también la otra planta.
+    // Las demás se sueltan y se vuelven a armar al visitarlas: en un edificio alto cada planta amueblada pesa más de 100 MB.
     var cache = {}, shellParts = {}, shownNb = null;
+    function libera(g) { scene.remove(g); g.traverse(function (o) { if (!o.isMesh) return; o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); }); }
+    function soloPlantas(a, b) { Object.keys(cache).forEach(function (k) { if (+k !== a && +k !== b) { libera(cache[k].group); delete cache[k]; } }); }
     function dropCache() {
-      Object.keys(cache).forEach(function (k) { var g = cache[k].group; scene.remove(g); g.traverse(function (o) { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); });
+      Object.keys(cache).forEach(function (k) { libera(cache[k].group); });
       cache = {}; shownNb = null; levelGroup = null;
     }
     function buildLevel(index) {
-      var c = cache[index] || (cache[index] = construct(index));
+      var antes = li, c = cache[index] || (cache[index] = construct(index));
       if (levelGroup && levelGroup !== c.group) scene.remove(levelGroup);
       if (shownNb != null && cache[shownNb]) scene.remove(cache[shownNb].group); shownNb = null;
       li = index; L = model[li];
       floors = c.floors; picks = c.picks; solids = c.solids; blockers = c.blockers; furn = c.furn; lightSpots = c.lightSpots; reserved = c.reserved; gates = c.gates;
-      levelGroup = c.group; scene.add(c.group);
+      levelGroup = c.group; scene.add(c.group); soloPlantas(li, antes);
       if (!shellGroup) buildShells(); showShells();
       // sombras sólo cubren el nivel
       updateSun(); renderer.shadowMap.needsUpdate = true; dirty = true;
@@ -1425,7 +1430,7 @@
       if (want === shownNb) return;
       if (shownNb != null && cache[shownNb]) scene.remove(cache[shownNb].group);
       shownNb = want;
-      if (want != null) { var c = cache[want] || (cache[want] = construct(want)); scene.add(c.group); }
+      if (want != null) { var c = cache[want] || (cache[want] = construct(want)); scene.add(c.group); soloPlantas(li, want); }
       showShells(); renderer.shadowMap.needsUpdate = true; dirty = true;
     }
     function construct(index) {
@@ -2712,7 +2717,7 @@
       dir.normalize(); var base = L ? L.base : 0;
       sun.position.set(cx + dir.x * R * 1.5, dir.y * R * 1.5, cz + dir.z * R * 1.5); sun.target.position.set(cx, base, cz); sun.position.y += base;
       var c = sun.shadow.camera, e = R * 0.75 + 2; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0.5; c.far = R * 4; c.updateProjectionMatrix();
-      scene.background = X.sky(hora);
+      if (scene.background && scene.background.dispose) scene.background.dispose(); scene.background = X.sky(hora);
       if (hora === 'noche') { sun.color.set('#8FA6D8'); sun.intensity = 0.12; hemi.intensity = 0.06; hemi.color.set('#3A4A6A'); M.setLight(0.22, 2.6); renderer.toneMappingExposure = 1.05; }
       else if (hora === 'tarde') { sun.color.set('#FFB27A'); sun.intensity = 2.4; hemi.intensity = 0.3; hemi.color.set('#E4D2C0'); M.setLight(0.6, 1.6); renderer.toneMappingExposure = 1.05; }
       else { sun.color.set('#FFF3E0'); sun.intensity = 3.0; hemi.intensity = 0.45; hemi.color.set('#E8EEF5'); M.setLight(0.8, 1.0); renderer.toneMappingExposure = 1.0; }
@@ -2984,7 +2989,7 @@
       camera.updateProjectionMatrix(); dirty = true;
     }
     var visible = true;
-    if (global.IntersectionObserver) new IntersectionObserver(function (en) { visible = en[en.length - 1].isIntersecting; dirty = true; }) // el último cambio manda (llegan varios juntos al desplazar).observe(canvas);
+    if (global.IntersectionObserver) new IntersectionObserver(function (en) { visible = en[en.length - 1].isIntersecting; dirty = true; }).observe(canvas); // el último cambio manda (llegan varios juntos al desplazar)
     function frame(t) {
       raf = 0; if (!running) return;
       raf = requestAnimationFrame(frame);
@@ -3015,7 +3020,7 @@
           var Ht = levels.reduce(function (a, Lk) { return a + Lk.H; }, 0), dist = clamp(Math.max(W * 0.62, Ht * 1.05), 7, 24);
           lot.z1 = Math.min(Math.max(lot.zF + 2.2, D + dist + 0.6), lot.zF + 11); lot.view = Math.min(D + Math.max(sb + 1.3, dist), lot.z1 - 0.5); }
         dropCache(); if (shellGroup) { scene.remove(shellGroup); shellGroup.traverse(function (o) { if (o.isMesh && o.userData.merged) o.geometry.dispose(); }); shellGroup = null; }
-        model.forEach(prepLevel); planStairs(); hNow = 0; buildOutdoor();
+        K.limpia(); model.forEach(prepLevel); planStairs(); hNow = 0; buildOutdoor();
         var idx = keep ? Math.min(prevLevel, model.length - 1) : 0; buildLevel(idx);
         if (MQ) { mqFit(); return; }
         var same = keep && roomAt(prevPos.x, prevPos.z); if (same && same.label === prevRoom) { pos.copy(prevPos); yaw = prevYaw; } else this.gotoStart();
