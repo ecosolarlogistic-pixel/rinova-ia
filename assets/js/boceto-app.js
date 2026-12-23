@@ -1,5 +1,5 @@
 /* RINOVAIA — Conecta el Boceto CAD con el proyecto del Estudio.
-   «Crear boceto» está en la ficha técnica (junto al título) y en Parámetros del proyecto. El dibujo se guarda en
+   «Crear boceto» está en el menú lateral, en la ficha técnica (junto al título) y en Parámetros del proyecto. El dibujo se guarda en
    p.boceto; «Usar en los planos» convierte sus cuartos en la distribución del proyecto (p.sk), igual que un croquis leído. */
 (function () {
   'use strict';
@@ -10,7 +10,7 @@
   function nombre() { var f = enFicha() && $('#fiName').value.trim(); return f || E.project().name || 'Proyecto nuevo'; }
   function botones() {
     var hay = !!(E.project().boceto && E.project().boceto.ents && E.project().boceto.ents.length), t = hay ? 'Editar boceto' : 'Crear boceto';
-    document.querySelectorAll('[data-boceto] span').forEach(function (s) { s.textContent = t; });
+    document.querySelectorAll('[data-boceto] span').forEach(function (s) { s.textContent = t; }); var o = $('#mNav option[value="boceto"]'); if (o) o.textContent = t;
   }
   function guardar(doc) {
     var p = E.project(); if (doc.ents.length) p.boceto = doc; else delete p.boceto;
@@ -47,12 +47,19 @@
     B.imagen(M.laminaSvg(M.lamina(doc, 0)), 1400, 'image/jpeg', 0.8).then(function (img) { E.setCroquis({ img: img, name: 'Boceto CAD', by: 'dibujo a escala 1:' + doc.esc, at: Date.now() }); }, function () { }).then(function () {
       if (window.RinovaCroquis && window.RinovaCroquis.actualizar) window.RinovaCroquis.actualizar();
       if (ficha) { window.RinovaFicha.desdeBoceto(v, nota); return; }
+      E.showView('studio'); // desde el menú se puede abrir en cualquier sección
       E.apply(Object.assign(v, { bays: Math.max(3, Math.min(9, Math.round(sk.W / 3.6))) }));
       E.generate('Juego de planos dibujado con tu boceto.' + nota, function () { E.selectTab('planos'); E.showSheet('A-02'); var o = $('.out'); if (o) o.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     });
     return { ok: true };
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-boceto]')) { e.preventDefault(); abrir(); } });
+  // Menú de celular: la opción abre el editor y el selector regresa a la sección en la que estabas
+  var nav = $('#mNav');
+  if (nav) nav.addEventListener('change', function (e) {
+    if (nav.value !== 'boceto') return;
+    e.stopImmediatePropagation(); nav.value = $('.view.on').dataset.v; abrir();
+  }, true);
   document.addEventListener('rinova:change', botones); botones();
   window.RinovaBoceto = { abrir: abrir };
 })();
