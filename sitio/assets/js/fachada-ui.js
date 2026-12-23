@@ -689,7 +689,17 @@
     if (view === 'fachada') renderFx();
     if (view === 'r3d' && ctl) { clearTimeout(t3); t3 = setTimeout(function () { updateChip(); ctl.update(specNow(), geoOpts()); }, 180); }
   });
-  try { var last = sessionStorage.getItem('rinova.pv'); if (last && last !== 'laminas') showPv(last); } catch (e) { }
+  // La última vista se recupera; las de 3D, hasta que Planos está en pantalla (así abrir la plataforma no arma un modelo que no se ve)
+  try {
+    var last = sessionStorage.getItem('rinova.pv');
+    if (last && last !== 'laminas') {
+      if (['r3d', 'rv', 'r3p'].indexOf(last) < 0 || !window.IntersectionObserver) showPv(last);
+      else {
+        var espera = new IntersectionObserver(function (en) { if (!en[en.length - 1].isIntersecting) return; espera.disconnect(); if (view === 'laminas') showPv(last); }, { rootMargin: '3000px' });
+        espera.observe($('#p-planos')); document.addEventListener('rinova:pv', function () { espera.disconnect(); }, { once: true });
+      }
+    }
+  } catch (e) { }
   /* ---------- Encabezado fijo y accesos rápidos ---------- */
   var bar = $('#studioBar'), topm = $('.topm'), rootS = document.documentElement.style;
   function measure() {
