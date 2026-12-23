@@ -191,6 +191,20 @@
           im.castShadow = b.cast; im.receiveShadow = true; root.add(im);
         });
       }
+      // Volumen con los patios interiores vaciados: se parte en las piezas que quedan alrededor
+      var huecos = (s.patios || []).map(function (q) { return { x0: X0 + q.x, x1: X0 + q.x + q.w, z0: ZF - D + q.y, z1: ZF - D + q.y + q.h }; });
+      function boxP(mat, w, h, d, x, y, z, uv) {
+        var P = [[x - w / 2, x + w / 2, z - d / 2, z + d / 2]];
+        huecos.forEach(function (q) {
+          var N = []; P.forEach(function (b) {
+            var a0 = Math.max(b[0], q.x0), a1 = Math.min(b[1], q.x1), c0 = Math.max(b[2], q.z0), c1 = Math.min(b[3], q.z1);
+            if (a1 - a0 < 0.01 || c1 - c0 < 0.01) { N.push(b); return; }
+            if (a0 - b[0] > 0.01) N.push([b[0], a0, b[2], b[3]]); if (b[1] - a1 > 0.01) N.push([a1, b[1], b[2], b[3]]);
+            if (c0 - b[2] > 0.01) N.push([a0, a1, b[2], c0]); if (b[3] - c1 > 0.01) N.push([a0, a1, c1, b[3]]);
+          }); P = N;
+        });
+        P.forEach(function (b) { box(mat, b[1] - b[0], h, b[3] - b[2], (b[0] + b[1]) / 2, y, (b[2] + b[3]) / 2, uv); });
+      }
       function box(mat, w, h, d, x, y, z, uv) {
         var g = track(new T.BoxGeometry(w, h, d)); if (uv) boxUV(g, w, h, d);
         var m = new T.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; root.add(m); return m;
@@ -216,23 +230,23 @@
       // ---- Volúmenes
       var a = s.accent, aY = a ? s.levels[a.from].y : 0, PROJ = 0.35;
       if (a) {
-        if (aY > 0) box(mMain, W, aY, D, 0, aY / 2, 0, true);
-        if (a.x0 > 0.01) box(mMain, a.x0, bodyTop - aY, D, X0 + a.x0 / 2, aY + (bodyTop - aY) / 2, 0, true);
-        if (a.x1 < W - 0.01) box(mMain, W - a.x1, bodyTop - aY, D, X0 + (a.x1 + W) / 2, aY + (bodyTop - aY) / 2, 0, true);
+        if (aY > 0) boxP(mMain, W, aY, D, 0, aY / 2, 0, true);
+        if (a.x0 > 0.01) boxP(mMain, a.x0, bodyTop - aY, D, X0 + a.x0 / 2, aY + (bodyTop - aY) / 2, 0, true);
+        if (a.x1 < W - 0.01) boxP(mMain, W - a.x1, bodyTop - aY, D, X0 + (a.x1 + W) / 2, aY + (bodyTop - aY) / 2, 0, true);
         var aw = a.x1 - a.x0 + s.cant;
-        box(mAcc, aw, bodyTop - aY, D + PROJ, X0 + a.x0 + aw / 2, aY + (bodyTop - aY) / 2, PROJ / 2, true);
-      } else box(mMain, W, bodyTop, D, 0, bodyTop / 2, 0, true);
+        boxP(mAcc, aw, bodyTop - aY, D + PROJ, X0 + a.x0 + aw / 2, aY + (bodyTop - aY) / 2, PROJ / 2, true);
+      } else boxP(mMain, W, bodyTop, D, 0, bodyTop / 2, 0, true);
       // Composición de la referencia: franjas de acento y volúmenes que sobresalen del paño
       (s.panels || []).forEach(function (q) { box(mAcc, q.x1 - q.x0, bodyTop, 0.04, X0 + (q.x0 + q.x1) / 2, bodyTop / 2, ZF + 0.02, true); });
       (s.sal || []).forEach(function (q) { box(mMain, q.x1 - q.x0, bodyTop, q.depth, X0 + (q.x0 + q.x1) / 2, bodyTop / 2, ZF + q.depth / 2, true); });
-      if (s.base) { var bwid = (a && a.from === 0 ? a.x0 : W) + 0.08; box(mBase, bwid, s.levels[0].h, D + 0.08, X0 + bwid / 2 - 0.04, s.levels[0].h / 2, 0, true); }
+      if (s.base) { var bwid = (a && a.from === 0 ? a.x0 : W) + 0.08; boxP(mBase, bwid, s.levels[0].h, D + 0.08, X0 + bwid / 2 - 0.04, s.levels[0].h / 2, 0, true); }
       // losas / impostas
       s.levels.slice(1).forEach(function (lv) {
         var band = s.fx.estilo === 'colonial' || s.fx.estilo === 'mediterraneo' ? 0.18 : 0.28;
         var ext = a && lv.i >= a.from ? s.cant : 0;
-        box(s.fx.estilo === 'industrial' ? mDark : s.fx.estilo === 'colonial' ? mAcc : mWhite, W + 0.24 + ext, band, D + 0.24 + (a ? PROJ : 0), ext / 2, lv.y, (a ? PROJ / 2 : 0));
+        boxP(s.fx.estilo === 'industrial' ? mDark : s.fx.estilo === 'colonial' ? mAcc : mWhite, W + 0.24 + ext, band, D + 0.24 + (a ? PROJ : 0), ext / 2, lv.y, (a ? PROJ / 2 : 0));
       });
-      if (flat) box(mWhite, W + 0.2 + (a ? s.cant : 0), 0.14, D + 0.2 + (a ? PROJ : 0), (a ? s.cant / 2 : 0), bodyTop + 0.07, (a ? PROJ / 2 : 0));
+      if (flat) boxP(mWhite, W + 0.2 + (a ? s.cant : 0), 0.14, D + 0.2 + (a ? PROJ : 0), (a ? s.cant / 2 : 0), bodyTop + 0.07, (a ? PROJ / 2 : 0));
       else {
         // Cubierta de teja a cuatro aguas
         var ov = 0.55, rh = Math.min(3.2, W * 0.16), x1 = X0 - ov, x2 = -X0 + ov, z1 = -ZF - ov, z2 = ZF + ov, rx1 = X0 + W * 0.22, rx2 = -X0 - W * 0.22, yb = H + 0.1, yt = yb + rh;
@@ -351,7 +365,7 @@
       }
       // ---- Pérgola
       if (s.pergola) {
-        var pg = s.pergola, py = bodyTop + pg.h, mP = wood ? mSlat : mDark, pd = D * 0.55, pz = ZF - pd / 2 - 0.4;
+        var pg = s.pergola, py = bodyTop + pg.h, mP = wood ? mSlat : mDark, pd = window.RinovaProyecto && window.RinovaProyecto.pergolaFondo ? window.RinovaProyecto.pergolaFondo(s.p, W, D, s.pergola.x0, s.pergola.x1) : D * 0.55, pz = ZF - pd / 2 - 0.4;
         [[pg.x0 + 0.15, pz - pd / 2 + 0.15], [pg.x1 - 0.15, pz - pd / 2 + 0.15], [pg.x0 + 0.15, pz + pd / 2 - 0.15], [pg.x1 - 0.15, pz + pd / 2 - 0.15]].forEach(function (c) { bx(mP, 0.16, pg.h, 0.16, X0 + c[0], bodyTop + pg.h / 2, c[1]); });
         bx(mP, pg.x1 - pg.x0, 0.22, 0.14, X0 + (pg.x0 + pg.x1) / 2, py, pz - pd / 2 + 0.15); bx(mP, pg.x1 - pg.x0, 0.22, 0.14, X0 + (pg.x0 + pg.x1) / 2, py, pz + pd / 2 - 0.15);
         for (var sx = pg.x0; sx <= pg.x1 + 0.01; sx += 0.45) bx(mP, 0.08, 0.2, pd + 0.3, X0 + sx, py + 0.2, pz);
@@ -374,6 +388,28 @@
         });
         tree(-LW / 2 + 1.4, lotZF - 1.4, 1); tree(LW / 2 - 1.2, lotZ0 + 2, 1.2); tree(-LW / 2 + 1.6, lotZ0 + 2.2, 0.9);
       } else tree(LW / 2 - 1.2, lotZ0 + 2, 1);
+      // ---- Patio interior: piso, espejo de agua, árbol y los ventanales que dan a él
+      (s.patios || []).forEach(function (q) {
+        var h0 = huecos[s.patios.indexOf(q)], cx = (h0.x0 + h0.x1) / 2, cz = (h0.z0 + h0.z1) / 2, mW2 = M({ color: night ? 0x1d5f80 : 0x3E9BC2, roughness: 0.08, metalness: 0.15, emissive: night ? 0x0a3550 : 0x000000 });
+        box(mConc, q.w, 0.1, q.h, cx, 0.06, cz);
+        if (q.w > 2.2 && q.h > 2.2) {
+          box(mBase, q.w * 0.76, 0.3, q.h * 0.3, cx, 0.2, h0.z1 - q.h * 0.25); box(mW2, q.w * 0.76 - 0.24, 0.04, q.h * 0.3 - 0.24, cx, 0.36, h0.z1 - q.h * 0.25);
+          tree(h0.x1 - q.w * 0.3, h0.z0 + q.h * 0.3, Math.min(1.25, q.w * 0.3));
+        }
+        var sk = s.p.sk; if (!sk) return; var kx = W / sk.W, ky = D / sk.D;
+        s.levels.forEach(function (lv, i) {
+          var l = sk.levels[i]; if (!l) return;
+          [['wins', 0.9, 1.4], ['doors', 0, 2.3]].forEach(function (c) {
+            (l[c[0]] || []).forEach(function (o) {
+              var hz = o.o === 'h', a = (hz ? o.x * kx : o.y * ky), c0 = (hz ? o.y * ky : o.x * kx), w = o.w * (hz ? kx : ky), m = a + w / 2, y0 = i && c[0] === 'wins' && w > 1.8 ? 0.3 : c[1], hh = i && c[0] === 'wins' && w > 1.8 ? 2 : c[2], L0, dir;
+              if (hz ? m < q.x || m > q.x + q.w : m < q.y || m > q.y + q.h) return;
+              if (Math.abs(c0 - (hz ? q.y : q.x)) < 0.12) { L0 = hz ? h0.z0 : h0.x0; dir = 1; } else if (Math.abs(c0 - (hz ? q.y + q.h : q.x + q.w)) < 0.12) { L0 = hz ? h0.z1 : h0.x1; dir = -1; } else return;
+              var at = function (mat, ww, h, t) { if (hz) box(mat, ww, h, t, X0 + m, lv.y + y0 + hh / 2, L0 + dir * t / 2); else box(mat, t, h, ww, L0 + dir * t / 2, lv.y + y0 + hh / 2, ZF - D + m); };
+              at(mFrame, w + 0.1, hh + 0.1, 0.05); at(mGlass, w, hh, 0.08);
+            });
+          });
+        });
+      });
       // ---- Paneles solares en azotea (mismo acomodo que la lámina FV-01)
       if (s.pv) {
         var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });

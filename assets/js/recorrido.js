@@ -774,6 +774,11 @@
         else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk, ptype: type, pk: c.pk, slots: c.slots, axis: c.axis, face: c.face, dir: c.dir, uno: c.uno });
       });
       rooms.forEach(function (r) { r.ext = r.k === 'ext'; r.area = r.w * r.h; r.label = r.unit ? r.unit + ' · ' + r.n : r.n; });
+      // Patio a doble altura: en los niveles de arriba no hay piso, se ve el jardín de la planta baja
+      if (li) rooms.forEach(function (r) {
+        var cx = r.x + r.w / 2, cy = r.y + r.h / 2, es = function (c) { return c.k === 'ext' && /patio/i.test(c.n) && !/servicio/i.test(c.n) && cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h; };
+        r.hueco = r.ext && /patio/i.test(r.n) && levels.slice(0, li).every(function (l) { return l.cells.some(es); });
+      });
       return { index: li, rooms: rooms, removed: lv.removed || [], H: hs[li], Hc: Math.max(2.4, hs[li] - (type === 'bodega' && li === 0 ? 0.6 : 0.28)), base: hs.slice(0, li).reduce(function (a, b) { return a + b; }, 0) };
     });
   }
@@ -867,7 +872,7 @@
     edges.forEach(function (e) { if (e.A && e.B && cut(e.A, e.B)) e.open = [{ lo: e.lo, hi: e.hi, y0: 0, y1: 99, kind: 'none' }]; });
     L.reached = reached;
     // Jardín / terraza: cancel corredizo desde el mejor espacio interior
-    rooms.filter(function (R) { return R.ext; }).forEach(function (X) {
+    rooms.filter(function (R) { return R.ext && !R.hueco; }).forEach(function (X) {
       var best = null, bs = -1;
       edges.forEach(function (e) {
         if (!(e.A === X || e.B === X)) return; var R = other(e, X); if (!isInt(R) || shared(e) < 1.6) return;
@@ -1305,7 +1310,7 @@
       Lk.rooms.forEach(function (R) {
         if (R.outer) return;
         if (!R.ext) { if (!MQ) cutRect(rectOfR(R), TR.filter(function (Tt) { return Tt.k === k; }).map(function (Tt) { return Tt.box; })).forEach(function (q) { K.box(g, q.x1 - q.x0, Hl - Hc + 0.02, q.z1 - q.z0, M.facade, (q.x0 + q.x1) / 2, Hc - 0.01, (q.z0 + q.z1) / 2); }); }
-        else if (k > 0) K.plane(g, R.w, R.h, M.deck, R.x + R.w / 2, 0.012, R.y + R.h / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true });
+        else if (k > 0 && !R.hueco) K.plane(g, R.w, R.h, M.deck, R.x + R.w / 2, 0.012, R.y + R.h / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true });
       });
       Lk.edges.forEach(function (e) {
         var sgn = extEdge(e);
@@ -1439,6 +1444,7 @@
       });
       L.rooms.forEach(function (R) {
         var fm = floorMat(R), y = 0;
+        if (R.hueco) { K.plane(raw, R.w, R.h, M.grass, R.x + R.w / 2, 0.004 - L.base, R.y + R.h / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true }); return; }
         if (R.ext) fm = li === 0 ? M.grass : M.deck;
         cutRect(rectOfR(R), hDn).forEach(function (q) {
           var f = K.plane(pick, q.x1 - q.x0, q.z1 - q.z0, fm, (q.x0 + q.x1) / 2, y + (R.ext ? 0.004 : 0.012), (q.z0 + q.z1) / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true });
@@ -1779,6 +1785,8 @@
       var grp2 = new T.Group(); g.add(grp2);
       var roomOcc = []; function zone(rc) { var z = Zone(R, rc, zoneSides(R, sides, rc), roomOcc); z.g = grp2; z.H = Hc; return z; }
       if (R.outer) return;
+      if (R.hueco) return;
+      if (R.ext && li === 0 && /patio/i.test(R.n) && !/servicio/i.test(R.n) && !R.outer && R.w > 2.4 && R.h > 2.4 && R.w * R.h < 60) return patioZone(R, g, zone(rect), seed);
       if (R.ext) return outdoorZone(zone(rect), seed);
       if (R.pk) return parkingZone(R, grp2, seed);
       if (R.w < 0.9 || R.h < 0.9) return;
@@ -2267,6 +2275,12 @@
       if (R.k === 'com' && /Comedor|Restaurante/.test(n)) return foodcourt(z, seed);
       if (R.k === 'serv' && /Bodega|Almacén|Cuarto de blancos|Lavandería/.test(n)) return storage(z, seed);
       return porTipo(R, z, n, seed);
+    }
+    // Patio interior: espejo de agua al frente, árbol al fondo y jardineras donde hay muro
+    function patioZone(R, g, z, seed) {
+      var w = Math.min(R.w * 0.76, 5), d = Math.min(R.h * 0.3, 2.2), e = gardenPiece({ k: 'espejo', w: w, d: d, x: 0, y: 0 }); e.position.set(R.x + R.w / 2, 0, R.y + R.h - R.h * 0.25); g.add(e);
+      z.putAt(R.x + R.w * 0.7, R.y + R.h * 0.3, 0.9, 0.9, F.tree(3.6, seed), 'N', { solid: true, noBlob: true });
+      ['N', 'W', 'E'].forEach(function (q) { if (!z.hasWall(q)) return; var rn = z.runs(q, 0.5)[0]; if (rn && rn[1] - rn[0] > 0.9) { var l = Math.min(rn[1] - rn[0], 2); z.put(q, (rn[0] + rn[1]) / 2, 0, l, 0.45, F.planter(l, 0.45)); } });
     }
     function outdoorZone(z, seed) {
       var r = RNG(seed);

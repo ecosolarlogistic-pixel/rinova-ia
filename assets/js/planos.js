@@ -85,7 +85,9 @@
       var doors = (li < sk.levels.length ? src.doors || [] : []).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: (d.w || 0.9) * (d.o === 'v' ? ky : kx), main: !!d.main }; });
       // ventanas dibujadas en el boceto (si el origen no las trae, se proponen por espacio)
       var wins = li < sk.levels.length && Array.isArray(src.wins) && src.wins.length ? src.wins.map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: d.w * (d.o === 'v' ? ky : kx) }; }) : null;
-      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, wins: wins, sk: true });
+      // muebles dibujados en el boceto: conservan su medida real
+      var mob = li < sk.levels.length && Array.isArray(src.mob) && src.mob.length ? src.mob.map(function (q) { return Object.assign({}, q, { x: q.x * kx, y: q.y * ky }); }) : null;
+      levels.push({ cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: doors, wins: wins, mob: mob, sk: true });
     }
     return levels;
   }
@@ -381,8 +383,10 @@
       if (c.sub) c.sub.forEach(function (u) { if (u.id) o.push('<rect data-rid="' + esc(u.id) + '" x="' + X(u.x) + '" y="' + Y(u.y) + '" width="' + f(u.w * s) + '" height="' + f(u.h * s) + '" fill="transparent"/>'); });
     });
     o.push('</g>');
-    // Mobiliario
-    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + furniture(lv.cells, X, Y, s, p, r) + '</g>');
+    // Mobiliario: los espacios que la persona amuebló en su boceto llevan sus piezas; los demás, la propuesta automática
+    var propio = lv.mob && window.BocetoMotor;
+    function conMueble(c) { return lv.cells.some(function (o) { return (o === c || (c.g && o.g === c.g)) && lv.mob.some(function (q) { return q.x > o.x && q.x < o.x + o.w && q.y > o.y && q.y < o.y + o.h; }); }); }
+    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + (propio ? furniture(lv.cells.filter(function (c) { return !conMueble(c); }), X, Y, s, p, r) + window.BocetoMotor.mobiliarioSvg(lv.mob, s, +X(0), +Y(0)) : furniture(lv.cells, X, Y, s, p, r)) + '</g>');
     // Muros interiores
     o.push('<g fill="none" stroke="' + (faint ? '#9AA3B2' : INK) + '" stroke-linecap="square" data-cad-layer="A-MUROS">');
     var segs = wallSegments(lv), offs = segs.filter(function (e) { return e.off; });
@@ -786,6 +790,10 @@
     var areaW = VW - 470, areaH = VH - TB - 150, s = Math.min(areaW / RW, areaH / RD), W = RW * s, D = RD * s, x0 = 90 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
     o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" fill="#F4F5F7" stroke="' + INK + '" stroke-width="4"/>');
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
+    (real || !PR.patios ? [] : PR.patios(p, r.W, r.D)).forEach(function (q) { // vacío del patio
+      var a = x0 + q.x * s, b = y0 + q.y * s, w = q.w * s, h = q.h * s;
+      o.push('<rect x="' + f(a) + '" y="' + f(b) + '" width="' + f(w) + '" height="' + f(h) + '" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M' + f(a) + ' ' + f(b) + 'l' + f(w) + ' ' + f(h) + 'M' + f(a + w) + ' ' + f(b) + 'l' + f(-w) + ' ' + f(h) + '" stroke="' + MUTED + '" stroke-dasharray="8 5"/>' + T(a + w / 2, b + h / 2, q.n.toUpperCase() + ' · VACÍO', { fs: 13, b: 1 }));
+    });
     // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
     var azLbl = [], rf = p.energy && p.energy.roof, pic = rf && rf.id && window.RinovaAzotea ? window.RinovaAzotea.img(p) : null, rz = PR.roofZones ? PR.roofZones(p, r.W, r.D) : null;
     if (pic && pic.rect) o.push('<image href="' + pic.rect + '" x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" preserveAspectRatio="none" opacity=".4"/>');
