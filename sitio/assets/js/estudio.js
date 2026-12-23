@@ -834,6 +834,6 @@
 
   syncForm(); renderAll();
   if (location.hash === '#proyectos') showView('projects');
-  if (location.hash === '#nuevo') { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
+  if (/^#(nuevo|boceto)$/.test(location.hash)) { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
   if (location.hash === '#presentar') openPresent();
 })();
