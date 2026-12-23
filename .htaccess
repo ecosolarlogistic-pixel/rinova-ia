@@ -33,4 +33,4 @@ AddType font/woff2 .woff2
   AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml application/manifest+json
 </IfModule>
 
-ErrorDocument 404 /index.html
+ErrorDocument 404 /404.html

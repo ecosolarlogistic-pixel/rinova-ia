@@ -1,0 +1,33 @@
+/* RINOVAIA — páginas de contenido (guías, glosario y 404) */
+.g-top{background:var(--navy);border-bottom:1px solid var(--navy-line)}
+.g-top-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px}
+.g-main{max-width:860px;padding:32px 0 72px}
+.g-ruta{font-size:14px;color:var(--muted)}
+.g-main h1{font-size:clamp(30px,4.6vw,46px);line-height:1.1;letter-spacing:-.02em;margin:18px 0 20px;text-wrap:balance}
+.g-main h2{font-size:clamp(22px,2.6vw,28px);margin:48px 0 14px}
+.g-main h3{margin:26px 0 6px}
+.g-main p,.g-main li,.g-main dd{max-width:72ch}
+.g-main li{margin:8px 0}
+.g-main a:not(.btn){color:var(--gold-ink)}
+.g-resp{font-size:18px;border-left:3px solid var(--gold);padding-left:18px;margin:0}
+.g-fecha{font-size:14px;color:var(--muted)}
+.g-main figure{margin:28px 0}
+.g-main figure img{width:100%;height:auto;border-radius:var(--r);border:1px solid var(--line)}
+.g-main figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.g-formula{font-family:var(--display);font-weight:600;background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px}
+.g-tabla{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r-sm)}
+.g-tabla table{width:100%;border-collapse:collapse;font-size:15px}
+.g-tabla caption{text-align:left;padding:14px 16px;font-weight:600}
+.g-tabla th,.g-tabla td{text-align:left;vertical-align:top;padding:11px 16px;border-top:1px solid var(--line)}
+.g-tabla thead th{background:var(--navy);color:#fff}
+.g-glos{margin:28px 0}
+.g-glos div{padding:16px 0;border-bottom:1px solid var(--line);scroll-margin-top:16px}
+.g-glos dt{font-family:var(--display);font-weight:600}
+.g-glos dd{margin:4px 0 0}
+.g-cta{background:var(--navy);color:#fff;border-radius:var(--r);padding:28px;margin-top:56px}
+.g-cta h2{margin:0}
+.g-cta .btn{margin:4px 6px 4px 0}
+.g-foot{background:var(--navy);color:var(--navy-text);padding:32px 0;font-size:14px}
+.g-foot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+.g-foot a{color:#fff;display:inline-block;padding:6px 0}
+@media(max-width:480px){.g-top .btn{padding:9px 12px;white-space:nowrap}.g-top .logo .wm b{font-size:15px}.g-tabla th,.g-tabla td{padding:10px 12px}}
