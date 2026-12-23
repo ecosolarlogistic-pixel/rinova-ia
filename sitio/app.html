@@ -41,8 +41,8 @@
 <!-- /App instalable -->
 <link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/rinova.css?v=20261258">
-<link rel="stylesheet" href="assets/css/boceto.css?v=20261258">
+<link rel="stylesheet" href="assets/css/rinova.css?v=20261259">
+<link rel="stylesheet" href="assets/css/boceto.css?v=20261259">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -787,6 +787,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
     <a class="logo on-dark" href="index.html" aria-label="RINOVAIA, ir al sitio"><img src="assets/img/isotipo.svg" alt="" width="40" height="34"><span class="wm"><b>RINOVAIA</b><small>Plataforma</small></span></a>
     <div class="grp">Trabajo</div>
     <button class="nv" data-view="projects"><svg><use href="#i-edif"/></svg>Proyectos<span class="count">6</span></button>
+    <button type="button" class="nv" data-boceto><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/><path d="M13.500 7l3.500 3.500M14 20h6"/></svg><span>Crear boceto</span></button>
     <button class="nv" data-view="studio" aria-current="page"><svg><use href="#i-eye"/></svg>Estudio de diseño</button>
     <div class="grp">Módulos</div>
     <button class="nv" data-tab-jump="planos"><svg><use href="#i-plano"/></svg>Planos</button>
@@ -805,7 +806,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
     <div class="topm">
       <a class="logo on-dark compact" href="index.html" aria-label="RINOVAIA, ir al sitio"><img src="assets/img/isotipo.svg" alt="" width="34" height="29"><span class="wm"><b>RINOVAIA</b></span></a>
       <label class="sr" for="mNav">Sección</label>
-      <select id="mNav"><option value="projects">Proyectos</option><option value="studio" selected>Estudio de diseño</option><option value="obra">Obra</option><option value="ai">RINOVAIA AI</option><option value="present">Presentación</option><option value="dist">Distribuidores</option></select>
+      <select id="mNav"><option value="projects">Proyectos</option><option value="boceto">Crear boceto</option><option value="studio" selected>Estudio de diseño</option><option value="obra">Obra</option><option value="ai">RINOVAIA AI</option><option value="present">Presentación</option><option value="dist">Distribuidores</option></select>
     </div>
 
     <main class="main" id="main">
@@ -1549,41 +1550,41 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
   // RINOVAIA AI: función de Supabase (supabase/functions/rinova-ia). Si no está desplegada, la app usa el análisis por reglas.
   window.RINOVA_IA = { endpoint: 'https://evjoqaphylggvojthezj.supabase.co/functions/v1/rinova-ia', key: 'sb_publishable_ll_SpxeCPe8VEFVVX1KpMg_s6DfoWkX' };
 </script>
-<script src="assets/js/facade.js?v=20261258"></script>
-<script src="assets/js/proyecto.js?v=20261258"></script>
-<script src="assets/js/planos.js?v=20261258"></script>
-<script src="assets/js/fachada.js?v=20261258"></script>
-<script src="assets/js/svg-multiformato.js?v=20261258"></script>
-<script src="assets/js/exportar-plano.js?v=20261258"></script>
-<script src="assets/js/geoubicacion.js?v=20261258"></script>
-<script src="assets/js/estudio.js?v=20261258"></script>
-<script src="assets/js/visor-pantalla.js?v=20261258"></script>
-<script src="assets/js/modelo-foto.js?v=20261258"></script>
-<script src="assets/js/render3d.js?v=20261258"></script>
-<script src="assets/js/fachada-ui.js?v=20261258"></script>
-<script src="assets/js/fachada-detalle.js?v=20261258"></script>
-<script src="assets/js/geoubicacion-ui.js?v=20261258"></script>
-<script src="assets/js/fachada-detalle-ui.js?v=20261258"></script>
-<script src="assets/js/recorrido.js?v=20261258"></script>
-<script src="assets/js/recorrido-ui.js?v=20261258"></script>
-<script src="assets/js/planta3d.js?v=20261258"></script>
-<script src="assets/js/espacios.js?v=20261258"></script>
-<script src="assets/js/planos-pantalla.js?v=20261258"></script>
-<script src="assets/js/visor-plano.js?v=20261258"></script>
-<script src="assets/js/presentar.js?v=20261258"></script>
-<script src="assets/js/lectura-plano.js?v=20261258"></script>
-<script src="assets/js/croquis.js?v=20261258"></script>
-<script src="assets/js/boceto-motor.js?v=20261258"></script>
-<script src="assets/js/boceto-muebles.js?v=20261258"></script>
-<script src="assets/js/boceto-video.js?v=20261258"></script>
-<script src="assets/js/boceto.js?v=20261258"></script>
-<script src="assets/js/ficha.js?v=20261258"></script>
-<script src="assets/js/boceto-app.js?v=20261258"></script>
-<script src="assets/js/azotea.js?v=20261258"></script>
-<script src="assets/js/plataforma.js?v=20261258"></script>
+<script src="assets/js/facade.js?v=20261259"></script>
+<script src="assets/js/proyecto.js?v=20261259"></script>
+<script src="assets/js/planos.js?v=20261259"></script>
+<script src="assets/js/fachada.js?v=20261259"></script>
+<script src="assets/js/svg-multiformato.js?v=20261259"></script>
+<script src="assets/js/exportar-plano.js?v=20261259"></script>
+<script src="assets/js/geoubicacion.js?v=20261259"></script>
+<script src="assets/js/estudio.js?v=20261259"></script>
+<script src="assets/js/visor-pantalla.js?v=20261259"></script>
+<script src="assets/js/modelo-foto.js?v=20261259"></script>
+<script src="assets/js/render3d.js?v=20261259"></script>
+<script src="assets/js/fachada-ui.js?v=20261259"></script>
+<script src="assets/js/fachada-detalle.js?v=20261259"></script>
+<script src="assets/js/geoubicacion-ui.js?v=20261259"></script>
+<script src="assets/js/fachada-detalle-ui.js?v=20261259"></script>
+<script src="assets/js/recorrido.js?v=20261259"></script>
+<script src="assets/js/recorrido-ui.js?v=20261259"></script>
+<script src="assets/js/planta3d.js?v=20261259"></script>
+<script src="assets/js/espacios.js?v=20261259"></script>
+<script src="assets/js/planos-pantalla.js?v=20261259"></script>
+<script src="assets/js/visor-plano.js?v=20261259"></script>
+<script src="assets/js/presentar.js?v=20261259"></script>
+<script src="assets/js/lectura-plano.js?v=20261259"></script>
+<script src="assets/js/croquis.js?v=20261259"></script>
+<script src="assets/js/boceto-motor.js?v=20261259"></script>
+<script src="assets/js/boceto-muebles.js?v=20261259"></script>
+<script src="assets/js/boceto-video.js?v=20261259"></script>
+<script src="assets/js/boceto.js?v=20261259"></script>
+<script src="assets/js/ficha.js?v=20261259"></script>
+<script src="assets/js/boceto-app.js?v=20261259"></script>
+<script src="assets/js/azotea.js?v=20261259"></script>
+<script src="assets/js/plataforma.js?v=20261259"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261258"></script>
-<script src="assets/js/nube.js?v=20261258"></script>
-<script src="pwa.js?v=20261258" defer></script>
+<script src="assets/js/sesion.js?v=20261259"></script>
+<script src="assets/js/nube.js?v=20261259"></script>
+<script src="pwa.js?v=20261259" defer></script>
 </body>
 </html>
