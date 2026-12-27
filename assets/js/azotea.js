@@ -49,6 +49,8 @@
       return page.render({ canvasContext: g, viewport: vp }).promise.then(function () { return c; });
     });
   }
+  // Lector de planos para otros módulos (calcar un terreno en Fraccionamientos): foto o PDF → canvas
+  window.RinovaAzotea.leer = function (file) { return /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? readAs(file, 'readAsArrayBuffer').then(pdfFirstPage) : readAs(file, 'readAsDataURL').then(loadImg).then(function (im) { return toCanvas(im, 2000); }); };
   // Contorno sugerido: en un dibujo (fondo claro) es el rectángulo que encierra el trazo; en una foto, toda la imagen
   function autoFrame(c) {
     var k = Math.min(1, 220 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
