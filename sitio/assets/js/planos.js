@@ -63,6 +63,17 @@
      Medidas en metros desde la esquina superior izquierda del contorno construido; abajo = calle.
      Los rectángulos con el mismo «g» son un solo espacio (en L): el muro entre ellos se quita. */
   function hasSketch(p) { return !!(p.sk && Array.isArray(p.sk.levels) && p.sk.levels.length && p.sk.W > 0 && p.sk.D > 0); }
+  // Azotea dibujada en el boceto, con la misma forma que una planta (la usan su lámina y el recorrido). null = sin azotea dibujada
+  function azoteaLevel(p, r) {
+    var A = PR.azotea && hasSketch(p) ? PR.azotea(p, r.W, r.D) : null; if (!A) return null;
+    var cells = A.rooms.filter(function (q) { return q.w > 0.05 && q.h > 0.05; }).map(function (q, i) {
+      var c = { id: 'skaz-' + i, wk: 'skaz-' + i, n: q.n, k: q.k, x: q.x, y: q.y, w: q.w, h: q.h, m2: q.w * q.h, g: q.g != null ? 'g' + q.g : null };
+      c.tapa = A.pergolas.some(function (g) { return Math.max(0, Math.min(c.x + c.w, g.x + g.w) - Math.max(c.x, g.x)) * Math.max(0, Math.min(c.y + c.h, g.y + g.h) - Math.max(c.y, g.y)) > c.m2 * 0.4; });
+      return c;
+    }), removed = [];
+    for (var a = 0; a < cells.length; a++) for (var b = a + 1; b < cells.length; b++) if (cells[a].g && cells[a].g === cells[b].g && sharedEdge(cells[a], cells[b])) removed.push({ a: cells[a].wk, b: cells[b].wk, auto: true });
+    return { cells: cells, yMid: r.D / 2, note: '', removed: removed, doors: A.doors, wins: A.wins, mob: A.mob.concat((p.sk.azotea.eq || []).filter(function (q) { return q.k !== 'panel'; }).map(function (q) { return Object.assign({}, q, { x: q.x * r.W / p.sk.W, y: q.y * r.D / p.sk.D }); })), sk: true, az: A };
+  }
   function sketchLevels(p, r) {
     var sk = p.sk, kx = r.W / sk.W, ky = r.D / sk.D, levels = [], F = Math.max(1, p.floors | 0);
     for (var li = 0; li < F; li++) {
@@ -357,7 +368,7 @@
 
   /* ---------- Planta arquitectónica / instalaciones ---------- */
   function planSheet(ctx, li, layers) {
-    var p = ctx.p, r = ctx.r, lv = ctx.levels[li];
+    var p = ctx.p, r = ctx.r, lv = li === 'az' ? ctx.az : ctx.levels[li];
     var areaW = VW - 220, areaH = VH - TB - 160;
     var s = Math.min(areaW / r.W, areaH / r.D), W = r.W * s, D = r.D * s;
     var x0 = 110 + (areaW - W) / 2, y0 = 70 + (areaH - D) / 2;
@@ -386,7 +397,7 @@
     // Mobiliario: los espacios que la persona amuebló en su boceto llevan sus piezas; los demás, la propuesta automática
     var propio = lv.mob && window.BocetoMotor;
     function conMueble(c) { return lv.cells.some(function (o) { return (o === c || (c.g && o.g === c.g)) && lv.mob.some(function (q) { return q.x > o.x && q.x < o.x + o.w && q.y > o.y && q.y < o.y + o.h; }); }); }
-    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + (propio ? furniture(lv.cells.filter(function (c) { return !conMueble(c); }), X, Y, s, p, r) + window.BocetoMotor.mobiliarioSvg(lv.mob, s, +X(0), +Y(0)) : furniture(lv.cells, X, Y, s, p, r)) + '</g>');
+    if (on.arq) o.push('<g data-cad-layer="A-MOBILIARIO">' + (propio ? furniture(lv.cells.filter(function (c) { return !conMueble(c) && (!lv.az || /Escalera/.test(c.n)); }), X, Y, s, p, r) + window.BocetoMotor.mobiliarioSvg(lv.mob, s, +X(0), +Y(0)) : furniture(lv.cells, X, Y, s, p, r)) + '</g>');
     // Muros interiores
     o.push('<g fill="none" stroke="' + (faint ? '#9AA3B2' : INK) + '" stroke-linecap="square" data-cad-layer="A-MUROS">');
     var segs = wallSegments(lv), offs = segs.filter(function (e) { return e.off; });
@@ -398,7 +409,7 @@
     });
     o.push('<rect x="' + f(x0) + '" y="' + f(y0) + '" width="' + f(W) + '" height="' + f(D) + '" stroke-width="5.5"/></g>');
     // Columnas
-    if (on.arq || on.est) {
+    if ((on.arq || on.est) && !lv.az) {
       var cs = Math.max(6, Math.min(14, (r.col.s[0] / 100) * s));
       o.push('<g fill="' + INK + '" data-cad-layer="E-COLUMNAS">');
       var pkC = lv.parking && lv.parking.colX;
@@ -412,17 +423,17 @@
     o.push('<g text-anchor="middle" fill="' + INK + '" data-cad-layer="A-TEXTO">');
     // un espacio en L (varios rectángulos del mismo grupo) lleva un solo rótulo, en su tramo mayor, con el área total
     var gArea = {}, gMain = {};
-    lv.cells.forEach(function (c) { if (!c.g) return; gArea[c.g] = (gArea[c.g] || 0) + c.m2; if (!gMain[c.g] || c.m2 > gMain[c.g].m2) gMain[c.g] = c; });
+    lv.cells.forEach(function (c) { if (!c.g) return; gArea[c.g] = (gArea[c.g] || 0) + c.m2; var g0 = gMain[c.g]; if (!g0 || (c.tapa ? g0.tapa && c.m2 > g0.m2 : g0.tapa || c.m2 > g0.m2)) gMain[c.g] = c; }); // bajo la pérgola solar el rótulo no se leería
     lv.cells.forEach(function (c) {
       if (c.g && gMain[c.g] !== c) return;
-      var fs = c.w * s > 130 && c.h * s > 60 ? 13 : c.w * s > 70 ? 11 : 9.5, cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2);
+      var fs = c.w * s > 130 && c.h * s > 60 ? 13 : c.w * s > 70 ? 11 : 9.5, cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2); if (lv.az && c.k !== 'ext') { fs = Math.min(fs, (c.w * s - 10) / (c.n.length * 0.58)); cy = Y(c.y + c.h * 0.72); }
       if (c.sub) {
         o.push('<text x="' + cx + '" y="' + f(Y(c.y) + 15) + '" font-size="11" font-weight="800" fill="' + TECH + '">' + esc(c.n.toUpperCase()) + ' · ' + n1(c.m2) + ' m²</text>');
         if (on.arq) c.sub.forEach(function (u) { if (u.w * s > 34 && u.h * s > 22) o.push('<text x="' + X(u.x + u.w / 2) + '" y="' + f(Y(u.y + u.h / 2) + 3) + '" font-size="' + (u.w * s > 70 ? 10 : 8.5) + '" font-weight="600">' + esc(u.n) + '</text>'); });
         return;
       }
       if (c.w * s < 40 || c.h * s < 26) return;
-      o.push('<text x="' + cx + '" y="' + f(cy - 2) + '" font-size="' + fs + '" font-weight="700">' + esc(clip(c.n, c.w * s / (fs * 0.58))) + '</text>');
+      o.push('<text x="' + cx + '" y="' + f(cy - 2) + '" font-size="' + fs + '" font-weight="700">' + esc(lv.az ? c.n : clip(c.n, c.w * s / (fs * 0.58))) + '</text>');
       o.push('<text x="' + cx + '" y="' + f(cy + fs + 1) + '" font-size="' + (fs - 2) + '" fill="' + MUTED + '">' + n1(c.g ? gArea[c.g] : c.m2) + ' m²</text>');
     });
     o.push('</g>');
@@ -441,7 +452,8 @@
       o.push('<text x="' + f(cx2 + 10) + '" y="' + f(y0 + D / 2) + '" stroke="none" transform="rotate(90 ' + f(cx2 + 10) + ' ' + f(y0 + D / 2) + ')" text-anchor="middle">' + n2(r.D) + ' m</text>');
       o.push('</g>');
     }
-    if (li === 0 && on.arq) o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 72) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
+    if (lv.az) o.push(azoteaSvg(lv.az, r.energy && r.energy.layout, X, Y, s, 0.42));
+    if ((li === 0 || lv.az) && on.arq) o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 72) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
     o.push(north(VW - 60, 62));
     o.push(scaleBar(s));
     o.push(legend(on));
@@ -739,6 +751,7 @@
     o.push('<g stroke="' + INK + '" stroke-width=".5" opacity=".35">');
     for (var h = -r.D * s; h < r.W * s; h += 10) o.push('<line x1="' + f(Math.max(bx, bx + h)) + '" y1="' + f(by + (h < 0 ? -h : 0)) + '" x2="' + f(Math.min(bx + r.W * s, bx + h + r.D * s)) + '" y2="' + f(by + Math.min(r.D * s, r.W * s - h)) + '"/>');
     o.push('</g>');
+    var azC = ctx.az && ctx.az.az; if (azC) o.push(azCuartosSvg(azC, function (m) { return f(bx + m * s); }, function (m) { return f(by + m * s); }, s, false), azC.pergolas.map(function (g) { return '<rect x="' + f(bx + g.x * s) + '" y="' + f(by + g.y * s) + '" width="' + f(g.w * s) + '" height="' + f(g.h * s) + '" fill="none" stroke="' + GOLD + '" stroke-width="1.6"/>'; }).join(''));
     if (r.energy && r.energy.layout) o.push(pvSvg(r.energy.layout, function (m) { return f(bx + m * s); }, function (m) { return f(by + m * s); }, s, 0.55));
     o.push('<text x="' + f(bx + r.W * s / 2) + '" y="' + f(by + r.D * s / 2) + '" text-anchor="middle" font-size="14" font-weight="800" fill="' + INK + '">' + esc(PR.tipoNombre(p).toUpperCase()) + '</text>');
     o.push('<text x="' + f(bx + r.W * s / 2) + '" y="' + f(by + r.D * s / 2 + 18) + '" text-anchor="middle" font-size="11" fill="' + MUTED + '">' + p.floors + (p.floors === 1 ? ' nivel' : ' niveles') + ' · desplante ' + n1(r.footprint) + ' m²</text>');
@@ -766,6 +779,39 @@
     return o.join('');
   }
 
+  // Pérgolas (con los módulos que las techan) de la azotea dibujada; op: opacidad de los módulos para que se vea lo que hay debajo
+  function azoteaSvg(A, pv, X, Y, s, op) {
+    var o = [], L = (pv || []).filter(function (q) { return q.alt != null; });
+    if (L.length) o.push('<g data-cad-layer="FV-SOLAR">' + pvSvg(L, X, Y, s, op) + '</g>');
+    A.pergolas.forEach(function (g) {
+      var N = L.filter(function (q) { var x = q.x + q.w / 2, y = q.y + q.h / 2; return q.top && x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h; }).length, nx = Math.max(1, Math.ceil((g.w - 0.3) / 3.4)), nz = Math.max(1, Math.ceil((g.h - 0.3) / 5)), i, j;
+      o.push('<g data-cad-layer="A-PERGOLA"><rect x="' + X(g.x) + '" y="' + Y(g.y) + '" width="' + f(g.w * s) + '" height="' + f(g.h * s) + '" fill="none" stroke="' + GOLD + '" stroke-width="2.2" stroke-dasharray="9 4"/>');
+      for (i = 0; i <= nx; i++) for (j = 0; j <= nz; j++) o.push('<rect x="' + f(+X(g.x + 0.12 + (g.w - 0.24) * i / nx) - 4) + '" y="' + f(+Y(g.y + 0.15 + (g.h - 0.3) * j / nz) - 4) + '" width="8" height="8" fill="' + GOLD + '" stroke="#fff" stroke-width=".8"/>');
+      var t = N ? 'PÉRGOLA SOLAR · ' + N + ' módulos · da sombra y genera · ' + n1(g.w * g.h) + ' m² techados' : 'PÉRGOLA · ' + n1(g.w * g.h) + ' m²', fs = Math.min(12, (g.w * s - 24) / (t.length * 0.6));
+      var tw = t.length * fs * 0.6 + 12, ty = +Y(g.y + g.h) - fs - 14; // franja al frente de la pérgola: no tapa la mesa ni las celdas
+      o.push('</g><g data-cad-layer="A-TEXTO"><rect x="' + f(+X(g.x + g.w / 2) - tw / 2) + '" y="' + f(ty) + '" width="' + f(tw) + '" height="' + f(fs + 8) + '" rx="3" fill="#fff" stroke="' + GOLD + '"/><text x="' + X(g.x + g.w / 2) + '" y="' + f(ty + fs + 1.5) + '" text-anchor="middle" font-size="' + f(fs) + '" font-weight="800" fill="#6B4C10">' + t + '</text></g>');
+    });
+    return o.join('');
+  }
+  // Cuartos, puertas y equipo de la azotea dibujada (láminas FV-01 y de conjunto)
+  function azCuartosSvg(A, X, Y, s, det) {
+    var o = [];
+    A.cuartos.forEach(function (c) {
+      o.push('<rect x="' + X(c.x) + '" y="' + Y(c.y) + '" width="' + f(c.w * s) + '" height="' + f(c.h * s) + '" fill="' + (c.electrico ? '#FFF6DC' : '#E4E8EE') + '" stroke="' + INK + '" stroke-width="' + (det ? 3 : 1.6) + '"/>');
+      if (det) c.puertas.forEach(function (d) {
+        var h = d.lado === 'N' || d.lado === 'S', x = c.x + (h ? d.a : d.lado === 'E' ? c.w : 0), y = c.y + (h ? (d.lado === 'S' ? c.h : 0) : d.a), L = d.w * s, dr = d.lado === 'S' || d.lado === 'E' ? 1 : -1;
+        o.push(h ? '<rect x="' + X(x) + '" y="' + f(+Y(y) - 3) + '" width="' + f(L) + '" height="6" fill="#fff"/><path d="M' + X(x) + ' ' + Y(y) + 'v' + f(dr * L) + 'A' + f(L) + ' ' + f(L) + ' 0 0 ' + (dr > 0 ? 0 : 1) + ' ' + f(+X(x) + L) + ' ' + Y(y) + '" fill="none" stroke="' + MUTED + '"/>'
+          : '<rect x="' + f(+X(x) - 3) + '" y="' + Y(y) + '" width="6" height="' + f(L) + '" fill="#fff"/><path d="M' + X(x) + ' ' + Y(y) + 'h' + f(dr * L) + 'A' + f(L) + ' ' + f(L) + ' 0 0 ' + (dr > 0 ? 1 : 0) + ' ' + X(x) + ' ' + f(+Y(y) + L) + '" fill="none" stroke="' + MUTED + '"/>');
+      });
+      if (det && c.w * s > 40) o.push('<text x="' + X(c.x + c.w / 2) + '" y="' + f(+Y(c.y + c.h * 0.74) + 4) + '" text-anchor="middle" font-size="' + f(Math.min(10.5, (c.w * s - 8) / (c.n.length * 0.58))) + '" font-weight="700" fill="' + INK + '" stroke="#fff" stroke-width="3" paint-order="stroke">' + esc(c.n) + '</text>' + (c.escalera ? '<text x="' + X(c.x + c.w / 2) + '" y="' + f(+Y(c.y + c.h * 0.74) + 17) + '" text-anchor="middle" font-size="9" fill="' + MUTED + '">acceso a azotea</text>' : ''));
+    });
+    if (det) {
+      var N = { gabbat: 'BAT', bateria: 'BAT', inversor: 'INV', protecciones: 'PROT' };
+      A.equipo.forEach(function (q) { if (!N[q.k]) return; o.push('<rect x="' + X(q.x) + '" y="' + Y(q.y) + '" width="' + f(q.w * s) + '" height="' + f(q.h * s) + '" fill="' + TECH + '"/><text x="' + X(q.x + q.w / 2) + '" y="' + f(+Y(q.y + q.h / 2) + 2.6) + '" text-anchor="middle" font-size="7" font-weight="700" fill="' + (q.w * s > 15 ? '#fff' : TECH) + '"' + (q.w * s > 15 ? '' : ' dx="-18"') + '>' + N[q.k] + '</text>'); });
+      A.tinacos.forEach(function (q) { var cr = Math.min(q.w, q.h) * s / 2; o.push('<circle cx="' + X(q.x + q.w / 2) + '" cy="' + Y(q.y + q.h / 2) + '" r="' + f(cr) + '" fill="#fff" stroke="' + INK + '" stroke-width="1.4"/><text x="' + X(q.x + q.w / 2) + '" y="' + f(+Y(q.y + q.h / 2) + 3) + '" text-anchor="middle" font-size="7.5" fill="' + MUTED + '">TINACO</text>'); });
+    }
+    return o.join('');
+  }
   // Módulos fotovoltaicos en planta (azotea)
   function pvSvg(list, X, Y, s, op) {
     var o = ['<g opacity="' + (op || 1) + '">'];
@@ -792,7 +838,7 @@
     o.push('<rect x="' + f(x0 + 0.25 * s) + '" y="' + f(y0 + 0.25 * s) + '" width="' + f(W - 0.5 * s) + '" height="' + f(D - 0.5 * s) + '" fill="none" stroke="' + MUTED + '" stroke-dasharray="6 4"/>');
     (real || !PR.patios ? [] : PR.patios(p, r.W, r.D)).forEach(function (q) { // vacío del patio
       var a = x0 + q.x * s, b = y0 + q.y * s, w = q.w * s, h = q.h * s;
-      o.push('<rect x="' + f(a) + '" y="' + f(b) + '" width="' + f(w) + '" height="' + f(h) + '" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M' + f(a) + ' ' + f(b) + 'l' + f(w) + ' ' + f(h) + 'M' + f(a + w) + ' ' + f(b) + 'l' + f(-w) + ' ' + f(h) + '" stroke="' + MUTED + '" stroke-dasharray="8 5"/>' + T(a + w / 2, b + h / 2, q.n.toUpperCase() + ' · VACÍO', { fs: 13, b: 1 }));
+      o.push('<rect x="' + f(a) + '" y="' + f(b) + '" width="' + f(w) + '" height="' + f(h) + '" fill="#fff" stroke="' + INK + '" stroke-width="3"/><path d="M' + f(a) + ' ' + f(b) + 'l' + f(w) + ' ' + f(h) + 'M' + f(a + w) + ' ' + f(b) + 'l' + f(-w) + ' ' + f(h) + '" stroke="' + MUTED + '" stroke-dasharray="8 5"/>' + '<text x="' + f(a + w / 2) + '" y="' + f(b + h / 2) + '" font-size="' + f(Math.min(13, w / ((q.n.length + 8) * 0.72))) + '" font-weight="700" text-anchor="middle" fill="' + INK + '">' + esc(q.n.toUpperCase() + ' · VACÍO') + '</text>');
     });
     // Plano de azotea subido: la imagen de fondo (tenue) y las zonas útiles y obstáculos que marcó el usuario
     var azLbl = [], rf = p.energy && p.energy.roof, pic = rf && rf.id && window.RinovaAzotea ? window.RinovaAzotea.img(p) : null, rz = PR.roofZones ? PR.roofZones(p, r.W, r.D) : null;
@@ -806,7 +852,9 @@
       (rz.top || []).forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(184,134,43,.10)" stroke="' + GOLD + '" stroke-width="1.6" stroke-dasharray="4 3"/>'); azLbl.push('<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y1 * s - 5) + '" font-size="9.5" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">ESTRUCTURA ELEVADA · ' + n1(z.hz || 2.6) + ' m</text>'); });
       rz.no.forEach(function (z, k) { o.push(zShape(z, x0, y0, s) + ' fill="rgba(192,57,43,.12)" stroke="#C0392B" stroke-width="1.4"/>' + (z.poly ? '' : '<line x1="' + f(x0 + z.x0 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x1 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/><line x1="' + f(x0 + z.x1 * s) + '" y1="' + f(y0 + z.y0 * s) + '" x2="' + f(x0 + z.x0 * s) + '" y2="' + f(y0 + z.y1 * s) + '" stroke="#C0392B" stroke-width=".8"/>') + '<text x="' + f(x0 + z.x0 * s + 4) + '" y="' + f(y0 + z.y0 * s + 12) + '" font-size="9.5" font-weight="700" fill="#C0392B">OBSTÁCULO ' + (k + 1) + '</text>'); });
     }
-    if (en.layout) o.push(pvSvg(en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
+    var azF = !real && ctx.az ? ctx.az.az : null, fxX = function (m) { return f(x0 + m * s); }, fxY = function (m) { return f(y0 + m * s); }, pgF = !real && PR.pergolaFx ? PR.pergolaFx(p, r.W, r.D) : null;
+    if (azF) o.push(azCuartosSvg(azF, fxX, fxY, s, true));
+    if (en.layout) o.push(pvSvg(azF ? (en.layoutRoof || en.layout).filter(function (q) { return q.alt == null; }) : en.layoutRoof || en.layout, function (m) { return f(x0 + m * s); }, function (m) { return f(y0 + m * s); }, s));
     // Carport: contorno de la estructura, columnas (máx. 4 m entre ejes) y alturas de inicio (frente) y fin (fondo)
     var cpb = en.carport && en.carport.box;
     if (cpb) {
@@ -818,13 +866,16 @@
       azLbl.push('<text x="' + f(cX + 4) + '" y="' + f(cY - 6) + '" font-size="10" font-weight="700" fill="#8A6418" paint-order="stroke" stroke="#fff" stroke-width="3">CARPORT · ' + n2(cpb.x1 - cpb.x0) + ' × ' + n2(cpb.y1 - cpb.y0) + ' m · inicio (frente) ' + n1(en.carport.h0) + ' m → fin (fondo) ' + n1(en.carport.h1) + ' m · ' + n1(Math.abs(en.carport.ang) * 180 / Math.PI) + '°</text>');
     }
     o.push(azLbl.join(''));
-    if (!real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola) o.push('<rect x="' + f(x0 + r.W * 0.06 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.55) * s) + '" width="' + f(r.W * 0.56 * s) + '" height="' + f(r.D * 0.55 * s) + '" fill="none" stroke="' + GOLD + '" stroke-dasharray="5 3"/><text x="' + f(x0 + r.W * 0.34 * s) + '" y="' + f(y0 + (r.D - 0.4 - r.D * 0.27) * s) + '" font-size="11" font-weight="700" text-anchor="middle" fill="' + GOLD + '">PÉRGOLA / TERRAZA</text>');
+    if (azF) o.push(azoteaSvg(azF, en.layoutRoof || en.layout, fxX, fxY, s, 1));
+    if (pgF) o.push('<rect x="' + fxX(pgF.x) + '" y="' + fxY(pgF.y) + '" width="' + f(pgF.w * s) + '" height="' + f(pgF.h * s) + '" fill="none" stroke="' + GOLD + '" stroke-width="2" stroke-dasharray="7 4"/><text x="' + fxX(pgF.x + pgF.w / 2) + '" y="' + f(+fxY(pgF.y + pgF.h) - 6) + '" font-size="11" font-weight="700" text-anchor="middle" fill="#6B4C10" stroke="#fff" stroke-width="3.5" paint-order="stroke">' + (en.pergolaSolar ? 'PÉRGOLA SOLAR · ' + en.pergolaSolar + ' módulos' : 'PÉRGOLA / TERRAZA') + '</text>');
     o.push('<text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 40) + '" font-size="11" font-weight="700" letter-spacing="3" text-anchor="middle" fill="' + MUTED + '">— C A L L E —</text>');
     o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0) + '" y1="' + f(y0 + D + 18) + '" x2="' + f(x0 + W) + '" y2="' + f(y0 + D + 18) + '"/><text x="' + f(x0 + W / 2) + '" y="' + f(y0 + D + 14) + '" text-anchor="middle" stroke="none">' + n2(RW) + ' m</text></g>');
     o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="11.5" font-weight="600"><line x1="' + f(x0 - 18) + '" y1="' + f(y0) + '" x2="' + f(x0 - 18) + '" y2="' + f(y0 + D) + '"/><text x="' + f(x0 - 24) + '" y="' + f(y0 + D / 2) + '" text-anchor="middle" stroke="none" transform="rotate(-90 ' + f(x0 - 24) + ' ' + f(y0 + D / 2) + ')">' + n2(RD) + ' m</text></g>');
     // cuadro del sistema
     var rows = [];
     if (en.kwp) rows.push(['Potencia', n2(en.kwp) + ' kWp'], ['Módulos', en.panels + ' × ' + PR.FV.panelW + ' W'], ['Caben en azotea', en.roofMax + ' módulos'], ['Inversor', en.inversorKw + ' kW'], ['Generación', Math.round(en.gen).toLocaleString('es-MX') + ' kWh/mes'], ['Consumo est.', Math.round(en.mensual).toLocaleString('es-MX') + ' kWh/mes'], ['Horas sol pico', n1(en.hsp) + ' h']);
+    if (en.pergolaSolar) rows.push(['Techan la pérgola', en.pergolaSolar + ' módulos (sombra + energía)']);
+    if (azF && azF.cuartos.some(function (c) { return c.electrico; })) rows.push(['Equipo', 'En ' + azF.cuartos.filter(function (c) { return c.electrico; })[0].n.toLowerCase()]);
     if (en.kwp && real) rows.push(['Azotea (plano)', n2(RW) + ' × ' + n2(RD) + ' m']);
     if (en.kwp && rz) rows.push(['Área útil marcada', rz.area ? n1(rz.area) + ' m²' : 'Toda la azotea']);
     if (en.kwp && cpb) rows.push(['Carport (inicio → fin)', n1(en.carport.h0) + ' → ' + n1(en.carport.h1) + ' m'], ['Bloque carport', n2(cpb.x1 - cpb.x0) + ' × ' + n2(cpb.y1 - cpb.y0) + ' m · ' + n1(Math.abs(en.carport.ang) * 180 / Math.PI) + '°']);
@@ -1006,7 +1057,7 @@
   /* ---------- Corte ---------- */
   function sectionSheet(ctx) {
     var p = ctx.p, r = ctx.r, o = [], H = heights(p), lv = ctx.levels;
-    var areaW = VW - 260, areaH = VH - TB - 150, s = Math.min(areaW / r.D, areaH / (H.total + 2.2));
+    var areaW = VW - 260, areaH = VH - TB - 150, azS = ctx.az && ctx.az.az, extra = azS ? 2.6 : 0, s = Math.min(areaW / r.D, areaH / (H.total + 2.2 + extra));
     var x0 = 140 + (areaW - r.D * s) / 2, g = 60 + areaH - 1.4 * s; // nivel de terreno
     function Y(m) { return f(g - m * s); } function X(m) { return f(x0 + m * s); }
     o.push('<rect x="40" y="' + f(g) + '" width="' + (VW - 80) + '" height="' + f(1.6 * s) + '" fill="#EFE9DC"/>');
@@ -1029,9 +1080,26 @@
       o.push('<g stroke="' + GOLD + '" fill="' + GOLD + '" font-size="10"><line x1="' + f(x0 - 30) + '" y1="' + Y(y1) + '" x2="' + f(x0 - 30) + '" y2="' + Y(y2) + '"/><line x1="' + f(x0 - 35) + '" y1="' + Y(y2) + '" x2="' + f(x0 - 25) + '" y2="' + Y(y2) + '"/><text x="' + f(x0 - 38) + '" y="' + f(Y(y1 + h / 2) + 3) + '" text-anchor="end" stroke="none">' + n2(h) + '</text></g>');
       acc = y2;
     });
+    // Azotea dibujada: pérgola solar, cubo de escalera (con la escalera que llega a ella) y cuarto eléctrico
+    if (azS) {
+      azS.cuartos.slice().sort(function (a, b) { return Math.abs(b.x + b.w / 2 - r.W / 2) - Math.abs(a.x + a.w / 2 - r.W / 2); }).forEach(function (c) {
+        var corta = c.x <= r.W / 2 && c.x + c.w >= r.W / 2;
+        o.push('<rect x="' + X(c.y) + '" y="' + Y(acc + c.hz) + '" width="' + f(c.h * s) + '" height="' + f(c.hz * s) + '" fill="' + (corta ? (c.electrico ? '#FFF6DC' : '#fff') : '#EEF1F5') + '" stroke="' + INK + '" stroke-width="' + (corta ? 3 : 1) + '"/><rect x="' + X(c.y - 0.15) + '" y="' + Y(acc + c.hz) + '" width="' + f((c.h + 0.3) * s) + '" height="' + f(slab) + '" fill="' + (corta ? INK : MUTED) + '"/><text x="' + X(c.y + c.h / 2) + '" y="' + f(+Y(acc + c.hz) - (corta ? 6 : 19)) + '" text-anchor="middle" font-size="10" font-weight="700" fill="' + INK + '">' + esc(c.n) + (corta ? '' : ' (atrás)') + '</text>');
+      });
+      var stA = azS.cuartos.filter(function (c) { return c.escalera; })[0];
+      if (stA) { var ya = 0; H.hs.forEach(function (h, i) { var a = stA.y + 0.3, b = stA.y + stA.h - 1, m = ya + h / 2; o.push('<path d="M' + X(a) + ' ' + Y(ya) + 'L' + X(b) + ' ' + Y(m) + 'L' + X(a) + ' ' + Y(ya + h) + '" stroke="' + MUTED + '" stroke-width="2" stroke-dasharray="6 3" opacity=".5" fill="none"/>'); ya += h; }); }
+      azS.pergolas.forEach(function (q) {
+        var L = (r.energy && r.energy.layout || []).filter(function (m) { return m.top && m.alt != null && m.y + m.h / 2 > q.y && m.y + m.h / 2 < q.y + q.h; }), filas = {}, n = L.length;
+        [q.y + 0.15, q.y + q.h - 0.15].forEach(function (y) { o.push('<rect x="' + X(y - 0.07) + '" y="' + Y(acc + q.hz) + '" width="' + f(0.14 * s) + '" height="' + f(q.hz * s) + '" fill="' + TECH + '"/>'); });
+        o.push('<rect x="' + X(q.y) + '" y="' + Y(acc + q.hz + 0.08) + '" width="' + f(q.h * s) + '" height="' + f(0.16 * s) + '" fill="' + TECH + '"/>');
+        L.forEach(function (m) { filas[Math.round(m.y * 20)] = m; });
+        Object.keys(filas).forEach(function (k) { var m = filas[k], d = Math.tan(m.cp || 0) * m.h / 2; o.push('<path d="M' + X(m.y) + ' ' + Y(acc + m.alt + d) + 'L' + X(m.y + m.h) + ' ' + Y(acc + m.alt - d) + '" stroke="#1F3A66" stroke-width="' + f(Math.max(4, 0.08 * s)) + '"/>'); });
+        o.push('<text x="' + X(q.y + q.h / 2) + '" y="' + f(+Y(acc + q.hz + 0.6) - 4) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#6B4C10">' + (n ? 'Pérgola solar · ' + n + ' módulos' : 'Pérgola') + ' · N+' + n2(acc + q.hz) + '</text>');
+      });
+    }
     // pretil, escalera
     o.push('<rect x="' + f(x0 - 0.4 * s) + '" y="' + Y(acc + 1) + '" width="' + f(0.2 * s) + '" height="' + f(1 * s) + '" fill="' + INK + '"/><rect x="' + f(x0 + r.D * s + 0.2 * s) + '" y="' + Y(acc + 1) + '" width="' + f(0.2 * s) + '" height="' + f(1 * s) + '" fill="' + INK + '"/>');
-    if (p.floors > 1) { var stx = x0 + 0.6 * s, ac2 = 0; H.hs.slice(0, -1).forEach(function (h) { o.push('<path d="M' + f(stx) + ' ' + Y(ac2) + ' L' + f(stx + 3.6 * s) + ' ' + Y(ac2 + h) + '" stroke="' + MUTED + '" stroke-width="2" fill="none"/>'); ac2 += h; }); }
+    if (p.floors > 1) { var stx = x0 + 0.6 * s, ac2 = 0; (azS && azS.cuartos.some(function (c) { return c.escalera; }) ? [] : H.hs.slice(0, -1)).forEach(function (h) { o.push('<path d="M' + f(stx) + ' ' + Y(ac2) + ' L' + f(stx + 3.6 * s) + ' ' + Y(ac2 + h) + '" stroke="' + MUTED + '" stroke-width="2" fill="none"/>'); ac2 += h; }); }
     o.push('<g font-size="10.5" font-weight="700" fill="' + TECH + '"><line x1="' + f(x0 + r.D * s + 24) + '" y1="' + Y(acc) + '" x2="' + f(x0 + r.D * s + 90) + '" y2="' + Y(acc) + '" stroke="' + TECH + '" stroke-width=".8"/><text x="' + f(x0 + r.D * s + 40) + '" y="' + f(Y(acc) - 4) + '">N+' + n2(acc) + ' azotea</text></g>');
     o.push('<text x="60" y="' + (VH - TB - 34) + '" font-size="11" fill="' + MUTED + '"><tspan font-weight="700" fill="' + INK + '">CORTE LONGITUDINAL A-A\'</tspan>  ·  losa maciza h = ' + Math.max(10, Math.round(slab / s * 100)) + ' cm · columnas ' + r.col.s[0] + '×' + r.col.s[1] + ' cm · altura total ' + n2(H.total) + ' m</text>');
     o.push(scaleBar(s));
@@ -1093,7 +1161,7 @@
     opts = opts || {};
     var levels = layoutLevels(p, r);
     var date = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
-    var ctx = { p: p, r: r, levels: levels, croquis: opts.croquis, styleName: opts.styleName || p.style };
+    var ctx = { p: p, r: r, levels: levels, az: azoteaLevel(p, r), croquis: opts.croquis, styleName: opts.styleName || p.style };
     var meta = function (code, name, sub) { return { code: code, name: name, sub: sub, project: p.name, loc: r.city.name, date: date }; };
     var lvName = function (i) { return i === 0 ? 'Planta baja' : 'Nivel ' + i; };
     var sheets = [];
@@ -1103,6 +1171,8 @@
       sheets.push({ code: 'A-' + String(2 + i).padStart(2, '0'), name: 'Arquitectónica · ' + lvName(i), kind: 'plan', level: i, render: function (layers) { var c = 'A-' + String(2 + i).padStart(2, '0'); return frame(planSheet(ctx, i, layers || { arq: true, cot: true }), meta(c, 'Planta arquitectónica · ' + lvName(i), PR.tipoNombre(p) + ' · ' + n1(r.footprint) + ' m² por planta')); } });
     });
     var nA = 2 + levels.length;
+    if (ctx.az) { var cAz = 'A-' + String(nA).padStart(2, '0'), pgS = r.energy && r.energy.pergolaSolar; nA++;
+      sheets.push({ code: cAz, name: 'Planta de azotea', kind: 'azotea', render: function () { return frame(planSheet(ctx, 'az', { arq: true, cot: true }), meta(cAz, 'Planta de azotea', ctx.az.az.cuartos.map(function (c) { return c.n; }).concat(pgS ? ['pérgola solar'] : ctx.az.az.pergolas.length ? ['pérgola'] : []).join(' · ') || 'Azotea')); } }); }
     sheets.push({ code: 'A-' + String(nA).padStart(2, '0'), name: 'Fachada principal', kind: 'elev', render: function () { return frame(facadeSheet(ctx), meta('A-' + String(nA).padStart(2, '0'), 'Fachada principal', 'Alzado sur / a calle')); } });
     if (opts.fachadaDetalle) sheets.push({ code: 'A-FD', name: 'Fachada principal detallada', kind: 'elev', render: function () { return frame(fdSheet(opts.fachadaDetalle, opts.geo), meta('A-FD', 'Fachada principal detallada', 'Desarrollada desde foto · ' + opts.fachadaDetalle.name)); } });
     if (opts.fachadaFoto) sheets.push({ code: 'R-00', name: 'Fachada existente', kind: 'img', render: function () { return frame(photoSheet(opts.fachadaFoto), meta('R-00', 'Fachada existente', 'Base para la mejora de fachada')); } });
@@ -1118,12 +1188,12 @@
     if (r.energy && r.energy.fv) sheets.push({ code: 'FV-02', name: 'Unifilar fotovoltaico', kind: 'uni', render: function () { return frame(fvUnifilar(ctx), meta('FV-02', 'Diagrama unifilar fotovoltaico', n2(r.energy.kwp) + ' kWp · ' + r.energy.fv.nInv + ' inversor(es) · ' + r.energy.fv.fases)); } });
     if (opts.unifilar) sheets.push({ code: 'IE-U', name: 'Diagrama unifilar', kind: 'uni', render: function () { return frame('<g transform="translate(60 40)">' + opts.unifilar().replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</g>', meta('IE-U', 'Diagrama unifilar', 'Tablero general')); } });
     var info = levels.map(function (lv) { return lv.cells.map(function (c) { return { n: c.n, k: c.k, m2: c.m2, unit: !!c.unit, id: c.id }; }); });
-    return { sheets: sheets, levels: levels, info: info };
+    return { sheets: sheets, levels: levels, azotea: ctx.az, info: info };
   }
   // Cajones que caben en superficie (remetimiento frontal) y dentro de planta baja
   function parkingCapacity(p, r) {
     var rear = p.depth * 0.03, setback = p.depth - r.D - rear, surf = setback >= 5 ? Math.floor((p.front - 1) / 2.5) : 0;
     return { surface: surf };
   }
-  window.RinovaPlanos = { build: build, parkingCapacity: parkingCapacity, parkingPlan: parkingPlan, parkingLevel: parkingLevel, heights: heights, layoutLevels: layoutLevels, hasSketch: hasSketch, wallSegments: wallSegments, siteSheet: function (p, r) { return siteSheet({ p: p, r: r }); }, frame: frame, VW: VW, VH: VH, TB: TB };
+  window.RinovaPlanos = { build: build, parkingCapacity: parkingCapacity, parkingPlan: parkingPlan, parkingLevel: parkingLevel, heights: heights, layoutLevels: layoutLevels, azoteaLevel: azoteaLevel, hasSketch: hasSketch, wallSegments: wallSegments, siteSheet: function (p, r) { return siteSheet({ p: p, r: r, az: azoteaLevel(p, r) }); }, frame: frame, VW: VW, VH: VH, TB: TB };
 })();

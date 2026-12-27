@@ -215,7 +215,7 @@
       if (cel && G.slats.length) cel = null; // la referencia ya trae sus propios listones
       return {
         p: p, fx: fx, E: E, W: W, D: D, H: H, bays: G.bays, bw: G.bw, levels: levels, parapet: R.cubierta === 'plano' ? 0.6 : 0.35, roof: R.cubierta,
-        ops: G.ops, accent: null, cant: 0, celosia: cel, volado: G.volado, pergola: fx.opts.pergola && R.cubierta === 'plano' ? { x0: r1(W * 0.08), x1: r1(W * 0.5), h: 2.6 } : null,
+        ops: G.ops, accent: null, cant: 0, celosia: cel, volado: G.volado, pergola: pergolaDe(p, W, D, fx), az: azoteaDe(p, W, D),
         M: { n: 'Muro como tu fachada (' + mtx.n.toLowerCase() + ')', c: R.muro, c2: shade(R.muro, -22), k: mtx.k, tex: mtx.tex },
         A: R.acento ? { n: 'Acento como tu fachada', c: R.acento, c2: shade(R.acento, -16), k: 2200, tex: 'liso' } : MATERIALES.grafito,
         C: { n: 'Cancelería como tu fachada', c: R.cancel }, base: fx.opts.basamento ? MATERIALES.piedra : null,
@@ -271,7 +271,7 @@
     var A = R.acento ? { n: 'Volumen de acento como tu fachada', c: R.acento, c2: shade(R.acento, -16), k: 2200, tex: 'liso' } : MATERIALES.grafito;
     return {
       p: p, fx: fx, E: E, W: W, D: D, H: H, bays: bays, bw: bw, levels: levels, parapet: R.cubierta === 'plano' ? 0.6 : 0.35, roof: R.cubierta,
-      ops: ops, accent: accent, cant: 0, celosia: celosia, volado: volado, pergola: fx.opts.pergola && R.cubierta === 'plano' ? { x0: r1(W * 0.08), x1: r1(W * 0.5), h: 2.6 } : null,
+      ops: ops, accent: accent, cant: 0, celosia: celosia, volado: volado, pergola: pergolaDe(p, W, D, fx), az: azoteaDe(p, W, D),
       M: M, A: A, C: { n: 'Cancelería como tu fachada', c: R.cancel }, base: fx.opts.basamento ? MATERIALES.piedra : null,
       ref: R, porch: porch, doorC: R.puerta, slabC: shade(R.muro, -6),
       pv: r.energy && r.energy.layout && r.energy.layout.length ? r.energy.layout : null, pvObst: r.energy && r.energy.obst && r.energy.obst.length ? r.energy.obst : null, evs: r.energy ? r.energy.chargers || 0 : 0,
@@ -358,10 +358,10 @@
     if (celosia && celosia.from > celosia.to) celosia.from = celosia.to;
     var volado = fx.opts.volado ? { x: r1(Math.max(0, door.x - 0.9)), w: r1(Math.min(W - Math.max(0, door.x - 0.9), door.w + 1.8 + (garage ? garage.w + 0.6 : 0) * (garage && garage.x + garage.w + 1 > door.x ? 1 : 0))), y: r1(Math.min(gH - 0.15, door.h + 0.35)), depth: 1.6 } : null;
     if (volado && garage && garage.x + garage.w + 1 > door.x) { volado.x = r1(Math.max(0, garage.x - 0.3)); volado.w = r1(door.x + door.w + 0.9 - volado.x); }
-    var pergola = fx.opts.pergola && E.roof === 'plano' ? { x0: r1(W * 0.08), x1: r1(W * (accent ? 0.52 : 0.6)), h: 2.6 } : null;
+    var pergola = pergolaDe(p, W, D, fx);
     return {
       p: p, fx: fx, E: E, W: W, D: D, H: H, bays: bays, bw: bw, levels: levels, parapet: parapet, roof: E.roof,
-      ops: ops, accent: accent, cant: cant, celosia: celosia, volado: volado, pergola: pergola,
+      ops: ops, accent: accent, cant: cant, celosia: celosia, volado: volado, pergola: pergola, az: azoteaDe(p, W, D),
       M: MATERIALES[fx.material], A: MATERIALES[fx.acento], C: CANCEL[fx.cancel], base: fx.opts.basamento ? MATERIALES.piedra : null,
       pv: r.energy && r.energy.layout && r.energy.layout.length ? r.energy.layout : null, pvObst: r.energy && r.energy.obst && r.energy.obst.length ? r.energy.obst : null, evs: r.energy ? r.energy.chargers || 0 : 0,
       patios: global.RinovaProyecto && global.RinovaProyecto.patios ? global.RinovaProyecto.patios(p, r.W, r.D) : [],
@@ -369,6 +369,14 @@
       lot: { W: p.front, D: p.depth, setback: (function () { var y = global.RinovaProyecto && global.RinovaProyecto.siteYard && global.RinovaProyecto.siteYard(p, r); return y ? Math.max(1, y.front) : Math.max(1.5, (p.depth - D) * 0.7); })() }
     };
   }
+  // Pérgola de azotea que pide la fachada mejorada: solo con cubierta plana (la usan también los paneles, que van encima)
+  function pergolaX(p, W) {
+    var fx = normalize(p.fx, p), R = fx.estilo === 'referencia' && fx.ref, E = ESTILOS[fx.estilo]; if (!fx.opts.pergola) return null;
+    if (R) return R.cubierta === 'plano' ? { x0: r1(W * 0.08), x1: r1(W * 0.5), h: 2.6 } : null;
+    return E.roof === 'plano' ? { x0: r1(W * 0.08), x1: r1(W * (E.accentVol ? 0.52 : 0.6)), h: 2.6 } : null;
+  }
+  function pergolaDe(p, W, D, fx) { var PRj = global.RinovaProyecto, q = PRj && PRj.pergolaFx ? PRj.pergolaFx(Object.assign({}, p, { fx: Object.assign({}, fx, { on: true }) }), W, D) : null; return q ? { x0: r1(q.x), x1: r1(q.x + q.w), h: q.hz } : null; }
+  function azoteaDe(p, W, D) { var PRj = global.RinovaProyecto; return PRj && PRj.azotea ? PRj.azotea(p, W, D) : null; }
   function winFor(E, b, bw, lvl, h, inAcc, fx, balc) {
     var w, y, hh, o;
     if (balc) { w = bw * 0.78; y = 0.02; hh = h - 0.55; o = { balcony: true }; }
@@ -408,7 +416,7 @@
     opt = opt || {};
     var s = spec(p, r, fx), hora = opt.hora || s.fx.hora, night = hora === 'noche', dusk = hora === 'tarde';
     var id = opt.id || ('fx' + Math.random().toString(36).slice(2, 7));
-    var roofH = s.roof === 'teja' ? Math.min(3.2, s.W * 0.16) : s.parapet + (s.pergola ? s.pergola.h : 0);
+    var azH = s.az && s.roof === 'plano' ? Math.max(s.az.pergolas.length ? 3.2 : 0, s.az.cuartos.length ? 2.7 : 0) : 0, roofH = s.roof === 'teja' ? Math.min(3.2, s.W * 0.16) : Math.max(s.parapet + (s.pergola ? s.pergola.h : 0), azH);
     var sc = Math.min((VW * 0.74) / (s.W + s.cant + 2), (GROUND - 70) / (s.H + roofH + 0.5));
     var x0 = (VW - s.W * sc) / 2 - s.cant * sc / 2;
     function X(m) { return r1(x0 + m * sc); }
@@ -450,8 +458,25 @@
       o.push('<path d="M' + X(-ov) + ' ' + Y(top) + ' L' + X(s.W * 0.22) + ' ' + Y(top + rh) + ' H' + X(s.W * 0.78) + ' L' + X(s.W + ov) + ' ' + Y(top) + 'Z" fill="url(#' + id + 'pT)" stroke="#5E2E1D" stroke-width="1"/>');
       o.push('<rect x="' + X(-ov) + '" y="' + Y(top) + '" width="' + L(s.W + 2 * ov) + '" height="' + L(0.22) + '" fill="#6B3422"/>');
     }
-    if (s.pv) { // paneles solares en azotea, visibles sobre el pretil
-      var pv0 = Math.min.apply(null, s.pv.map(function (q) { return q.x; })), pv1 = Math.max.apply(null, s.pv.map(function (q) { return q.x + q.w; }));
+    // Azotea dibujada en el boceto: pérgola solar al fondo, cuartos (escalera, cuarto eléctrico) y tinacos asoman sobre el pretil
+    if (s.az && s.roof === 'plano') {
+      var cA = night ? '#3E434B' : '#D9D4CA', cB = night ? '#23272E' : '#3A3F47', solarA = 0;
+      s.az.pergolas.slice().sort(function (a2, b2) { return a2.y - b2.y; }).forEach(function (g) {
+        var L2 = (s.pv || []).filter(function (q) { return q.top && q.x + q.w / 2 > g.x && q.x + q.w / 2 < g.x + g.w && q.y + q.h / 2 > g.y && q.y + q.h / 2 < g.y + g.h; }), nc = Math.max(1, Math.ceil((g.w - 0.3) / 3.4)); solarA += L2.length;
+        for (var ic = 0; ic <= nc; ic++) o.push('<rect x="' + X(g.x + 0.05 + (g.w - 0.24) * ic / nc) + '" y="' + Y(top + g.hz) + '" width="' + L(0.14) + '" height="' + L(g.hz) + '" fill="' + cB + '"/>');
+        o.push('<rect x="' + X(g.x) + '" y="' + Y(top + g.hz + 0.12) + '" width="' + L(g.w) + '" height="' + L(0.18) + '" fill="' + cB + '"/>');
+        if (L2.length) { o.push('<rect x="' + X(g.x + 0.1) + '" y="' + Y(top + g.hz + 0.42) + '" width="' + L(g.w - 0.2) + '" height="' + L(0.3) + '" fill="' + (night ? '#132238' : '#22416F') + '" stroke="#9FB4D6" stroke-width=".8"/>'); for (var lx2 = g.x + 1.25; lx2 < g.x + g.w - 0.2; lx2 += 1.15) o.push('<line x1="' + X(lx2) + '" y1="' + Y(top + g.hz + 0.42) + '" x2="' + X(lx2) + '" y2="' + Y(top + g.hz + 0.12) + '" stroke="#7F98C2" stroke-width=".7"/>'); }
+        marks.push({ x: X(g.x + g.w / 2), y: Y(top + g.hz + 0.5) - 12, t: L2.length ? 'Pérgola solar: ' + L2.length + ' módulos' : 'Pérgola en azotea' });
+      });
+      s.az.tinacos.forEach(function (q) { o.push('<rect x="' + X(q.x) + '" y="' + Y(top + 1.6) + '" width="' + L(q.w) + '" height="' + L(1.6) + '" rx="' + L(0.2) + '" fill="' + cB + '"/>'); });
+      s.az.cuartos.slice().sort(function (a2, b2) { return a2.y - b2.y; }).forEach(function (c) {
+        o.push('<rect x="' + X(c.x) + '" y="' + Y(top + c.hz) + '" width="' + L(c.w) + '" height="' + L(c.hz) + '" fill="' + cA + '" stroke="#000" stroke-opacity=".16"/><rect x="' + X(c.x - 0.12) + '" y="' + Y(top + c.hz) + '" width="' + L(c.w + 0.24) + '" height="' + L(0.14) + '" fill="' + (night ? '#C9CCD2' : '#ECEDEF') + '"/>');
+        c.puertas.forEach(function (d) { if (d.lado === 'S') o.push('<rect x="' + X(c.x + d.a) + '" y="' + Y(top + 2.1) + '" width="' + L(d.w) + '" height="' + L(2.1) + '" fill="' + cB + '"/>'); });
+      });
+    }
+    var pvLosa = s.pv && s.az && s.roof === 'plano' ? s.pv.filter(function (q) { return !q.top; }) : s.pv && s.pergola ? s.pv.filter(function (q) { return !q.top; }) : s.pv;
+    if (pvLosa && pvLosa.length) { // paneles solares en azotea, visibles sobre el pretil
+      var pv0 = Math.min.apply(null, pvLosa.map(function (q) { return q.x; })), pv1 = Math.max.apply(null, pvLosa.map(function (q) { return q.x + q.w; }));
       var pvb = s.roof === 'plano' ? top + s.parapet - 0.25 : top + 0.35, pvh = s.roof === 'plano' ? 0.55 : 0.5;
       o.push('<g><rect x="' + X(pv0) + '" y="' + Y(pvb + pvh) + '" width="' + L(pv1 - pv0) + '" height="' + L(pvh) + '" fill="' + (night ? '#132238' : '#22416F') + '" stroke="#9FB4D6" stroke-width=".8"/>');
       for (var pxx = pv0 + 1.16; pxx < pv1 - 0.1; pxx += 1.16) o.push('<line x1="' + X(pxx) + '" y1="' + Y(pvb + pvh) + '" x2="' + X(pxx) + '" y2="' + Y(pvb) + '" stroke="#7F98C2" stroke-width=".7"/>');
@@ -466,7 +491,9 @@
       o.push('<rect x="' + X(pg.x0 + 0.1) + '" y="' + Y(ptop) + '" width="' + L(0.14) + '" height="' + L(pg.h - 0.2) + '"/><rect x="' + X(pg.x1 - 0.24) + '" y="' + Y(ptop) + '" width="' + L(0.14) + '" height="' + L(pg.h - 0.2) + '"/>');
       o.push('</g>');
       if (night) o.push('<rect x="' + X(pg.x0 + 0.3) + '" y="' + Y(ptop - 0.1) + '" width="' + L(pg.x1 - pg.x0 - 0.6) + '" height="' + L(pg.h - 0.6) + '" fill="url(#' + id + 'wash)" opacity=".5"/>');
-      marks.push({ x: X((pg.x0 + pg.x1) / 2), y: Y(ptop + 0.3) - 14, t: 'Pérgola en azotea' });
+      var pgN = (s.pv || []).filter(function (q) { return q.top && q.cp != null && q.x + q.w / 2 > pg.x0 && q.x + q.w / 2 < pg.x1; });
+      if (pgN.length) { var pa = Math.min.apply(null, pgN.map(function (q) { return q.x; })), pb = Math.max.apply(null, pgN.map(function (q) { return q.x + q.w; })); o.push('<rect x="' + X(pa) + '" y="' + Y(ptop + 0.6) + '" width="' + L(pb - pa) + '" height="' + L(0.3) + '" fill="' + (night ? '#132238' : '#22416F') + '" stroke="#9FB4D6" stroke-width=".8"/>'); }
+      marks.push({ x: X((pg.x0 + pg.x1) / 2), y: Y(ptop + 0.6) - 14, t: pgN.length ? 'Pérgola solar: ' + pgN.length + ' módulos' : 'Pérgola en azotea' });
     }
     // ----- volúmenes
     var lv0 = s.levels[0], up = s.levels[1];
@@ -697,6 +724,6 @@
 
   global.RinovaFachada = {
     ESTILOS: ESTILOS, MATERIALES: MATERIALES, ACENTOS: ACENTOS, CANCEL: CANCEL, OPCIONES: OPCIONES, HORAS: HORAS,
-    defaults: defaults, normalize: normalize, normRef: normRef, preset: presetFor, suggest: suggest, spec: spec, svg: svg, cost: cost, shade: shade
+    defaults: defaults, normalize: normalize, normRef: normRef, preset: presetFor, suggest: suggest, spec: spec, pergolaX: pergolaX, svg: svg, cost: cost, shade: shade
   };
 })(window);

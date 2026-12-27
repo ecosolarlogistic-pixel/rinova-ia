@@ -740,6 +740,52 @@
       return LV.every(function (l) { return (l.rooms || []).some(function (z) { return es(z) && cx > z.x && cx < z.x + z.w && cy > z.y && cy < z.y + z.h; }); });
     }).map(function (q) { return { x: q.x * kx, y: q.y * ky, w: q.w * kx, h: q.h * ky, n: q.n }; });
   }
+  /* ---------- Azotea dibujada en el boceto (p.sk.azotea) ----------
+     Una sola lectura para láminas, render 3D, fachada y recorrido. En metros del edificio (x a lo ancho del frente, y desde el fondo):
+     cuartos techados con sus puertas (escalera, cuarto eléctrico…), pérgolas, módulos, equipo y tinacos en el lugar donde se dibujaron.
+     Un módulo dibujado sobre una pérgola es su cubierta: alt = altura del módulo sobre la losa. */
+  var AZ_CUARTO = 2.6, AZ_PERGOLA = 2.7, PG_CP = 0.09; // alturas sobre la losa (m) e inclinación de los módulos que techan (rad, ~5°)
+  function azoteaSk(p) {
+    var sk = p.sk; if (!sk || !sk.levels || !(sk.W > 0) || !(sk.D > 0)) return null;
+    // proyectos guardados antes de que la azotea viajara con los planos: se lee de su boceto, si sigue siendo el mismo dibujo
+    if (sk.azotea === undefined && sk.by === 'Boceto CAD' && window.BocetoMotor) {
+      sk.azotea = null;
+      try { var M = window.BocetoMotor, R = p.boceto ? M.aDistribucion(M.sanear ? M.sanear(p.boceto) : p.boceto) : null; if (R && R.sk && Math.abs(R.sk.W - sk.W) < 0.05 && Math.abs(R.sk.D - sk.D) < 0.05) sk.azotea = R.sk.azotea || null; } catch (e) { }
+    }
+    return sk.azotea && Array.isArray(sk.azotea.rooms) ? sk.azotea : null;
+  }
+  function azotea(p, W, D) {
+    var A = azoteaSk(p); if (!A || (p.sk.levels.length !== Math.max(1, p.floors | 0))) return null;
+    var kx = W / p.sk.W, ky = D / p.sk.D, ll = function (q) { return q || []; };
+    // pieza girada: su caja en planta (el giro del boceto va en radianes)
+    function caja(q) { var c = Math.abs(Math.cos(q.a || 0)), s = Math.abs(Math.sin(q.a || 0)), w = q.w * c + q.d * s, h = q.w * s + q.d * c, x = q.x * kx, y = q.y * ky; return { x: x - w / 2, y: y - h / 2, w: w, h: h, a: q.a || 0, k: q.k, fx: q.fx }; }
+    var rooms = ll(A.rooms).map(function (q) { return { n: q.n, k: q.k || 'ext', x: q.x * kx, y: q.y * ky, w: q.w * kx, h: q.h * ky, g: q.g }; });
+    var doors = ll(A.doors).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: (d.w || 0.9) * (d.o === 'v' ? ky : kx) }; });
+    var cuartos = rooms.filter(function (q) { return q.k !== 'ext'; }).map(function (q) {
+      var P = doors.map(function (d) {
+        var h = d.o === 'h', a = h ? d.x - q.x : d.y - q.y, L = h ? q.w : q.h, c = h ? d.y : d.x, c0 = h ? q.y : q.x, c1 = c0 + (h ? q.h : q.w);
+        if (a < -0.1 || a + d.w > L + 0.1) return null;
+        return Math.abs(c - c0) < 0.15 ? { lado: h ? 'N' : 'O', a: a, w: d.w } : Math.abs(c - c1) < 0.15 ? { lado: h ? 'S' : 'E', a: a, w: d.w } : null;
+      }).filter(Boolean);
+      return { n: q.n, k: q.k, x: q.x, y: q.y, w: q.w, h: q.h, hz: AZ_CUARTO, puertas: P, electrico: q.k === 'serv' && !/lavad/i.test(q.n), escalera: /escalera/i.test(q.n) };
+    });
+    var pergolas = ll(A.mob).filter(function (q) { return q.k === 'pergola'; }).map(function (q) { return Object.assign(caja(q), { hz: AZ_PERGOLA }); });
+    var eq = ll(A.eq).map(caja), paneles = eq.filter(function (q) { return q.k === 'panel'; }).map(function (q) {
+      var cx = q.x + q.w / 2, cy = q.y + q.h / 2, g = pergolas.filter(function (o) { return cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h; })[0], o = { x: q.x, y: q.y, w: q.w, h: q.h };
+      if (g) { g.solar = (g.solar || 0) + 1; o.top = true; o.hz = g.hz; o.cp = PG_CP; o.alt = g.hz + 0.26 + Math.tan(PG_CP) * (g.y + g.h / 2 - cy); } else o.alt = 0.5;
+      return o;
+    });
+    return { rooms: rooms, doors: doors, wins: ll(A.wins).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: d.w * (d.o === 'v' ? ky : kx) }; }), cuartos: cuartos, pergolas: pergolas, paneles: paneles,
+      equipo: eq.filter(function (q) { return q.k !== 'panel' && q.k !== 'tinaco'; }), tinacos: eq.filter(function (q) { return q.k === 'tinaco'; }), mob: ll(A.mob).map(function (q) { return Object.assign({}, q, { x: q.x * kx, y: q.y * ky }); }) };
+  }
+  // Pérgola de la fachada mejorada (azotea plana). Si la azotea dibujada ya trae pérgola, o sus cuartos ocupan ese lugar, manda la dibujada.
+  function pergolaFx(p, W, D) {
+    var FX = window.RinovaFachada, fx = p.fx; if (!fx || !fx.on || !fx.opts || !fx.opts.pergola || !FX || !FX.pergolaX) return null;
+    var q = FX.pergolaX(p, W); if (!q) return null;
+    var h = pergolaFondo(p, W, D, q.x0, q.x1), o = { x: q.x0, y: D - 0.4 - h, w: q.x1 - q.x0, h: h, hz: q.h }, A = azotea(p, W, D);
+    if (A && (A.pergolas.length || A.cuartos.concat(A.paneles).some(function (c) { return c.x < o.x + o.w && c.x + c.w > o.x && c.y < o.y + o.h && c.y + c.h > o.y; }))) return null;
+    return o;
+  }
   // Fondo libre para la pérgola de la azotea: del frente hacia atrás, sin invadir el patio
   function pergolaFondo(p, W, D, x0, x1) {
     return patios(p, W, D).reduce(function (m, q) { return q.x < x1 && q.x + q.w > x0 ? Math.min(m, Math.max(2, D - 0.6 - q.y - q.h)) : m; }, D * 0.55);
@@ -794,9 +840,18 @@
   function pvLayoutRoof(p, W, D, n) {
     var cb = carportBlock(p, W, D, n); if (cb) return cb.list;
     var d = roofDims(p, W, D), rf = roofOpts(p.energy && p.energy.roof), rack = rf ? rf.rack : 'normal';
-    var av = !d.real && p.fx && p.fx.on && p.fx.opts && p.fx.opts.pergola ? { x0: W * 0.06, x1: W * 0.62, y0: D - 0.4 - pergolaFondo(p, W, D, W * 0.08, W * 0.6), y1: D } : null;
+    var pg = d.real ? null : pergolaFx(p, W, D), A = d.real ? null : azotea(p, W, D), rz = roofZones(p, W, D), pre = [];
+    var av = pg ? { x0: pg.x - 0.2, x1: pg.x + pg.w + 0.2, y0: pg.y - 0.2, y1: D } : null;
+    // La pérgola trabaja doble: los módulos son su techo (dan sombra a la terraza) y generan. Se llena primero; el resto va en la losa.
+    if (!rz) {
+      if (A) pre = A.paneles.map(function (q) { return Object.assign({}, q); });
+      if (pg) pre = pre.concat(bestGrid({ x0: pg.x, y0: pg.y, x1: pg.x + pg.w, y1: pg.y + pg.h }, [], 0.05, 'compacto').map(function (q) { q.top = true; q.cp = PG_CP; q.hz = pg.hz + 0.25 + Math.tan(PG_CP) * (pg.y + pg.h / 2 - q.y - q.h / 2); return q; }));
+      if (pre.length >= n) return pre.slice(0, n);
+    }
+    // lo dibujado en la azotea (cuartos, pérgolas, tinacos, módulos) no se encima con el arreglo de la losa
+    var azB = A ? A.cuartos.concat(A.pergolas, A.tinacos, pre).map(function (q) { return { x0: q.x - 0.1, y0: q.y - 0.1, x1: q.x + q.w + 0.1, y1: q.y + q.h + 0.1 }; }) : [];
     var pt = d.real ? [] : patios(p, W, D).map(function (q) { return { x0: q.x - 0.2, y0: q.y - 0.2, x1: q.x + q.w + 0.2, y1: q.y + q.h + 0.2 }; });
-    var rz = roofZones(p, W, D), blocks = (rz ? rz.no.concat(rz.top) : []).concat(av ? [av] : [], pt), out = [];
+    var blocks = (rz ? rz.no.concat(rz.top) : []).concat(av ? [av] : [], pt, azB), out = [];
     if (rz && rz.ok.length) rz.ok.forEach(function (z) {
       // los módulos de una zona no se enciman con los de las zonas anteriores
       var placed = out.map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }; });
@@ -805,7 +860,7 @@
     else out = bestGrid({ x0: 0, y0: 0, x1: d.W, y1: d.D }, blocks, 0.8, rack);
     // después, los arreglos sobre pérgolas o techumbres (marcados con «paneles encima»)
     if (rz) rz.top.forEach(function (z) { bestGrid(z, [], 0.1, 'compacto').forEach(function (q) { q.top = true; q.hz = z.hz || 2.6; out.push(q); }); });
-    return out.slice(0, n);
+    return pre.concat(out).slice(0, n);
   }
   // Acomodo en coordenadas del edificio del proyecto (3D, recorrido, plantas): si la azotea real mide distinto, se escala a la huella
   // Escala uniforme (sin deformar los módulos) y centrada: si la azotea real no mide igual que el edificio, el acomodo
@@ -852,6 +907,8 @@
       }
       o.roofFit = !rd.real || (Math.abs(r.W - rd.W) < 0.3 && Math.abs(r.D - rd.D) < 0.3);
       o.layout = pvLayout(p, r.W, r.D, o.panels);
+      // módulos que además techan una pérgola (sombra + energía)
+      o.pergolaSolar = o.carport || rz ? 0 : o.layout.filter(function (q) { return q.top; }).length;
       o.inversorKw = Math.max(3, Math.ceil(o.kwp * (off ? 1 : 0.9)));
       o.items.push({ n: 'Sistema fotovoltaico ' + nf(o.kwp) + ' kWp (' + o.panels + ' módulos de ' + FV.panelW + ' W)', v: o.kwp * FV.kwp * f });
       if (!off) o.items.push({ n: 'Interconexión con CFE y medidor bidireccional', v: FV.tramite * f });
@@ -918,7 +975,7 @@
   window.RinovaProyecto = {
     ESTADOS: ESTADOS, TIPOS: TIPOS, tiposPropios: tiposPropios, agregarTipo: agregarTipo, quitarTipo: quitarTipo, tipoNombre: tipoNombre, tipoOptions: tipoOptions, tipoBaseOptions: tipoBaseOptions, DISTRIBUCION: DISTRIBUCION, PISOS: PISOS,
     loc: loc, normalizeLoc: normalizeLoc, program: program, EQUIPO: EQUIPO, JARDIN: JARDIN, ESPACIOS: ESPACIOS, ETIQUETAS: ETIQUETAS,
-    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, patios: patios, pergolaFondo: pergolaFondo, carportBlock: carportBlock, carportArea: carportArea, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
+    FV: FV, BATERIA: BATERIA, energy: energy, energyOpts: energyOpts, pvLayout: pvLayout, pvLayoutRoof: pvLayoutRoof, patios: patios, azotea: azotea, pergolaFx: pergolaFx, pergolaFondo: pergolaFondo, carportBlock: carportBlock, carportArea: carportArea, roofDims: roofDims, roofZones: roofZones, roofOpts: roofOpts, fvDesign: fvDesign,
     useOf: useOf, kindOfRoom: kindOfRoom, deptoRooms: deptoRooms, gardenItems: gardenItems, siteYard: siteYard, terreno: terreno, gardenNeed: gardenNeed, amenities: amenities, analyze: analyze, parkingRequired: parkingRequired, pbEstac: pbEstac, pbEstacTipo: pbEstacTipo, LADOS: LADOS, deptoArea: deptoArea, minFor: minFor
   };
 })();
