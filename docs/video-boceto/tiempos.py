@@ -47,10 +47,10 @@ for n,(ti,tx) in enumerate(G,1):
         for k in range(a0,c+1):T[k]=round(t0+(x-t0)*(cum[k]-cum[a0])/tot,2)
         a0=c+1;t0=y
     # escenas revisadas contra los tiempos exactos del generador
-    FIX={5:{'auto,':12.48,'pide':13.28,'dos':13.52,'fila,':14.08,'da':14.64,'un':14.76,'clic.':14.88},10:{'pide':9.32,'ocho':9.68,'fila,':10.16,'coloca':10.72,'dos':11.2,'hileras:':11.4}}.get(n,{})
+    FIX={5:{'auto,':12.48,'pide':13.28,'dos':13.52,'fila,':14.08,'da':14.64,'un':14.76,'clic.':14.88}}.get(n,{})
     ya=set()
     for k,w in enumerate(W):
-        if w in FIX and w not in ya and not(n==10 and w=='dos' and T[k]>15):T[k]=FIX[w];ya.add(w)
+        if w in FIX and w not in ya:T[k]=FIX[w];ya.add(w)
     fr=[s.strip() for s in re.findall(r'[^.:;?]+[.:;?]?',tx) if s.strip()];st=[];k=0
     for s in fr:st.append(T[k]);k+=len(s.split())
     vel=[ (cum[c2+1]-cum[c1+1])/(s2[0]-s1[1]) for (c1,s1),(c2,s2) in zip(an,an[1:])]
