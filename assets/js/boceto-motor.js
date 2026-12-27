@@ -26,7 +26,7 @@
     { id: 'MK-COMERCIAL', n: 'Marketing y señalización', c: '#E58BD6', w: 0.25 }
   ];
   // Espacios: nombre → tipo de espacio de los planos de la app
-  var ESPACIOS = { 'Sala': 'soc', 'Comedor': 'soc', 'Sala · comedor': 'soc', 'Cocina': 'serv', 'Recámara': 'rec', 'Recámara principal': 'rec', 'Vestidor': 'rec', 'Baño': 'bano', 'Medio baño': 'bano', 'Estudio': 'soc', 'Estancia familiar': 'soc', 'Vestíbulo': 'circ', 'Pasillo': 'circ', 'Escalera': 'circ', 'Cochera': 'coch', 'Cuarto de lavado': 'serv', 'Clóset': 'serv', 'Bodega': 'alm', 'Terraza': 'ext', 'Patio': 'ext', 'Jardín': 'ext', 'Balcón': 'ext', 'Local comercial': 'com', 'Oficina': 'ofi', 'Site · IT': 'serv' };
+  var ESPACIOS = { 'Sala': 'soc', 'Comedor': 'soc', 'Sala · comedor': 'soc', 'Cocina': 'serv', 'Recámara': 'rec', 'Recámara principal': 'rec', 'Vestidor': 'rec', 'Baño': 'bano', 'Medio baño': 'bano', 'Estudio': 'soc', 'Estancia familiar': 'soc', 'Vestíbulo': 'circ', 'Pasillo': 'circ', 'Escalera': 'circ', 'Cochera': 'coch', 'Cuarto de lavado': 'serv', 'Clóset': 'serv', 'Bodega': 'alm', 'Terraza': 'ext', 'Patio': 'ext', 'Jardín': 'ext', 'Balcón': 'ext', 'Local comercial': 'com', 'Oficina': 'ofi', 'Site · IT': 'serv', 'Cuarto eléctrico': 'serv' };
 
   // Uso de un espacio por su nombre: «Recámara 2» o «Baño de visitas» cuentan igual que «Recámara» y «Baño»
   function tipoEspacio(n, k) {
@@ -558,19 +558,26 @@
     var c = { panel: 0, bateria: 0, gabbat: 0, cargadorev: 0 }; doc.ents.forEach(function (e) { if (e.t === 'sym' && c[e.k] != null) c[e.k]++; });
     return { paneles: c.panel, baterias: c.bateria + c.gabbat, cargadores: c.cargadorev };
   }
+  // Equipo que se lleva a la azotea del proyecto, y uso de cada espacio dibujado en ella (lo que no es un cuarto va a cielo abierto)
+  var EQ_AZOTEA = { panel: 1, bateria: 1, gabbat: 1, inversor: 1, protecciones: 1, tinaco: 1 };
+  function tipoAzotea(n) {
+    var t = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (/escalera/.test(t)) return 'circ'; if (/electric|energ|bater|inversor|maquinas|bombas|lavad|servicio|calentador/.test(t) && !/patio/.test(t)) return 'serv'; if (/bodega/.test(t)) return 'alm'; if (/bano|sanitario/.test(t)) return 'bano';
+    return /cuarto|estudio|gimnasio|sala|recamara|oficina/.test(t) ? 'soc' : 'ext';
+  }
   function aDistribucion(doc) {
     var N = doc.niveles.map(function (_, lv) { var E = deNivel(doc, lv); return { E: E, F: espacios(E), T: tramos(E) }; }), used = -1; N.forEach(function (n, i) { if (n.F.length && !esAzotea(doc, i)) used = i; });
     if (used < 0) return { error: 'Todavía no hay ningún espacio cerrado por muros. Dibuja con «Muro» o «Cuarto», o convierte tus líneas a muros.' };
-    N = N.slice(0, used + 1); var falta = -1; N.forEach(function (n, i) { if (!n.F.length && falta < 0) falta = i; }); if (falta >= 0) return { error: 'El nivel «' + doc.niveles[falta] + '» no tiene espacios cerrados por muros.' };
+    var lvAz = doc.niveles.length - 1, NA = lvAz > used && esAzotea(doc, lvAz) ? N[lvAz] : null; N = N.slice(0, used + 1); var falta = -1; N.forEach(function (n, i) { if (!n.F.length && falta < 0) falta = i; }); if (falta >= 0) return { error: 'El nivel «' + doc.niveles[falta] + '» no tiene espacios cerrados por muros.' };
     var b = [Infinity, Infinity, -Infinity, -Infinity], e = 0, avisos = [], obl = false;
     N.forEach(function (n) { n.F.forEach(function (f) { f.p.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); f.e.forEach(function (v) { e = Math.max(e, v); }); }); if (n.T.some(function (s) { return s.arc || (Math.abs(s.a[0] - s.b[0]) > 0.03 && Math.abs(s.a[1] - s.b[1]) > 0.03); })) obl = true; });
     var W = b[2] - b[0] + e, D = b[3] - b[1] + e, mx = function (v) { return v < b[0] + 0.02 ? 0 : v > b[2] - 0.02 ? W : v - b[0] + e / 2; }, my = function (v) { return v < b[1] + 0.02 ? 0 : v > b[3] - 0.02 ? D : v - b[1] + e / 2; };
     if (obl) avisos.push('Los muros inclinados o curvos se conservan en tu boceto; en el juego de planos automático se aproximan a trazos rectos.');
-    var sin = 0, levels = N.map(function (n, lv) {
+    var sin = 0; function nivel(n, lv, az) {
       function ejes(k, lo, hi) { var v = [lo, hi]; n.F.forEach(function (f) { f.p.forEach(function (p, i) { var a = f.p[(i + 1) % f.p.length], recto = Math.abs(p[1 - k] - a[1 - k]) > 0.05 && Math.abs(p[k] - a[k]) < 0.03; if (recto) v.push(p[k]); }); }); if (obl) n.F.forEach(function (f) { f.p.forEach(function (p) { if (v.every(function (x) { return Math.abs(x - p[k]) > 0.45; })) v.push(p[k]); }); }); return v.sort(function (a, c) { return a - c; }).filter(function (x, i, l) { return !i || x - l[i - 1] > 0.03; }); }
       var xs = ejes(0, b[0], b[2]), ys = ejes(1, b[1], b[3]), nx = xs.length - 1, ny = ys.length - 1, C = [], rooms = [], done = [], x, y;
       for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) { var f = espacioEn(n.F, [(xs[x] + xs[x + 1]) / 2, (ys[y] + ys[y + 1]) / 2]); C.push(f ? n.F.indexOf(f) : -1); }
-      var L = n.E.filter(function (q) { return q.t === 'room'; }), inf = n.F.map(function (f) { var q = L.filter(function (r) { return espacioEn(n.F, [r.x, r.y]) === f; }); if (!q.length) { sin++; return { n: null, k: null }; } return { n: q.map(function (r) { return r.n; }).join(' · ').slice(0, 40), k: tipoEspacio(q[0].n, q[0].k) }; }), cnt = {};
+      var L = n.E.filter(function (q) { return q.t === 'room'; }), inf = n.F.map(function (f) { var q = L.filter(function (r) { return espacioEn(n.F, [r.x, r.y]) === f; }); if (!q.length) { if (az) return { n: 'Azotea', k: 'ext' }; sin++; return { n: null, k: null }; } return { n: q.map(function (r) { return r.n; }).join(' · ').slice(0, 40), k: az ? tipoAzotea(q[0].n) : tipoEspacio(q[0].n, q[0].k) }; }), cnt = {};
       for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) {
         if (done[y * nx + x]) continue; var v = C[y * nx + x], x1 = x, y1 = y, ok = true; while (x1 + 1 < nx && !done[y * nx + x1 + 1] && C[y * nx + x1 + 1] === v) x1++;
         while (ok && y1 + 1 < ny) { for (var c = x; c <= x1; c++) if (done[(y1 + 1) * nx + c] || C[(y1 + 1) * nx + c] !== v) ok = false; if (ok) y1++; }
@@ -582,9 +589,15 @@
       function pos(o) { var h = Math.abs(Math.sin(o.a)) < 0.03, vt = Math.abs(Math.cos(o.a)) < 0.03; if (!h && !vt) return null; var q = h ? { x: mx(o.x) - o.w / 2, y: my(o.y), o: 'h', w: r2(o.w) } : { x: mx(o.x), y: my(o.y) - o.w / 2, o: 'v', w: r2(o.w) }; q.x = r2(q.x); q.y = r2(q.y); return q; }
       var ext = function (o) { var u = [-Math.sin(o.a) * 0.4, Math.cos(o.a) * 0.4]; return !espacioEn(n.F, [o.x + u[0], o.y + u[1]]) || !espacioEn(n.F, [o.x - u[0], o.y - u[1]]); };
       var ds = n.E.filter(function (q) { return q.t === 'door' && q.k !== 'po' && anfitrion(q, n.T); }), main = null; if (!lv) ds.filter(ext).forEach(function (q) { if (!main || q.y > main.y) main = q; });
-      return { rooms: rooms, doors: ds.map(function (q) { var o = pos(q); if (o && q === main) o.main = true; return o; }).filter(Boolean), wins: n.E.filter(function (q) { return q.t === 'win' && anfitrion(q, n.T); }).map(pos).filter(Boolean), mob: n.E.filter(mueble).map(function (q) { var o = { k: q.k, x: r2(q.x - b[0] + e / 2), y: r2(q.y - b[1] + e / 2), a: r3(q.a || 0), w: q.w, d: q.d }; if (!BLOQUES[q.k]) { o.n = q.n; o.f = q.f; } if (q.fx) o.fx = 1; return o; }).filter(function (q) { return q.x > 0 && q.x < W && q.y > 0 && q.y < D; }).slice(0, 400) };
-    });
-    return { sk: { W: r2(W), D: r2(D), levels: levels }, avisos: avisos, sinNombre: sin, solar: equipoSolar(doc) };
+      function mob(filtro) { return n.E.filter(filtro).map(function (q) { var o = { k: q.k, x: r2(q.x - b[0] + e / 2), y: r2(q.y - b[1] + e / 2), a: r3(q.a || 0), w: q.w, d: q.d }; if (!BLOQUES[q.k]) { o.n = q.n; o.f = q.f; } if (q.fx) o.fx = 1; return o; }).filter(function (q) { return q.x > 0 && q.x < W && q.y > 0 && q.y < D; }).slice(0, 400); }
+      var L0 = { rooms: rooms, doors: ds.map(function (q) { var o = pos(q); if (o && q === main) o.main = true; return o; }).filter(Boolean), wins: n.E.filter(function (q) { return q.t === 'win' && anfitrion(q, n.T); }).map(pos).filter(Boolean), mob: mob(mueble) };
+      if (az) { L0.eq = mob(function (q) { return q.t === 'sym' && EQ_AZOTEA[q.k]; }); rooms.forEach(function (q) { delete q.sin; }); }
+      return L0;
+    }
+    var levels = N.map(function (n, lv) { return nivel(n, lv, false); }), sk = { W: r2(W), D: r2(D), levels: levels };
+    // La azotea dibujada viaja aparte (no suma como piso): cuartos, puertas, pérgolas, tinacos y equipo solar en su lugar
+    if (NA) { var A = nivel(NA, lvAz, true); if (A.rooms.some(function (q) { return q.k !== 'ext'; }) || A.mob.length || A.eq.length) sk.azotea = A; }
+    return { sk: sk, avisos: avisos, sinNombre: sin, solar: equipoSolar(doc) };
   }
   function r2(v) { return Math.round(v * 100) / 100; }
 
