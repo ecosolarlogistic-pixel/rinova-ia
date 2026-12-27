@@ -1,7 +1,7 @@
 /* RINOVAIA — Estudio conectado a Supabase.
    - La plataforma solo se usa con sesión: sin ella manda a acceso.html y regresa aquí.
    - «Guardar» guarda el proyecto del Estudio en public.projects (cada usuario ve los suyos; el equipo, todos).
-   - app.html?p=<id> abre un proyecto guardado; #nuevo empieza uno nuevo; #boceto, uno nuevo con el editor de boceto abierto.
+   - app.html?p=<id> abre un proyecto guardado; #nuevo empieza uno nuevo; #boceto y #fraccionamiento, uno nuevo con su editor abierto.
    - La vista Proyectos muestra la cartera real del usuario en lugar de los ejemplos. */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
     addSignOut();
     var id = params.get('p');
     if (id && /^[0-9a-f-]{36}$/i.test(id)) openProject(id);
-    else if (/^#(nuevo|boceto)$/.test(location.hash)) { setCode(null); markDirty(); }
+    else if (/^#(nuevo|boceto|fraccionamiento)$/.test(location.hash)) { setCode(null); markDirty(); }
     else setCode(null);
     loadList();
   });
@@ -93,13 +93,13 @@
     var p = JSON.parse(JSON.stringify(E.project() || {}));
     var r = E.result() || {};
     var city = r.city || {};
-    return {
+    return Object.assign({
       name: String(p.name || 'Proyecto sin nombre').slice(0, 80),
       city: String(city.name || city.short || p.city || 'Sin ciudad').slice(0, 80),
       data: p,
       budget_total: r.total ? Math.round(r.total) : null,
       area_m2: r.area ? Math.round(r.area * 100) / 100 : null
-    };
+    }, p.fracc && window.RinovaFracc ? window.RinovaFracc.fila(p) : null); // un fraccionamiento guarda la superficie del terreno, no la de una casa
   }
 
   var saving = null;
@@ -166,9 +166,10 @@
       // proyectos anteriores no traen espacios ni jardín: que no hereden los del proyecto abierto antes
       d.rooms = d.rooms || {}; d.extra = d.extra || []; d.garden = d.garden || []; d.walls = d.walls || { m: [], x: [] };
       // ni la fachada leída de una foto, ni la foto, ni el croquis del proyecto abierto antes
-      ['fd', 'refFoto', 'sk', 'boceto', 'geo', 'ficha', 'tipoPropio', 'pbEstac', 'pbAccP', 'pbAccV'].forEach(function (k) { if (!(k in d)) d[k] = undefined; });
+      ['fd', 'refFoto', 'sk', 'boceto', 'fracc', 'paraFracc', 'geo', 'ficha', 'tipoPropio', 'pbEstac', 'pbAccP', 'pbAccV'].forEach(function (k) { if (!(k in d)) d[k] = undefined; });
       E.apply(d); if (E.fotosDelProyecto) E.fotosDelProyecto(); E.refresh(); E.showView('studio');
       setCode(r.data); markClean(); toast('Abriste ' + r.data.name);
+      document.dispatchEvent(new CustomEvent('rinova:abierto', { detail: { id: r.data.id } }));
     });
   }
 
@@ -190,7 +191,7 @@
         var d = p.data || {}, st = PST[p.status] || ['gold', p.status];
         total += +p.budget_total || 0; if (p.stage === 'obra') work++; if (p.status === 'en_revision') rev++;
         var pic = '';
-        try { pic = E.thumb ? E.thumb(d, 'c' + i) : ''; } catch (e) { console.warn('miniatura', p.code, e); pic = ''; }
+        try { pic = d.fracc && window.RinovaFracc ? window.RinovaFracc.tarjeta(d.fracc) : E.thumb ? E.thumb(d, 'c' + i) : ''; } catch (e) { console.warn('miniatura', p.code, e); pic = ''; }
         if (!pic) try { pic = F.build({ floors: d.floors || 2, bays: d.bays || 5, style: d.style || 'moderno', mode: 'render', phi: false, lat: 19.4, palette: d.palette || 'concreto', hour: d.hour || 17, width: 600, height: 340, id: 'c' + i }); } catch (e) { }
         return '<article class="card pcard"><div class="thumb">' + pic + '<span class="stage">' + esc(STAGE[p.stage] || 'Diseño') + '</span></div><div class="body"><div class="meta"><span>' + esc(p.code) + ' · ' + esc(p.city) + '</span><span class="chip ' + st[0] + '"><span class="dot"></span>' + esc(st[1]) + '</span></div><h3>' + esc(p.name) + '</h3>' +
           '<div class="meta"><span>Actualizado ' + new Date(p.updated_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + '</span><span class="num">' + (p.budget_total ? E.money(+p.budget_total, true) : '—') + '</span></div>' +

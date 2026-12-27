@@ -36,7 +36,7 @@
       $('#flTitle').textContent = nuevo ? 'Primero, los datos reales del proyecto' : 'Confirma los datos reales de «' + (p().name || 'tu proyecto') + '»';
       $('#flBtn').textContent = nuevo ? 'Capturar ficha técnica' : 'Completar ficha técnica';
     }
-    if (wasOk === true && !ok) setTimeout(function () { open(); }, 250); // se abrió otro proyecto sin ficha
+    if (wasOk === true && !ok && !p().fracc) setTimeout(function () { open(); }, 250); // se abrió otro proyecto sin ficha
     wasOk = ok;
   }
   // Cualquier acceso a imágenes, 3D, recorrido, planos, exportar o presentar pide antes la ficha
@@ -292,7 +292,7 @@
   document.addEventListener('rinova:change', gate);
   gate();
   // Al abrir: un proyecto sin ficha (nuevo o guardado antes de este cambio) pide sus datos antes de cualquier boceto
-  if (!E.fichaOk() && !/#(proyectos|presentar)$/.test(location.hash)) setTimeout(function () { if (!E.fichaOk() && !opened) open(); }, 700);
+  if (!E.fichaOk() && !E.project().fracc && !/#(proyectos|presentar|fraccionamiento)$/.test(location.hash)) setTimeout(function () { if (!E.fichaOk() && !opened && !E.project().fracc) open(); }, 700);
   // El boceto CAD ya trae la distribución: llena medidas y programa, y el paso «Planos» queda resuelto
   function desdeBoceto(v, nota) {
     [['#fiFront', 'front'], ['#fiDepth', 'depth'], ['#fiFloors', 'floors'], ['#fiBeds', 'beds'], ['#fiBaths', 'baths'], ['#fiHalf', 'halfBaths'], ['#fiParking', 'parking']].forEach(function (k) { if (v[k[1]] != null) $(k[0]).value = v[k[1]]; });

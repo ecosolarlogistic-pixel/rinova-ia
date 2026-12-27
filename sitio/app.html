@@ -43,6 +43,7 @@
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/rinova.css?v=20261261">
 <link rel="stylesheet" href="assets/css/boceto.css?v=20261261">
+<link rel="stylesheet" href="assets/css/fracc.css?v=20261261">
 <style>.auth-wait body{visibility:hidden}</style>
 <style>
 body{background:var(--mist)}
@@ -788,6 +789,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
     <div class="grp">Trabajo</div>
     <button class="nv" data-view="projects"><svg><use href="#i-edif"/></svg>Proyectos<span class="count">6</span></button>
     <button type="button" class="nv" data-boceto><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/><path d="M13.500 7l3.500 3.500M14 20h6"/></svg><span>Crear boceto</span></button>
+    <button type="button" class="nv" data-fracc><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7zM12 3v18"/></svg><span>Crear fraccionamiento</span></button>
     <button class="nv" data-view="studio" aria-current="page"><svg><use href="#i-eye"/></svg>Estudio de diseño</button>
     <div class="grp">Módulos</div>
     <button class="nv" data-tab-jump="planos"><svg><use href="#i-plano"/></svg>Planos</button>
@@ -806,7 +808,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
     <div class="topm">
       <a class="logo on-dark compact" href="index.html" aria-label="RINOVAIA, ir al sitio"><img src="assets/img/isotipo.svg" alt="" width="34" height="29"><span class="wm"><b>RINOVAIA</b></span></a>
       <label class="sr" for="mNav">Sección</label>
-      <select id="mNav"><option value="projects">Proyectos</option><option value="boceto">Crear boceto</option><option value="studio" selected>Estudio de diseño</option><option value="obra">Obra</option><option value="ai">RINOVAIA AI</option><option value="present">Presentación</option><option value="dist">Distribuidores</option></select>
+      <select id="mNav"><option value="projects">Proyectos</option><option value="boceto">Crear boceto</option><option value="fraccionamiento">Crear fraccionamiento</option><option value="studio" selected>Estudio de diseño</option><option value="obra">Obra</option><option value="ai">RINOVAIA AI</option><option value="present">Presentación</option><option value="dist">Distribuidores</option></select>
     </div>
 
     <main class="main" id="main">
@@ -815,12 +817,13 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
       <!-- ===== ESTUDIO ===== -->
       <div class="view on" data-v="studio">
         <div class="bar bar-fix" id="studioBar">
-          <div class="title"><small>Proyecto · RV-0142</small><label class="sr" for="pName">Nombre del proyecto</label><input class="pname" id="pName" value="Residencia Lomas">
+          <div class="title"><small>Proyecto · RV-0142</small><label class="sr" for="pName">Nombre del proyecto</label><div class="fr-tl"><input class="pname" id="pName" value="Residencia Lomas"><button type="button" class="btn btn-gold btn-sm fr-acc" data-fracc><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7zM12 3v18"/></svg><span>Crear fraccionamiento</span></button></div>
             <div class="quick" aria-label="Accesos rápidos">
               <button type="button" class="btn btn-gold btn-sm" data-pv-jump="fachada"><svg><use href="#i-edif"/></svg>Mejorar fachada</button>
               <button type="button" class="btn btn-ink btn-sm" data-pv-jump="r3d"><svg><use href="#i-cubo"/></svg>Render 3D 360°</button>
               <button type="button" class="btn btn-ink btn-sm" data-pv-jump="rv"><svg><use href="#i-walk"/></svg>Recorrido virtual</button>
               <button type="button" class="btn btn-ink btn-sm" data-pv-jump="espacios"><svg><use href="#i-plano"/></svg>Planos</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fracc-enviar hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7zM12 3v18"/></svg>Enviar a fraccionamiento</button>
             </div>
           </div>
           <span class="live"><span class="dot"></span><span id="liveTxt">Sincronizado</span></span>
@@ -1580,6 +1583,7 @@ dialog.gx-dlg{width:min(1100px,calc(100% - 24px))}
 <script src="assets/js/boceto.js?v=20261261"></script>
 <script src="assets/js/ficha.js?v=20261261"></script>
 <script src="assets/js/boceto-app.js?v=20261261"></script>
+<script src="assets/js/fracc-app.js?v=20261261"></script>
 <script src="assets/js/azotea.js?v=20261261"></script>
 <script src="assets/js/plataforma.js?v=20261261"></script>
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
