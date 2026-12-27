@@ -819,13 +819,13 @@
     function pon(q, puerta) {
       var c = q.o === 'h' ? q.y : q.x, a = q.o === 'h' ? q.x : q.y, m = a + q.w / 2, e = L.edges.filter(function (e) { return e.axis === (q.o === 'h' ? 'x' : 'z') && Math.abs(e.c - c) < 0.2 && m > e.lo && m < e.hi && (isInt(e.A) || isInt(e.B)); })[0]; if (!e) return;
       var w = Math.min(q.w, e.hi - e.lo - 0.1); m = Math.max(e.lo + w / 2 + 0.05, Math.min(e.hi - w / 2 - 0.05, m)); var out = isInt(e.A) !== isInt(e.B);
-      e.open.push(puerta ? { lo: m - w / 2, hi: m + w / 2, y0: 0, y1: 2.12, kind: out ? 'entry' : 'door', into: isInt(e.A) ? e.A : e.B } : { lo: m - w / 2, hi: m + w / 2, y0: 1.0, y1: 2.0, kind: 'win' });
+      e.open.push(puerta ? { lo: m - w / 2, hi: m + w / 2, y0: 0, y1: 2.12, kind: out ? 'entry' : 'door', fuera: out, serv: out && [e.A, e.B].some(function (r) { return isInt(r) && r.k === 'serv'; }), into: isInt(e.A) ? e.A : e.B } : { lo: m - w / 2, hi: m + w / 2, y0: 1.0, y1: 2.0, kind: 'win' });
     }
     (L.doors || []).forEach(function (d) { pon(d, true); }); (L.az.wins || []).forEach(function (d) { pon(d, false); });
     ints.forEach(function (R) {
       if (L.edges.some(function (e) { return (e.A === R || e.B === R) && e.open.some(function (h) { return h.y0 < 0.3; }); })) return;
       var b = L.edges.filter(function (e) { var o = e.A === R ? e.B : e.B === R ? e.A : null; return o && o.ext && !o.hueco && e.hi - e.lo > 1.1; }).sort(function (p, q) { return (q.hi - q.lo) - (p.hi - p.lo); })[0]; if (!b) return;
-      var m = (b.lo + b.hi) / 2; b.open.push({ lo: m - 0.45, hi: m + 0.45, y0: 0, y1: 2.12, kind: 'entry' });
+      var m = (b.lo + b.hi) / 2; b.open.push({ lo: m - 0.45, hi: m + 0.45, y0: 0, y1: 2.12, kind: 'entry', fuera: true, serv: R.k === 'serv' });
     });
     L.edges.forEach(function (e) { if (e.B && !isInt(e.A) && !isInt(e.B) && !e.A.hueco && !e.B.hueco) e.open = [{ lo: e.lo, hi: e.hi, y0: 0, y1: 99, kind: 'none' }]; });
     L.start = ints.filter(function (R) { return /Escalera/.test(R.n); })[0] || L.rooms.filter(function (R) { return R.ext && !R.hueco; }).sort(function (a, b) { return b.area - a.area; })[0];
@@ -1662,11 +1662,11 @@
         if (h.kind === 'entry') {
           // puerta de acceso: cerrada; al acercarse (desde fuera o desde dentro) se abre hacia el interior y deja pasar
           var inR = isInt(e.A) && !isInt(e.B) ? e.A : isInt(e.B) && !isInt(e.A) ? e.B : (L.start === e.A || L.start === e.B ? L.start : e.B);
-          var inw = inR === e.A ? -e.out : e.out, ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
+          var inw = (inR === e.A ? -e.out : e.out) * (h.fuera ? -1 : 1), ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
           if (h.tr) { bx(w, fw, 0.1, M.alu, mid, 0, h.tr); bx(w - 2 * fw, y1 - h.tr - fw * 2, 0.012, M.glass, mid, 0, h.tr + fw, { noShadow: true }); }
           var nLf = w > 1.7 ? 2 : 1, lw = (w - 2 * fw) / nLf;
           for (var lf = 0; lf < nLf; lf++) {
-            var hingeT = lf === 0 ? h.lo + fw : h.hi - fw, sg = lf === 0 ? 1 : -1, pv = at(hingeT, 0), leaf = new T.Group(), lm = h.fac || h.fdf != null ? M.frontDoor : M.walnut;
+            var hingeT = lf === 0 ? h.lo + fw : h.hi - fw, sg = lf === 0 ? 1 : -1, pv = at(hingeT, 0), leaf = new T.Group(), lm = h.serv ? M.alu : h.fac || h.fdf != null ? M.frontDoor : M.walnut;
             K.box(leaf, lw - 0.01, ly - 0.06, 0.05, lm, sg * lw / 2, 0.02, 0, { noShadow: true });
             for (var s = 0; s < 5; s++) K.box(leaf, 0.012, ly - 0.4, 0.008, M.black, sg * (0.15 + s * (lw - 0.3) / 4), 0.2, 0.03, { noShadow: true });
             K.box(leaf, 0.03, 1.1, 0.08, M.brass, sg * (lw - 0.12), 0.6, 0, { noShadow: true });
@@ -2574,6 +2574,14 @@
       sc += privSc(L0, e.sOut, e.sFar) + privSc(L1, e.eOut, e.eFar);
       function outSc(Lk, q) { var R = roomAtL(Lk, q[0], q[1]); return !R || R.ext ? (Lk.az && R && !R.hueco ? -4 : -40) : 0; } // ni arranque ni llegada fuera de la casa
       sc += outSc(L0, e.sOut) + outSc(L1, e.eOut);
+      if (L1.az) { // cubo de azotea: se llega dentro de él, con espacio para dar la vuelta y sin invadir el cuarto de junto
+        var cubo = L1.rooms.filter(function (r) { return isInt(r) && /Escalera/.test(r.n); })[0], hg = 0.24;
+        if (cubo) {
+          if (!inRect(rectOfR(cubo), e.eOut[0], e.eOut[1])) sc -= 30;
+          else if (!inRect({ x0: cubo.x + hg, x1: cubo.x + cubo.w - hg, z0: cubo.y + hg, z1: cubo.y + cubo.h - hg }, e.eOut[0], e.eOut[1])) sc -= 14;
+          if (box.x0 < cubo.x - 0.06 || box.x1 > cubo.x + cubo.w + 0.06 || box.z0 < cubo.y - 0.06 || box.z1 > cubo.y + cubo.h + 0.06) sc -= 30;
+        }
+      }
       sc += kindSc(L0, e.sOut) + kindSc(L1, e.eOut);
       sc -= 7 * wallsCross(L0, box) + 7 * wallsCross(L1, box);
       if (box.x0 < -0.01 || box.z0 < -0.01 || box.x1 > W + 0.01 || box.z1 > D + 0.01) sc -= 50;
@@ -2615,12 +2623,14 @@
         if (/Escalera/.test(R.n)) { // se llega al cubo de escalera: mirar hacia el pasillo o la estancia que sigue
           var nb = null; (Lk.edges || []).forEach(function (e) { var o = e.A === R ? e.B : e.B === R ? e.A : null; if (o && !o.ext && !o.unit && (o.k === 'circ' || o.k === 'soc') && e.open.some(passable) && (!nb || o.area > nb.area)) nb = o; });
           if (nb) R = nb;
+          else if (Lk.az) { var pt = (Lk.edges || []).filter(function (e) { return (e.A === R || e.B === R) && e.open.some(passable); })[0]; if (pt) { var ho = pt.open.filter(passable)[0], hm = (ho.lo + ho.hi) / 2, hx = pt.axis === 'x' ? hm : pt.c, hz = pt.axis === 'x' ? pt.c : hm; return Math.atan2(-(hx - pIn[0]), -(hz - pIn[1])); } } // hacia la puerta de la terraza
         } var cx2 = R.x + R.w / 2, cz2 = R.y + R.h / 2; return Math.hypot(cx2 - pIn[0], cz2 - pIn[1]) < 0.6 ? def : Math.atan2(-(cx2 - pIn[0]), -(cz2 - pIn[1])); }
-      c.lookUp = lookRoom(model[c.k + 1], e.eOut, e.eFar, c.exit.yaw); c.lookDown = lookRoom(model[c.k], e.sOut, e.sFar, c.start.yaw + Math.PI);
+      c.lookUp = lookRoom(model[c.k + 1], e.eOut, model[c.k + 1].az ? e.eOut : e.eFar, c.exit.yaw); c.lookDown = lookRoom(model[c.k], e.sOut, e.sFar, c.start.yaw + Math.PI);
       var bx = P(f1.fr, -1.5, f1.w / 2), cx = (c.box.x0 + c.box.x1) / 2, cz = (c.box.z0 + c.box.z1) / 2;
       c.view = { x: bx[0], z: bx[1], yaw: Math.atan2(-(cx - bx[0]), -(cz - bx[1])), pitch: 0.18 };
       var tx = e.sideV ? [e.eOut[0] + e.sideV[0] * 0.8, e.eOut[1] + e.sideV[1] * 0.8] : P(fl.fr, e.lastLen + 1.2, fl.w / 2), ty = e.sideV ? Math.atan2(e.sideV[0], e.sideV[1]) : Math.atan2(fl.fr.U[0], fl.fr.U[1]);
       c.viewTop = { x: tx[0], z: tx[1], yaw: ty, pitch: -0.35 };
+      if (model[c.k + 1].az && c.lookUp != null) c.viewTop = { x: c.exit.x, z: c.exit.z, yaw: c.lookUp, pitch: -0.08 }; // en la azotea: al llegar, de frente a la puerta
     }
     // Altura de la escalera en (x,z) para una transición (relativa a la planta de abajo); null fuera del cubo
     function stairAt(Tt, x, z) {
