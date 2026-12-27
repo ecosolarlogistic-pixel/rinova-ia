@@ -623,6 +623,7 @@
     var main = doors.filter(function (d) { return d.main; })[0];
     doors.forEach(function (d) {
       var L = d.w * s, xx = X(d.x), yy = Y(d.y), dir = (d.o === 'h' ? d.y : d.x) > (d.o === 'h' ? r.D : r.W) - 0.3 ? -1 : 1;
+      if (lv.az) { var px = d.o === 'h' ? d.x + d.w / 2 : d.x + 0.2, py = d.o === 'h' ? d.y + 0.2 : d.y + d.w / 2; dir = lv.az.cuartos.some(function (c) { return px > c.x && px < c.x + c.w && py > c.y && py < c.y + c.h; }) ? -1 : 1; } // en la azotea abren hacia afuera: no estorban al equipo ni a la escalera
       if (d.o === 'h') o.push('<rect x="' + xx + '" y="' + f(yy - 3) + '" width="' + f(L) + '" height="6" fill="#fff"/><path d="M' + xx + ' ' + yy + ' v' + f(dir * L) + ' A' + f(L) + ' ' + f(L) + ' 0 0 ' + (dir > 0 ? 0 : 1) + ' ' + f(+xx + L) + ' ' + yy + '" fill="none" stroke="' + MUTED + '" stroke-width="1"/>');
       else o.push('<rect x="' + f(xx - 3) + '" y="' + yy + '" width="6" height="' + f(L) + '" fill="#fff"/><path d="M' + xx + ' ' + yy + ' h' + f(dir * L) + ' A' + f(L) + ' ' + f(L) + ' 0 0 ' + (dir > 0 ? 1 : 0) + ' ' + xx + ' ' + f(+yy + L) + '" fill="none" stroke="' + MUTED + '" stroke-width="1"/>');
     });
