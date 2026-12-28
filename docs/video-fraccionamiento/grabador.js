@@ -10,6 +10,7 @@ const N=+process.argv[2],DE=+(process.argv[3]||0),A=+(process.argv[4]||1e9),PASO
   const S=G.escenas[N],b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),c=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:S.escala||1.6,acceptDownloads:true,serviceWorkers:'block',locale:'es-MX',timezoneId:'America/Mexico_City'}),url='http://localhost:'+srv.address().port;
   await c.route(u=>!u.href.startsWith(url)&&!/^(data|blob)/.test(u.protocol),r=>r.abort());await c.route('**/supabase-2.58.0.min.js*',r=>r.fulfill({contentType:'text/javascript',body:mock}));
   await c.addInitScript(()=>addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='*{caret-color:transparent!important}::-webkit-scrollbar{width:0;height:0}#pName::selection{background:transparent}';document.head.appendChild(s)}));const p=await c.newPage(),err=[];p.setDefaultTimeout(9000);p.on('pageerror',e=>err.push(String(e)));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|404/.test(m.text()))err.push(m.text())});
+  if(S.escala)await c.addInitScript(()=>{window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),40);window.cancelAnimationFrame=clearTimeout;for(const k of['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const o=WebGL2RenderingContext.prototype[k];WebGL2RenderingContext.prototype[k]=function(...a){if(!window.sinDibujo)o.apply(this,a)}}}); // vista 3D: un dibujo por cuadro grabado; fuera de [desde, hasta] no dibuja, para grabar por partes a la vez
   await p.clock.install({time:new Date('2026-12-23T11:00:00-06:00')});await p.goto(url+'/app.html'+(S.liga||'#fraccionamiento'));
   const corre=async ms=>{for(let i=0;i<ms;i+=200){await p.clock.runFor(200);await new Promise(r=>setTimeout(r,15))}};
   await p.clock.pauseAt(new Date('2026-12-23T11:00:02-06:00'));await corre(600);
@@ -31,6 +32,7 @@ const N=+process.argv[2],DE=+(process.argv[3]||0),A=+(process.argv[4]||1e9),PASO
       if(e.cam){let q=e.cam===1?null:await h.rect(e.cam);cam.push([t,q,e.z||1])}
       k++;
     }
+    if(S.escala&&f%5===0)await p.evaluate(v=>{window.sinDibujo=v},t<DE-.4||t>A);
     await p.clock.runFor(1000/FPS);
     if((f%PASO===0||k>k0&&PASO<9)&&t>=DE&&t<=A){const n=String(f).padStart(5,'0');await p.screenshot({path:`${dir}/${n}.jpg`,type:'jpeg',quality:93});ult=n}else await new Promise(r=>setTimeout(r,PASO<9?4:120)); // en ensayo, da tiempo real a que cargue el 3D
     mapa.push([+cur[0].toFixed(1),+cur[1].toFixed(1)]);
