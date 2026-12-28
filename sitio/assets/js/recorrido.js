@@ -770,7 +770,7 @@
   function niceName(n) { return NAME[n] || String(n).replace(/^Rec\. (\d+)$/, 'Recámara $1'); }
   function buildModel(levels, hs, type) {
     return levels.map(function (lv, li) {
-      var rooms = [], id = 0;
+      var rooms = [], id = 0, az = lv.az || null; // az: la azotea dibujada en el boceto, como último nivel
       lv.cells.forEach(function (c) {
         if (c.sub && c.sub.length) c.sub.forEach(function (s) { rooms.push({ id: id++, n: niceName(s.n), unit: c.n, k: s.k, x: s.x, y: s.y, w: s.w, h: s.h, use: s.use, fx: s.fx }); });
         else rooms.push({ id: id++, n: c.n, k: c.k, x: c.x, y: c.y, w: c.w, h: c.h, cars: c.cars, use: c.use, fx: c.fx, wk: c.wk, ptype: type, pk: c.pk, slots: c.slots, axis: c.axis, face: c.face, dir: c.dir, uno: c.uno });
@@ -781,7 +781,8 @@
         var cx = r.x + r.w / 2, cy = r.y + r.h / 2, es = function (c) { return c.k === 'ext' && /patio/i.test(c.n) && !/servicio/i.test(c.n) && cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h; };
         r.hueco = r.ext && /patio/i.test(r.n) && levels.slice(0, li).every(function (l) { return l.cells.some(es); });
       });
-      return { index: li, rooms: rooms, removed: lv.removed || [], H: hs[li], Hc: Math.max(2.4, hs[li] - (type === 'bodega' && li === 0 ? 0.6 : 0.28)), base: hs.slice(0, li).reduce(function (a, b) { return a + b; }, 0) };
+      if (az) rooms.forEach(function (r) { if (r.ext && !r.hueco) r.reachable = true; });
+      return { index: li, az: az, doors: az ? lv.doors : null, rooms: rooms, removed: lv.removed || [], H: hs[li], Hc: Math.max(2.4, hs[li] - (type === 'bodega' && li === 0 ? 0.6 : 0.28)), base: hs.slice(0, li).reduce(function (a, b) { return a + b; }, 0) };
     });
   }
   // Aristas compartidas entre espacios (y con el exterior)
@@ -812,7 +813,25 @@
   function other(e, R) { return e.A === R ? e.B : e.A; }
   function isInt(R) { return R && !R.ext; }
   // Puertas y vanos: árbol de recorrido desde el acceso; jardines con cancel corredizo
+  // Azotea dibujada: solo las puertas del boceto (y ventanas); la terraza es un solo espacio abierto. Un cuarto sin puerta dibujada recibe una.
+  function azOpenings(L) {
+    var ints = L.rooms.filter(isInt);
+    function pon(q, puerta) {
+      var c = q.o === 'h' ? q.y : q.x, a = q.o === 'h' ? q.x : q.y, m = a + q.w / 2, e = L.edges.filter(function (e) { return e.axis === (q.o === 'h' ? 'x' : 'z') && Math.abs(e.c - c) < 0.2 && m > e.lo && m < e.hi && (isInt(e.A) || isInt(e.B)); })[0]; if (!e) return;
+      var w = Math.min(q.w, e.hi - e.lo - 0.1); m = Math.max(e.lo + w / 2 + 0.05, Math.min(e.hi - w / 2 - 0.05, m)); var out = isInt(e.A) !== isInt(e.B);
+      e.open.push(puerta ? { lo: m - w / 2, hi: m + w / 2, y0: 0, y1: 2.12, kind: out ? 'entry' : 'door', fuera: out, serv: out && [e.A, e.B].some(function (r) { return isInt(r) && r.k === 'serv'; }), into: isInt(e.A) ? e.A : e.B } : { lo: m - w / 2, hi: m + w / 2, y0: 1.0, y1: 2.0, kind: 'win' });
+    }
+    (L.doors || []).forEach(function (d) { pon(d, true); }); (L.az.wins || []).forEach(function (d) { pon(d, false); });
+    ints.forEach(function (R) {
+      if (L.edges.some(function (e) { return (e.A === R || e.B === R) && e.open.some(function (h) { return h.y0 < 0.3; }); })) return;
+      var b = L.edges.filter(function (e) { var o = e.A === R ? e.B : e.B === R ? e.A : null; return o && o.ext && !o.hueco && e.hi - e.lo > 1.1; }).sort(function (p, q) { return (q.hi - q.lo) - (p.hi - p.lo); })[0]; if (!b) return;
+      var m = (b.lo + b.hi) / 2; b.open.push({ lo: m - 0.45, hi: m + 0.45, y0: 0, y1: 2.12, kind: 'entry', fuera: true, serv: R.k === 'serv' });
+    });
+    L.edges.forEach(function (e) { if (e.B && !isInt(e.A) && !isInt(e.B) && !e.A.hueco && !e.B.hueco) e.open = [{ lo: e.lo, hi: e.hi, y0: 0, y1: 99, kind: 'none' }]; });
+    L.start = ints.filter(function (R) { return /Escalera/.test(R.n); })[0] || L.rooms.filter(function (R) { return R.ext && !R.hueco; }).sort(function (a, b) { return b.area - a.area; })[0];
+  }
   function planOpenings(L, D, li) {
+    if (L.az) return azOpenings(L);
     var rooms = L.rooms, edges = L.edges, ints = rooms.filter(isInt);
     function shared(e) { return e.hi - e.lo; }
     function isKitchen(R) { return /Cocina/.test(R.n); }
@@ -1051,7 +1070,7 @@
     var NL = MOBILE ? 4 : 6, pool = [];
     for (var i = 0; i < NL; i++) { var pl = new T.PointLight('#FFD8A8', 0, 0, 2); pl.userData = { room: null, cur: 0, want: 0 }; scene.add(pl); pool.push(pl); }
     var outdoor = new T.Group(); scene.add(outdoor);
-    var levelGroup = null, shellGroup = null, model = null, L = null, li = 0, hora = 'tarde', W = 10, D = 20, yard = null, sideM = 0, lot = null;
+    var azPv = null, levelGroup = null, shellGroup = null, model = null, L = null, li = 0, hora = 'tarde', W = 10, D = 20, yard = null, sideM = 0, lot = null;
     var floors = [], picks = [], solids = [], blockers = [], lightSpots = [], furn = [], gates = [], movG = null;
     var pos = new T.Vector3(), yaw = 0, pitch = -0.05, eye = 1.6, keys = {}, path = null, tour = null, dirty = true, running = false, raf = 0, lastT = 0, curRoom = null;
     var ring = new T.Mesh(new T.RingGeometry(0.16, 0.22, 32), new T.MeshBasicMaterial({ color: '#D4AF37', transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
@@ -1089,20 +1108,21 @@
       } else if (!MQ) {
         [[-12, 0.5, 7, 6.5, D * 0.8], [W + 5, 0.5, 7, 6.5, D * 0.8], [W / 2 - 8, -16, 16, 7, 6]].forEach(function (q) { var m = new T.Mesh(new T.BoxGeometry(q[2], q[3], q[4]), M.facade); m.position.set(q[0] + q[2] / 2, q[3] / 2, q[1] + (q[1] < 0 ? 0 : q[4] / 2)); m.receiveShadow = true; outdoor.add(m); });
       }
-      facadeDecor();
+      facadeDecor(); azoteaDecor();
     }
     // Elementos de la fachada mejorada en el frente: volado, porche, acento, balcones, jardineras y paneles
+    function nHab() { return model.length - (model[model.length - 1].az ? 1 : 0); } // plantas sin contar la azotea dibujada
     function facadeDecor() {
       var F = FAC; if (!F || !model || !model.length) return;
       var g = new T.Group(); outdoor.add(g);
       var fe0 = frontEdges(model[0]); if (!fe0.length) return;
       var fz = Math.max.apply(null, fe0.map(function (e) { return e.c; })) + 0.12;
-      function lvOf(i) { return model[Math.min(i, model.length - 1)]; }
+      function lvOf(i) { return model[Math.min(i, nHab() - 1)]; }
       function scl(i) { var Lk = lvOf(i); return F.levels[i] ? Lk.H / F.levels[i].h : 1; }
       function mat(c, r) { return new T.MeshStandardMaterial({ color: c, roughness: r || 0.8 }); }
       // paneles sobre el muro (sin tapar vanos) entre x0 y x1, de la planta k0 a la k1, hasta yTop en la última
       function wallPanels(x0, x1, k0, k1, m, yTop) {
-        for (var k = k0; k <= k1 && k < model.length; k++) {
+        for (var k = k0; k <= k1 && k < nHab(); k++) {
           var Lk = model[k], top = k === k1 && yTop != null ? yTop : Lk.H;
           frontEdges(Lk).forEach(function (e) {
             var a = Math.max(x0, e.lo - 0.12), b = Math.min(x1, e.hi + 0.12); if (b - a < 0.05) return;
@@ -1118,7 +1138,7 @@
           });
         }
       }
-      var top = model.length - 1;
+      var top = nHab() - 1;
       if (F.accent) wallPanels(F.accent.x0, F.accent.x1, F.accent.from, top, mat(F.A && F.A.c || '#3A3D43', 0.7));
       var fdx = model[0].facDx || 0;
       if (F.porch) wallPanels(F.porch.x0 + fdx, F.porch.x1 + fdx, 0, 0, mat(F.porch.c, 0.75), F.volado ? F.volado.y * scl(0) : null);
@@ -1129,14 +1149,14 @@
         if (v.lights) for (var lp = v.x + fdx + v.w / 6; lp < v.x + fdx + v.w; lp += v.w / 3) K.box(g, 0.14, 0.015, 0.14, M.led, lp, vy - 0.012, fz + v.depth * 0.45 - 0.12, { noShadow: true });
       }
       // Paneles de listones y alero superior de la composición de la referencia
-      (F.slats || []).forEach(function (q) { if (q.lvl < model.length) wallPanels(q.x0 + fdx, q.x1 + fdx, q.lvl, q.lvl, mat(q.c, 0.65)); });
+      (F.slats || []).forEach(function (q) { if (q.lvl < nHab()) wallPanels(q.x0 + fdx, q.x1 + fdx, q.lvl, q.lvl, mat(q.c, 0.65)); });
       (F.alero || []).forEach(function (al) {
         var Lt2 = model[top], ya = Lt2.base + Lt2.H + 0.15 - al.t;
         K.box(g, al.x1 - al.x0 + 0.5, al.t * 0.6, al.depth, mat(al.c, 0.7), (al.x0 + al.x1) / 2 + fdx, ya + al.t * 0.4, fz + al.depth / 2 - 0.12);
         K.box(g, al.x1 - al.x0 + 0.46, al.t * 0.4, al.depth - 0.02, mat(al.soffit, 0.6), (al.x0 + al.x1) / 2 + fdx, ya, fz + al.depth / 2 - 0.12);
       });
       F.ops.forEach(function (o) {
-        if (!o.balcony || !o.lvl || o.lvl >= model.length) return;
+        if (!o.balcony || !o.lvl || o.lvl >= nHab()) return;
         var Lk = model[o.lvl], bw2 = o.bx0 != null ? o.bx1 - o.bx0 : o.w + 0.5, bd = 1.2, x = o.bx0 != null ? (o.bx0 + o.bx1) / 2 + fdx : o.x + o.w / 2, yb = Lk.base, z0 = fz - 0.12, v2 = F.volado;
         // sobre la losa volada del acceso, el balcón usa esa losa como piso
         if (o.lvl === 1 && v2 && x > v2.x + fdx && x < v2.x + fdx + v2.w) { bd = Math.min(bd, v2.depth); yb = Math.max(yb, v2.y * scl(0) + (v2.t || 0.22)); }
@@ -1160,10 +1180,15 @@
           for (var bxp = sg[0] + 0.3; bxp < sg[1] - 0.1; bxp += 0.5) { var sh = new T.Mesh(new T.IcosahedronGeometry(0.3, 1), M.leaf || mat('#4F7A3E', 0.9)); sh.position.set(bxp, 0.68, fz + 0.32); sh.castShadow = true; g.add(sh); }
         });
       }
+      // pérgola de la fachada mejorada: estructura (y sus módulos encima, si hay sistema solar)
+      if (F.pergola && global.RinovaAzotea3D && global.RinovaProyecto && global.RinovaProyecto.pergolaFx) {
+        var pgx = global.RinovaProyecto.pergolaFx(F.p, W, D), rf = model[top].base + model[top].H;
+        if (pgx) global.RinovaAzotea3D.pergola(azKit(g), pgx, { x0: 0, z0: 0, y: rf, pv: F.pv, m: azMat(), altura: function (q) { return 0.75 + q.hz; } });
+      }
       // paneles solares en la azotea
-      if (F.pv) {
+      if (F.pv && !(model[model.length - 1].az && F.pv.every(function (q) { return q.alt != null; }))) {
         var Lt = model[top], pvY = Lt.base + Lt.H + 0.75, mPV = new T.MeshStandardMaterial({ color: '#2E5A96', roughness: 0.18, metalness: 0.35 });
-        F.pv.forEach(function (q) { var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = q.cp != null ? q.cp : -0.17; pm.castShadow = true; g.add(pm); });
+        F.pv.forEach(function (q) { if (q.alt != null) return; var pm = new T.Mesh(new T.BoxGeometry(q.w, 0.04, q.h), mPV); pm.position.set(q.x + q.w / 2, pvY + (q.top ? (q.hz || 2.6) : 0), q.y + q.h / 2); pm.rotation.x = q.cp != null ? q.cp : -0.17; pm.castShadow = true; g.add(pm); });
         // obstáculos: volúmenes 50 cm más altos que los paneles; pérgolas: cubierta bajo su arreglo
         (F.pvObst || []).forEach(function (o) {
           var inOb = function (L, x, y) { return (L || []).some(function (b) { return !b.top && x > b.x - 0.1 && x < b.x + b.w + 0.1 && y > b.y - 0.1 && y < b.y + b.h + 0.1; }); }; // columna sobre un obstáculo: se omite (la viga pasa por encima)
@@ -1184,6 +1209,29 @@
           om.position.set(o.x + o.w / 2, o.top ? roof + hh + 0.06 : roof + hh / 2, o.y + o.h / 2); om.castShadow = true; g.add(om);
         });
       }
+    }
+    // Azotea dibujada en el boceto: pérgola solar, módulos y tinacos (los cuartos y puertas son parte del nivel)
+    var azM = null;
+    function azMat() { return azM || (azM = global.RinovaAzotea3D.materiales(T, false)); }
+    function azKit(g) {
+      return { box: function (mat, w, h, d, x, y, z, rx) { return K.box(g, w, h, d, mat, x, y, z, rx ? { rx: rx } : null); }, cyl: function (mat, r, h, x, y, z) { return K.cyl(g, r, r, h, mat, x, y, z, 20); } };
+    }
+    function azoteaDecor() {
+      var Lz = model && model[model.length - 1]; if (!Lz || !Lz.az || !global.RinovaAzotea3D) return;
+      var g = new T.Group(); outdoor.add(g);
+      global.RinovaAzotea3D.build(azKit(g), Lz.az, { x0: 0, z0: 0, y: Lz.base, pv: azPv, m: azMat(), cuartos: false });
+    }
+    // Muebles y equipo dentro del nivel de azotea, en el lugar donde se dibujaron
+    function azAmueblar(g) {
+      var A = L.az; if (!A || !global.RinovaAzotea3D) return;
+      function bloque(x, z, w, d) { blockers.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+      A.equipo.forEach(function (q) { global.RinovaAzotea3D.equipo(azKit(g), q, { x0: 0, z0: 0, y: 0, m: azMat() }); bloque(q.x + q.w / 2, q.y + q.h / 2, q.w, q.h); });
+      A.tinacos.forEach(function (q) { bloque(q.x + q.w / 2, q.y + q.h / 2, q.w, q.h); });
+      A.pergolas.forEach(function (q) { var nx = Math.max(1, Math.ceil((q.w - 0.3) / 3.4)), nz = Math.max(1, Math.ceil((q.h - 0.3) / 5)); for (var i = 0; i <= nx; i++) for (var j = 0; j <= nz; j++) bloque(q.x + 0.12 + (q.w - 0.24) * i / nx, q.y + 0.15 + (q.h - 0.3) * j / nz, 0.16, 0.16); });
+      A.mob.forEach(function (q) {
+        var o = q.k === 'jardin4' ? F.outdoorSet() : q.k === 'camastro' ? F.lounger() : q.k === 'jardinera' ? F.planter(q.w, q.d) : null; if (!o) return;
+        var gi = Math.abs(Math.sin(q.a || 0)) > 0.7; o.position.set(q.x, 0, q.y); o.rotation.y = -(q.a || 0); g.add(o); bloque(q.x, q.y, (gi ? q.d : q.w) * 0.75, (gi ? q.w : q.d) * 0.75);
+      });
     }
     // Límites caminables: el terreno completo en planta baja, la huella del edificio en los niveles
     function bounds(site) {
@@ -1296,7 +1344,7 @@
       model.forEach(function (Lk, k) {
         var raw = new T.Group(), g = new T.Group(); g.position.y = Lk.base; raw.add(g); shell(Lk, k, g);
         var part = new T.Group(); merge(raw, part); shellParts[k] = part; shellGroup.add(part);
-        if (k === top) { var r2 = new T.Group(), g2 = new T.Group(); g2.position.y = Lk.base; r2.add(g2); parapet(Lk, g2); var pp = new T.Group(); merge(r2, pp); shellGroup.add(pp); parapetPart = pp; parapetPart.userData.k = k; }
+        if (k === top && !Lk.az) { var r2 = new T.Group(), g2 = new T.Group(); g2.position.y = Lk.base; r2.add(g2); parapet(Lk, g2); var pp = new T.Group(); merge(r2, pp); shellGroup.add(pp); parapetPart = pp; parapetPart.userData.k = k; }
       });
       scene.add(shellGroup);
     }
@@ -1318,6 +1366,7 @@
         var sgn = extEdge(e);
         if (!sgn) { // barandal de terraza
           var X0 = e.A && e.A.ext && !e.A.outer && (!e.B || e.B.outer) ? 1 : 0;
+          if (Lk.az) { pretilAz(g, e); return; }
           if (k > 0 && X0) { piece(g, e, e.lo, e.hi, 0, 1.0, e.out * 0.1, 0.2, M.glass); piece(g, e, e.lo, e.hi, 1.0, 1.04, e.out * 0.1, 0.06, M.black); }
           return;
         }
@@ -1340,6 +1389,11 @@
         });
         piece(g, e, cur, end, 0, Hl, off, to, M.facade);
       });
+    }
+    // Pretil de la azotea dibujada: en el borde del edificio y alrededor del vacío del patio
+    function pretilAz(g, e) {
+      var hA = e.A && e.A.hueco, hB = e.B && e.B.hueco, off = !e.B ? e.out * 0.04 : hA && !hB ? e.out * 0.08 : hB && !hA ? -e.out * 0.08 : null; if (off == null || (!e.B && hA)) return false;
+      piece(g, e, e.lo - 0.08, e.hi + 0.08, 0, 1.0, off, 0.16, M.facade); piece(g, e, e.lo - 0.1, e.hi + 0.1, 1.0, 1.05, off, 0.22, M.travertine); return true;
     }
     function parapet(Lk, g) {
       Lk.edges.forEach(function (e) { var sgn = extEdge(e); if (!sgn) return; var out = sgn * e.out; piece(g, e, e.lo - 0.12, e.hi + 0.12, Lk.H, Lk.H + 0.7, out * 0.08, 0.16, M.facade); piece(g, e, e.lo - 0.14, e.hi + 0.14, Lk.H + 0.7, Lk.H + 0.74, out * 0.08, 0.22, M.travertine); });
@@ -1475,6 +1529,7 @@
       L.edges.forEach(function (e) { wallsForEdge(e, raw, pick, Hc, Hl); });
       // Mobiliario
       L.rooms.forEach(function (R) { try { furnish(R, raw, Hc); } catch (err) { if (global.console) console.warn('Recorrido: no se pudo amueblar', R.label, err); } });
+      if (L.az) azAmueblar(raw);
       // Escaleras: la que sube desde esta planta y el hueco de la que llega desde abajo
       L.rooms.forEach(function (R) { R.stairView = null; R.stairUp = R.stairDown = false; });
       TR.forEach(function (Tt) {
@@ -1531,6 +1586,7 @@
       var A = e.A, B = e.B, intA = isInt(A), intB = isInt(B), ti = 0.075, to = 0.12;
       // muros perimetrales en jardín o barandal en terraza
       if (!intA && !intB) {
+        if (L.az) { if (pretilAz(pick, e)) solids.push(seg(e, e.lo, e.hi, 0.2)); return; }
         if (B) return; // jardín con jardín
         var fence = li === 0 ? (Math.abs(e.c - D) < 0.05 && e.axis === 'x' ? 1.1 : 1.9) : 1.0;
         piece(pick, e, e.lo, e.hi, 0, fence, e.out * 0.1, 0.2, li === 0 ? M.facade : M.glass);
@@ -1606,11 +1662,11 @@
         if (h.kind === 'entry') {
           // puerta de acceso: cerrada; al acercarse (desde fuera o desde dentro) se abre hacia el interior y deja pasar
           var inR = isInt(e.A) && !isInt(e.B) ? e.A : isInt(e.B) && !isInt(e.A) ? e.B : (L.start === e.A || L.start === e.B ? L.start : e.B);
-          var inw = inR === e.A ? -e.out : e.out, ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
+          var inw = (inR === e.A ? -e.out : e.out) * (h.fuera ? -1 : 1), ly = h.tr || y1; // con travesaño: la hoja llega al travesaño y arriba queda vidrio fijo
           if (h.tr) { bx(w, fw, 0.1, M.alu, mid, 0, h.tr); bx(w - 2 * fw, y1 - h.tr - fw * 2, 0.012, M.glass, mid, 0, h.tr + fw, { noShadow: true }); }
           var nLf = w > 1.7 ? 2 : 1, lw = (w - 2 * fw) / nLf;
           for (var lf = 0; lf < nLf; lf++) {
-            var hingeT = lf === 0 ? h.lo + fw : h.hi - fw, sg = lf === 0 ? 1 : -1, pv = at(hingeT, 0), leaf = new T.Group(), lm = h.fac || h.fdf != null ? M.frontDoor : M.walnut;
+            var hingeT = lf === 0 ? h.lo + fw : h.hi - fw, sg = lf === 0 ? 1 : -1, pv = at(hingeT, 0), leaf = new T.Group(), lm = h.serv ? M.alu : h.fac || h.fdf != null ? M.frontDoor : M.walnut;
             K.box(leaf, lw - 0.01, ly - 0.06, 0.05, lm, sg * lw / 2, 0.02, 0, { noShadow: true });
             for (var s = 0; s < 5; s++) K.box(leaf, 0.012, ly - 0.4, 0.008, M.black, sg * (0.15 + s * (lw - 0.3) / 4), 0.2, 0.03, { noShadow: true });
             K.box(leaf, 0.03, 1.1, 0.08, M.brass, sg * (lw - 0.12), 0.6, 0, { noShadow: true });
@@ -1791,6 +1847,7 @@
       var roomOcc = []; function zone(rc) { var z = Zone(R, rc, zoneSides(R, sides, rc), roomOcc); z.g = grp2; z.H = Hc; return z; }
       if (R.outer) return;
       if (R.hueco) return;
+      if (L.az) return; // la azotea lleva lo que se dibujó en ella (azAmueblar)
       if (R.ext && li === 0 && /patio/i.test(R.n) && !/servicio/i.test(R.n) && !R.outer && R.w > 2.4 && R.h > 2.4 && R.w * R.h < 60) return patioZone(R, g, zone(rect), seed);
       if (R.ext) return outdoorZone(zone(rect), seed);
       if (R.pk) return parkingZone(R, grp2, seed);
@@ -2515,8 +2572,16 @@
       // nunca se arranca ni se llega dentro de una recámara, baño, cochera o servicio
       function privSc(Lk, a, b) { var n = 0; [a, b].forEach(function (q) { var R = roomAtL(Lk, q[0], q[1]); if (R && !R.ext && !/Escalera/.test(R.n) && /rec|bano|coch|serv/.test(R.k)) n++; }); return n ? -18 - 6 * (n - 1) : 0; }
       sc += privSc(L0, e.sOut, e.sFar) + privSc(L1, e.eOut, e.eFar);
-      function outSc(Lk, q) { var R = roomAtL(Lk, q[0], q[1]); return !R || R.ext ? -40 : 0; } // ni arranque ni llegada fuera de la casa
+      function outSc(Lk, q) { var R = roomAtL(Lk, q[0], q[1]); return !R || R.ext ? (Lk.az && R && !R.hueco ? -4 : -40) : 0; } // ni arranque ni llegada fuera de la casa
       sc += outSc(L0, e.sOut) + outSc(L1, e.eOut);
+      if (L1.az) { // cubo de azotea: se llega dentro de él, con espacio para dar la vuelta y sin invadir el cuarto de junto
+        var cubo = L1.rooms.filter(function (r) { return isInt(r) && /Escalera/.test(r.n); })[0], hg = 0.24;
+        if (cubo) {
+          if (!inRect(rectOfR(cubo), e.eOut[0], e.eOut[1])) sc -= 30;
+          else if (!inRect({ x0: cubo.x + hg, x1: cubo.x + cubo.w - hg, z0: cubo.y + hg, z1: cubo.y + cubo.h - hg }, e.eOut[0], e.eOut[1])) sc -= 14;
+          if (box.x0 < cubo.x - 0.06 || box.x1 > cubo.x + cubo.w + 0.06 || box.z0 < cubo.y - 0.06 || box.z1 > cubo.y + cubo.h + 0.06) sc -= 30;
+        }
+      }
       sc += kindSc(L0, e.sOut) + kindSc(L1, e.eOut);
       sc -= 7 * wallsCross(L0, box) + 7 * wallsCross(L1, box);
       if (box.x0 < -0.01 || box.z0 < -0.01 || box.x1 > W + 0.01 || box.z1 > D + 0.01) sc -= 50;
@@ -2558,12 +2623,14 @@
         if (/Escalera/.test(R.n)) { // se llega al cubo de escalera: mirar hacia el pasillo o la estancia que sigue
           var nb = null; (Lk.edges || []).forEach(function (e) { var o = e.A === R ? e.B : e.B === R ? e.A : null; if (o && !o.ext && !o.unit && (o.k === 'circ' || o.k === 'soc') && e.open.some(passable) && (!nb || o.area > nb.area)) nb = o; });
           if (nb) R = nb;
+          else if (Lk.az) { var pt = (Lk.edges || []).filter(function (e) { return (e.A === R || e.B === R) && e.open.some(passable); })[0]; if (pt) { var ho = pt.open.filter(passable)[0], hm = (ho.lo + ho.hi) / 2, hx = pt.axis === 'x' ? hm : pt.c, hz = pt.axis === 'x' ? pt.c : hm; return Math.atan2(-(hx - pIn[0]), -(hz - pIn[1])); } } // hacia la puerta de la terraza
         } var cx2 = R.x + R.w / 2, cz2 = R.y + R.h / 2; return Math.hypot(cx2 - pIn[0], cz2 - pIn[1]) < 0.6 ? def : Math.atan2(-(cx2 - pIn[0]), -(cz2 - pIn[1])); }
-      c.lookUp = lookRoom(model[c.k + 1], e.eOut, e.eFar, c.exit.yaw); c.lookDown = lookRoom(model[c.k], e.sOut, e.sFar, c.start.yaw + Math.PI);
+      c.lookUp = lookRoom(model[c.k + 1], e.eOut, model[c.k + 1].az ? e.eOut : e.eFar, c.exit.yaw); c.lookDown = lookRoom(model[c.k], e.sOut, e.sFar, c.start.yaw + Math.PI);
       var bx = P(f1.fr, -1.5, f1.w / 2), cx = (c.box.x0 + c.box.x1) / 2, cz = (c.box.z0 + c.box.z1) / 2;
       c.view = { x: bx[0], z: bx[1], yaw: Math.atan2(-(cx - bx[0]), -(cz - bx[1])), pitch: 0.18 };
       var tx = e.sideV ? [e.eOut[0] + e.sideV[0] * 0.8, e.eOut[1] + e.sideV[1] * 0.8] : P(fl.fr, e.lastLen + 1.2, fl.w / 2), ty = e.sideV ? Math.atan2(e.sideV[0], e.sideV[1]) : Math.atan2(fl.fr.U[0], fl.fr.U[1]);
       c.viewTop = { x: tx[0], z: tx[1], yaw: ty, pitch: -0.35 };
+      if (model[c.k + 1].az && c.lookUp != null) c.viewTop = { x: c.exit.x, z: c.exit.z, yaw: c.lookUp, pitch: -0.08 }; // en la azotea: al llegar, de frente a la puerta
     }
     // Altura de la escalera en (x,z) para una transición (relativa a la planta de abajo); null fuera del cubo
     function stairAt(Tt, x, z) {
@@ -2784,10 +2851,23 @@
       pts.push([x, z]); path = { pts: pts, i: 0, look: look }; ring.position.set(x, L.base + 0.035, z); ring.visible = true; ringT = 1.2; dirty = true;
     }
     function teleport(x, z, look) { pos.set(x, 0, z); hNow = 0; if (look != null) yaw = look; path = null; dirty = true; }
+    // Terraza de la azotea dibujada: desde un claro del piso, mirando a la pérgola con el camino despejado
+    function azView() {
+      var g = L.az.pergolas.slice().sort(function (a, b) { return b.w * b.h - a.w * a.h; })[0], ex = L.rooms.filter(function (r) { return r.ext && !r.hueco; }).sort(function (a, b) { return b.area - a.area; });
+      if (!ex.length) return null; var q = g || ex[0], tx = q.x + q.w / 2, tz = q.y + q.h / 2, best = null, bs = -1e9;
+      function piso(x, z, m) { var r = roomAt(x, z); return r && r.ext && !r.hueco && !furn.concat(blockers).some(function (f) { return x > f.x0 - m && x < f.x1 + m && z > f.z0 - m && z < f.z1 + m; }); }
+      for (var x = 0.6; x < W - 0.5; x += 0.4) for (var z = 0.6; z < D - 0.5; z += 0.4) {
+        if (!piso(x, z, 0.4)) continue; var d = Math.hypot(tx - x, tz - z), sc = -Math.abs(d - 7.5); if (d < 1.5) continue;
+        for (var t = 0.1; t < 0.8; t += 0.1) if (!piso(x + (tx - x) * t, z + (tz - z) * t, 0)) sc -= 0.8;
+        if (sc > bs) { bs = sc; best = { x: x, z: z, yaw: Math.atan2(-(tx - x), -(tz - z)), pitch: 0.04 }; }
+      }
+      return best;
+    }
     function viewpoint(R) { // junto a la entrada mirando a la esquina opuesta
       if (!R) return null;
       if (R.stairView) return { x: R.stairView.x, z: R.stairView.z, yaw: R.stairView.yaw, pitch: R.stairView.pitch };
       if (R.outer) return outerView(R);
+      if (L.az && R.ext) { var va = azView(); if (va) return va; }
       var parent = R.parent || (R === L.start ? null : (neighbors(R).filter(isInt)[0] || neighbors(R)[0]));
       var p = parent ? doorPoints(parent, R) : null, x, z;
       if (p) { x = p[1][0]; z = p[1][1]; }
@@ -3013,7 +3093,7 @@
     return {
       setModel: function (levels, w, d, keep, site) {
         var prevLevel = li, prevPos = pos.clone(), prevYaw = yaw, prevRoom = curRoom ? curRoom.label : null;
-        model = levels; W = w; D = d; yard = site && site.yard || null; sideM = site && site.sideM || 0;
+        model = levels; W = w; D = d; azPv = site && site.pv || null; yard = site && site.yard || null; sideM = site && site.sideM || 0;
         var lt = site && site.lot; lot = null;
         if (lt && lt.W > 0 && lt.D > 0) { var LW = Math.max(lt.W, W + 1), LD = Math.max(lt.D, D + 3), sb = Math.max(1, lt.setback || 0); lot = { x0: W / 2 - LW / 2, x1: W / 2 + LW / 2, zF: D + sb, z0: D + sb - LD }; if (lot.z0 > -0.6) lot.z0 = 0;
           // punto de vista de la fachada: lo bastante lejos para ver el edificio completo (si hace falta, desde la calle)
@@ -3039,10 +3119,10 @@
         if (!model || i < 0 || i >= model.length) return; tour = null; path = null; buildLevel(i);
         if (MQ) { mqFit(); return; }
         var st = L.rooms.filter(function (R) { return /Escalera/.test(R.n); })[0];
-        if (arrive && st) { var vp = viewpoint(st); teleport(vp.x, vp.z, vp.yaw); pitch = vp.pitch != null ? vp.pitch : -0.05; } else this.gotoStart();
+        if (arrive && st && !L.az) { var vp = viewpoint(st); teleport(vp.x, vp.z, vp.yaw); pitch = vp.pitch != null ? vp.pitch : -0.05; } else this.gotoStart();
       },
       gotoStart: function () {
-        var R = (L.site && L.site.front) || L.start || L.rooms.filter(isInt)[0]; var vp = viewpoint(R); if (vp) teleport(vp.x, vp.z, vp.yaw); pitch = vp && vp.pitch != null ? vp.pitch : -0.05; pitchTo = null; curRoom = null;
+        var R = (L.site && L.site.front) || (L.az && L.rooms.filter(function (r) { return r.ext && !r.hueco; })[0]) || L.start || L.rooms.filter(isInt)[0]; var vp = viewpoint(R); if (vp) teleport(vp.x, vp.z, vp.yaw); pitch = vp && vp.pitch != null ? vp.pitch : -0.05; pitchTo = null; curRoom = null;
       },
       gotoRoom: function (id, walk) { var R = L.rooms.filter(function (r) { return r.id === id; })[0]; var vp = viewpoint(R); if (!vp) return; tour = null; if (walk) walkTo(vp.x, vp.z, vp.yaw); else teleport(vp.x, vp.z, vp.yaw); pitch = vp.pitch != null ? vp.pitch : -0.05; pitchTo = null; },
       walkPoint: function (x, z) { walkTo(x, z); },
@@ -3051,6 +3131,7 @@
         var order = [], seen = {}, q = [L.start];
         if (!L.start) return; seen[L.start.id] = true;
         while (q.length) { var c = q.shift(); order.push(c); neighbors(c).forEach(function (nb) { if (!seen[nb.id] && (!nb.ext || nb.reachable) && !nb.outer) { seen[nb.id] = true; q.push(nb); } }); }
+        if (L.az) { var ter = null; order = order.filter(function (R) { return !R.ext || !ter && (ter = R); }); } // la terraza se visita una sola vez
         // en planta baja: empieza en la fachada, entra por la puerta principal y termina en el jardín
         if (L.site) { if (L.site.front) order.unshift(L.site.front); if (L.site.rear) { var ins = order.filter(function (R) { return R.ext && !R.outer; }); order = order.filter(function (R) { return !R.ext || R.outer; }).concat(ins, [L.site.rear]); } }
         tour = { list: order, i: 0, wait: 0, t: 0 }; nextTour();
