@@ -110,7 +110,7 @@
     if (t === 'arbol' || t === 'acceso') { cambio(function () { F.mete(doc, 'pts', { k: t, x: p[0], y: p[1] }); }); return; }
     if (t === 'borrar') { var h = toca(S.raw || p); if (h) { elige(h.k, [h.i]); borraSel(); } else aviso('Ahí no hay nada que borrar.'); return; }
     if (T[t].c && q.length > 2 && F.dist(q[0], p) < 9 / V.z) { termina(); return; } q.push(p);
-    if (t === 'medir' && q.length === 2) { aviso('Distancia: ' + n2(F.dist(q[0], q[1])) + ' m', 7000); S.pts = []; } else if (t === 'dividir' && q.length === 2) { var a = q[0], b = q[1], k = 0.4 / F.dist(a, b), dx = (b[0] - a[0]) * k, dy = (b[1] - a[1]) * k; a = [a[0] - dx, a[1] - dy]; b = [b[0] + dx, b[1] + dy]; S.pts = []; var n = 0; cambio(function () { n = F.divide(doc, a, b); return n > 0; }); aviso(n ? 'Se ' + (n === 1 ? 'dividió 1 lote' : 'dividieron ' + n + ' lotes') + '.' : 'La línea debe atravesar un lote de lado a lado.'); } else if (t === 'calibra' && q.length === 2) { calibraPide(q[0], q[1]); S.pts = []; }
+    if (t === 'medir' && q.length === 2) { aviso('Distancia: ' + n2(F.dist(q[0], q[1])) + ' m', 7000); S.pts = []; } else if (t === 'dividir' && q.length === 2) { var a = q[0], b = q[1]; S.pts = []; var n = 0; cambio(function () { n = F.divide(doc, a, b); return n > 0; }); aviso(n ? 'Se ' + (n === 1 ? 'dividió 1 lote' : 'dividieron ' + n + ' lotes') + '.' : 'La línea debe atravesar un lote de lado a lado.'); } else if (t === 'calibra' && q.length === 2) { calibraPide(q[0], q[1]); S.pts = []; }
     pide(); capaSup();
   }
   function termina() {
