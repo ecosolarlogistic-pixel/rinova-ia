@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var DIR = 'assets/capacitacion/', V = '?v=1';
-  var TEMAS = [/*TEMAS*/['El fraccionamiento real', 0]/*FIN*/];
+  var TEMAS = [/*TEMAS*/['Lo que vas a trazar', 0], ['Conoce la ventana', 21.3], ['El terreno', 44.7], ['Un clúster, paso a paso', 73.5], ['Varios clústers', 102.9], ['Ajusta los lotes', 133.2], ['Diseña la casa para tu lote', 164.0], ['Varios modelos de casa', 190.4], ['Míralo en 3D', 218.8], ['Resumen y láminas', 240.7], ['El ejemplo real', 260.4]/*FIN*/];
   var dlg = null, vid, foco = null;
   function hora(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function arma() {
