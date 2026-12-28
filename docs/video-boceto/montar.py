@@ -89,7 +89,7 @@ def cierre(t):
         m=oscuro(foto('b-3d-frente.png',0),.72).filter(ImageFilter.GaussianBlur(5));g=ImageDraw.Draw(m);l=logo(150);m.paste(l,((W-150)//2,235),l);cent(g,440,'Ahora te toca a ti',fu('InterDisplay-Bold',92),BL)
         cent(g,570,'Proyecto nuevo  ›  Crear boceto  ›  Video capacitación',fu('Inter-Medium',36),ORO);cent(g,900,'Los planos son preliminares: un perito o director responsable de obra los revisa y firma antes de construir.',fu('Inter-Regular',24),(190,198,212));_ci=m
     return _ci
-P1=[(0,3.05,'b-3d-esquina.png',None,None),(3.05,6.95,'b-3d-esquina.png','Casa estilo Mexicana','Lo que vas a construir'),(6.95,9.6,'b-3d-aerea.png','2 plantas y patio central','Todo gira a su alrededor'),(9.6,12.15,'b-r3p2.png','4 recámaras · 3½ baños','Planta alta'),(12.15,13.75,'b-r3p1.png','Cochera para 2 autos','Planta baja'),(13.75,16.2,'b-3d-azotea.png','16 paneles y baterías','Azotea'),(16.2,19.85,'plano.png','Tres referencias mexicanas','Inspiración de diseño'),
+P1=[(0,3.05,'b-3d-esquina.png',None,None),(3.05,6.95,'b-3d-esquina.png','Casa estilo Mexicana','Lo que vas a construir'),(6.95,9.6,'b-3d-aerea.png','2 plantas y patio central','Todo gira a su alrededor'),(9.6,12.15,'b-r3p2.png','4 recámaras · 3½ baños','Planta alta'),(12.15,13.75,'b-r3p1.png','Cochera para 2 autos','Planta baja'),(13.75,16.2,'b-3d-azotea.png','Pérgola solar de 16 paneles','Azotea que da sombra y energía'),(16.2,19.85,'plano.png','Tres referencias mexicanas','Inspiración de diseño'),
  (19.85,22.2,'barragan.png','Luis Barragán','El color y el agua'),(22.2,25.3,'vazquez.png','Pedro Ramírez Vázquez','El patio y la celosía'),(25.3,99,'leon.png','Teodoro González de León','El concreto y la pérgola')]
 class Portada:
     def __init__(s):recortes();s.N=round(dur(1)*FPS)

@@ -33,6 +33,7 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/estudio.js            lógica del Estudio, proyectos y presentación
   assets/js/fachada.js            mejora de fachada: estilos, materiales, elementos, alzado a color y costo
   assets/js/render3d.js           render 3D con giro 360°, captura y video (three.js en assets/js/vendor, MIT)
+  assets/js/azotea3d.js           azotea dibujada en el boceto: cuarto eléctrico, escalera, pérgola solar, tinacos y equipo (Render 3D y recorrido)
   assets/js/fachada-ui.js         vistas Mejorar fachada y Render 3D dentro de Planos
   assets/js/fachada-detalle.js    fachada detallada desde la foto de una construcción real (lectura, alzado con cotas, ajuste del proyecto)
   assets/js/fachada-detalle-ui.js panel «Fachada detallada desde una foto real» dentro de Mejorar fachada

@@ -36,8 +36,8 @@
   "Dale nombre a cada lugar. Con Espacio escribes Recámara principal, tocas dentro del cuarto, y aparece su área exacta. En Propiedades tienes la lista completa, con los metros cuadrados de cada espacio. Después presiona Acotar todos los muros, y las cotas se colocan solas, a ejes. Y con Medir revisas cualquier distancia sin dibujar nada."
  ],
  [
-  "Azotea, paneles y baterías",
-  "Agrega un nivel más y llámalo Azotea. El pretil es otro contorno, y dentro van el cubo de escalera y el cuarto de energía. Busca panel, pide ocho en fila, y coloca dos hileras: dieciséis paneles de quinientos cincuenta watts, casi nueve kilowatts. En el cuarto de energía van dos gabinetes de baterías, el inversor y las protecciones. Y con una pérgola, como las de González de León, la azotea también se vive."
+  "Azotea y pérgola solar",
+  "Agrega un nivel más y llámalo Azotea. El pretil es otro contorno, y dentro van el cubo de la escalera, por donde se sube, y el cuarto eléctrico, cada uno con su puerta. Traza una pérgola, como las de González de León. Luego busca panel, pide ocho en fila, y coloca dos hileras encima: dieciséis paneles con doble función, techan la terraza y dan energía a la casa, casi nueve kilowatts. En el cuarto eléctrico van dos gabinetes de baterías, el inversor y las protecciones."
  ],
  [
   "Instalaciones por especialidad",
@@ -53,7 +53,7 @@
  ],
  [
   "Fachada, 3D y recorrido",
-  "Falta darle carácter. En Mejorar fachada elige Contemporáneo, concreto aparente, y un acento en cantera rosa, con celosía, pérgola y jardineras. Render 3D te deja girar la casa, de día, al atardecer o de noche. En Plantas 3D ves cada piso por dentro. Y con Recorrido virtual caminas por la sala, la cocina y las recámaras."
+  "Falta darle carácter. En Mejorar fachada elige Contemporáneo, concreto aparente, y un acento en cantera rosa, con celosía, pérgola y jardineras. Render 3D te deja girar la casa, de día, al atardecer o de noche, con los paneles techando la pérgola. En Plantas 3D ves cada piso por dentro. Y con Recorrido virtual caminas por la sala y la cocina, subes por la escalera hasta la azotea, y entras al cuarto eléctrico."
  ],
  [
   "Guarda y presenta",
