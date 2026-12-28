@@ -417,7 +417,10 @@
         box(mConc, q.w, 0.1, q.h, cx, 0.06, cz);
         if (q.w > 2.2 && q.h > 2.2) {
           box(mBase, q.w * 0.76, 0.3, q.h * 0.3, cx, 0.2, h0.z1 - q.h * 0.25); box(mW2, q.w * 0.76 - 0.24, 0.04, q.h * 0.3 - 0.24, cx, 0.36, h0.z1 - q.h * 0.25);
-          tree(h0.x1 - q.w * 0.3, h0.z0 + q.h * 0.3, Math.min(1.25, q.w * 0.3));
+          // árbol del patio: su copa asoma al nivel de la azotea y no atraviesa los muros
+          var ra = Math.min(1.5, q.w * 0.35 - 0.08, q.h * 0.32 - 0.08), ax = h0.x0 + q.w * 0.65, az = h0.z0 + q.h * 0.32, ht = Math.min(7, H + 0.4);
+          box(mTrunk, 0.2, ht - ra, 0.2, ax, (ht - ra) / 2, az);
+          [[0, 0.62, 0, 0.62], [0.42, 0.95, 0.3, 0.45], [-0.45, 0.85, 0.2, 0.48], [0.05, 1.05, -0.5, 0.46]].forEach(function (c, i) { var m = new T.Mesh(track(new T.IcosahedronGeometry(ra * c[3], 1)), mLeaf[i % 2]); m.position.set(ax + ra * c[0], ht - ra * c[1], az + ra * c[2]); m.castShadow = true; root.add(m); });
         }
         var sk = s.p.sk; if (!sk) return; var kx = W / sk.W, ky = D / sk.D;
         s.levels.forEach(function (lv, i) {

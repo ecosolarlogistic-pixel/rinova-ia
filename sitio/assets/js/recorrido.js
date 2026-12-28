@@ -755,6 +755,15 @@
       for (var i = 0; i < 7; i++) { var a = r() * 6.28, rr = r() * h * 0.18; mesh(g, K.G('ico' + i, function () { return new T.IcosahedronGeometry(1, 1); }), M.hedge, Math.cos(a) * rr, h * (0.6 + r() * 0.3), Math.sin(a) * rr, h * (0.16 + r() * 0.08)); }
       return g;
     };
+    // Árbol esbelto de patio: h es la punta de la copa y R su radio, para que no atraviese los muros
+    F.treePatio = function (h, R) {
+      var g = grp(), r = RNG(7), yc = h - R; cyl(g, 0.07, 0.12, Math.max(0.5, yc), M.bark, 0, 0, 0, 8);
+      mesh(g, K.G('ico0', function () { return new T.IcosahedronGeometry(1, 1); }), M.hedge, 0, h - R * 0.62, 0, R * 0.62);
+      function follaje(n, y, alto, R) { for (var i = 0; i < n; i++) { var a = i / n * 12.566, s = R * (0.36 + r() * 0.1); mesh(g, K.G('ico' + i % 7, function () { return new T.IcosahedronGeometry(1, 1); }), M.hedge, Math.cos(a) * (R - s), y + r() * alto, Math.sin(a) * (R - s), s); } }
+      follaje(9, h - R * 1.35, R * 0.75, R);
+      for (var y = 2.3, k = 0; y < h - R * 2.1; y += 1.15, k++) follaje(7, y, 0.6, R * (0.78 - (k % 2) * 0.16)); // ramas bajas: también se ve frondoso desde la planta baja y los niveles
+      return g;
+    };
     function mesh(g, geo, mat, x, y, z, s) { var m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; }
     F.planter = function (w, d) {
       var g = grp(), r = RNG(w * 100 | 0);
@@ -1408,8 +1417,10 @@
         K.box(g, w, 0.1, 0.12, M.travertine, 0, 0, -d / 2); K.box(g, w, 0.1, 0.12, M.travertine, 0, 0, d / 2);
         K.box(g, 0.12, 0.1, d, M.travertine, -w / 2, 0, 0); K.box(g, 0.12, 0.1, d, M.travertine, w / 2, 0, 0);
       } else if (k === 'espejo') {
-        K.box(g, w + 0.3, 0.32, d + 0.3, M.travertine, 0, 0, 0);
-        var es = new T.Mesh(new T.BoxGeometry(w, 0.02, d), waterMat()); es.position.y = 0.31; g.add(es);
+        // base más baja que el borde: el agua queda sobre ella y no se empalma con la piedra
+        K.box(g, w + 0.3, 0.22, d + 0.3, M.travertine, 0, 0, 0);
+        [-1, 1].forEach(function (q) { K.box(g, w + 0.3, 0.1, 0.15, M.travertine, 0, 0.22, q * (d / 2 + 0.075)); K.box(g, 0.15, 0.1, d, M.travertine, q * (w / 2 + 0.075), 0.22, 0); });
+        var es = new T.Mesh(new T.BoxGeometry(w, 0.02, d), waterMat()); es.position.y = 0.28; g.add(es);
       } else if (k === 'jacuzziExt') {
         K.box(g, w, 0.6, d, M.teak, 0, 0, 0);
         var jw = new T.Mesh(new T.CylinderGeometry(r * 0.8, r * 0.8, 0.02, 32), waterMat()); jw.position.y = 0.6; g.add(jw);
@@ -1503,7 +1514,7 @@
       });
       L.rooms.forEach(function (R) {
         var fm = floorMat(R), y = 0;
-        if (R.hueco) { K.plane(raw, R.w, R.h, M.grass, R.x + R.w / 2, 0.004 - L.base, R.y + R.h / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true }); return; }
+        if (R.hueco) { K.plane(raw, R.w, R.h, M.grass, R.x + R.w / 2, 0.004 - L.base, R.y + R.h / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true }); patioFondo(R, g, -L.base); return; }
         if (R.ext) fm = li === 0 ? M.grass : M.deck;
         cutRect(rectOfR(R), hDn).forEach(function (q) {
           var f = K.plane(pick, q.x1 - q.x0, q.z1 - q.z0, fm, (q.x0 + q.x1) / 2, y + (R.ext ? 0.004 : 0.012), (q.z0 + q.z1) / 2, { rx: -Math.PI / 2, uvm: true, noShadow: true });
@@ -2339,9 +2350,16 @@
       return porTipo(R, z, n, seed);
     }
     // Patio interior: espejo de agua al frente, árbol al fondo y jardineras donde hay muro
+    // El árbol crece hasta asomar en la azotea; en la maqueta, hasta el corte de la planta que se ve. y0: piso del patio respecto a este nivel
+    function patioCopa() { var u = model[model.length - 1]; return MQ ? L.base + mqCut(L) - 0.1 : Math.min(7, (u.az ? u.base : u.base + u.H) + 0.4); }
+    function patioArbol(R) { var a = Math.min(R.w * 0.35, R.h * 0.32), t = F.treePatio(patioCopa(), Math.min(1.5, a - 0.08)); return { x: R.x + R.w * 0.65, z: R.y + R.h * 0.32, g: t }; }
+    function patioEspejo(R, g, y0) { var w = Math.min(R.w * 0.76, 5), d = Math.min(R.h * 0.3, 2.2), e = gardenPiece({ k: 'espejo', w: w, d: d, x: 0, y: 0 }); e.position.set(R.x + R.w / 2, y0, R.y + R.h - R.h * 0.25); g.add(e); }
+    // Desde los niveles de arriba y la azotea se ve lo mismo, al fondo del patio
+    function patioFondo(R, g, y0) { if (!(R.w > 2.4 && R.h > 2.4)) return; patioEspejo(R, g, y0); var t = patioArbol(R); t.g.position.set(t.x, y0, t.z); g.add(t.g); }
     function patioZone(R, g, z, seed) {
-      var w = Math.min(R.w * 0.76, 5), d = Math.min(R.h * 0.3, 2.2), e = gardenPiece({ k: 'espejo', w: w, d: d, x: 0, y: 0 }); e.position.set(R.x + R.w / 2, 0, R.y + R.h - R.h * 0.25); g.add(e);
-      z.putAt(R.x + R.w * 0.7, R.y + R.h * 0.3, 0.9, 0.9, F.tree(3.6, seed), 'N', { solid: true, noBlob: true });
+      patioEspejo(R, g, 0);
+      if (model.some(function (l) { return l !== L && l.rooms.some(function (q) { return q.hueco && R.x + R.w / 2 > q.x && R.x + R.w / 2 < q.x + q.w && R.y + R.h / 2 > q.y && R.y + R.h / 2 < q.y + q.h; }); })) { var t = patioArbol(R); z.putAt(t.x, t.z, 0.5, 0.5, t.g, 'N', { solid: true, noBlob: true }); }
+      else z.putAt(R.x + R.w * 0.7, R.y + R.h * 0.3, 0.9, 0.9, F.tree(MQ ? 2.3 : 3.6, seed), 'N', { solid: true, noBlob: true });
       ['N', 'W', 'E'].forEach(function (q) { if (!z.hasWall(q)) return; var rn = z.runs(q, 0.5)[0]; if (rn && rn[1] - rn[0] > 0.9) { var l = Math.min(rn[1] - rn[0], 2); z.put(q, (rn[0] + rn[1]) / 2, 0, l, 0.45, F.planter(l, 0.45)); } });
     }
     function outdoorZone(z, seed) {
