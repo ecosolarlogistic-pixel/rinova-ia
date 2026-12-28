@@ -7,7 +7,7 @@ const estado=e=>{const F=FraccMotor,d=F.nuevo();if(e){d.terreno=[[0,0],[300,0],[
   return d};
 exports.estado=estado;
 exports.ayudas=({p,corre,T,TMP})=>{
-  const h={p,L:[],T,corre};let n=0;
+  const h={p,L:[],T,corre,TMP};let n=0;
   h.w=(pal,vez=1)=>{const q=T.palabras.filter(x=>x[0].replace(/[.,:;¿?]/g,'')===pal)[vez-1];if(!q)throw Error('No se dice '+pal+' ('+vez+') en la escena '+T.escena);return q[1]};
   const pon=o=>{o.n=n++;h.L.push(o)};
   h.fn=(t,f)=>pon({t,f});h.go=(t,d,f,m)=>pon({t,d,clic:1,f,m});h.ver=(t,d,f,m)=>pon({t,d,ver:1,f,m});h.mueve=(t,d,f,m)=>pon({t,d,f,m});
