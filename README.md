@@ -47,6 +47,13 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/boceto-muebles.js     Boceto CAD: catálogo de muebles, equipo solar y piezas a la medida
   assets/js/boceto-video.js       Boceto CAD: botón «Video capacitación» (temas y subtítulos; se genera con docs/video-boceto/)
   assets/js/boceto-app.js         conexión del boceto con la ficha, los planos y la cuenta (p.boceto → p.sk)
+  assets/js/fracc-motor.js        Fraccionamientos: geometría (cuadro de construcción, reparto en clústers, lotificación, calles, áreas y casas)
+  assets/js/fracc.js              Fraccionamientos: ventana «Crear fraccionamiento» con herramientas, cinco pasos y línea de comandos
+  assets/js/fracc-plano.js        Fraccionamientos: plano, láminas a escala y exportación (PDF, DXF, Excel, PNG y SVG)
+  assets/js/fracc-3d.js           Fraccionamientos: vista 3D del conjunto y recorrido por sus calles
+  assets/js/fracc-ejemplo.js      Fraccionamientos: conjunto de ejemplo de 210 lotes, sin nombres ni ubicación
+  assets/js/fracc-video.js        Fraccionamientos: botón «Video capacitación» (se genera con docs/video-fraccionamiento/)
+  assets/js/fracc-app.js          botón «Crear fraccionamiento», envío de casas al trazo y guardado en la cuenta (p.fracc)
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
   assets/js/xlsx-lite.js          generador de Excel (.xlsx) sin dependencias
   assets/js/plataforma.js         Obra, archivos de planos y RINOVAIA AI

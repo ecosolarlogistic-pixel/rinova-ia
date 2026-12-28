@@ -820,6 +820,11 @@
     fichaOk: function () { return !!(p.ficha && p.ficha.ok); },
     // Foto de referencia por proyecto
     fotoCambio: fotoCambio, fotosDelProyecto: fotosDelProyecto,
+    // Proyecto guardado calculado aparte, sin tocar el abierto: medidas y distribución por nivel (casas de un fraccionamiento)
+    modelo: function (d) {
+      var q = p; p = Object.assign({}, DEFAULT, d); normalize(p);
+      try { var r = compute(); return { p: p, r: r, niveles: PL.layoutLevels(p, r) }; } finally { p = q; }
+    },
     // Miniatura de un proyecto guardado (tarjetas de la vista Proyectos): la misma fachada que se ve al abrirlo,
     // es decir, la propuesta «Según tu fachada» si hay fachada de referencia, la mejorada si hay estilo elegido, o la generada
     thumb: function (d, id) {
@@ -834,6 +839,6 @@
 
   syncForm(); renderAll();
   if (location.hash === '#proyectos') showView('projects');
-  if (/^#(nuevo|boceto)$/.test(location.hash)) { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
+  if (/^#(nuevo|boceto|fraccionamiento)$/.test(location.hash) && !/[?&]p=/.test(location.search)) { p = Object.assign({}, DEFAULT, { name: 'Proyecto nuevo', cur: p.cur }); fotosDelProyecto(); syncForm(); renderAll(); setTimeout(function () { $('#pName').focus(); $('#pName').select(); }, 50); }
   if (location.hash === '#presentar') openPresent();
 })();

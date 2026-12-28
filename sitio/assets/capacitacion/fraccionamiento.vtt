@@ -1,0 +1,286 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.080
+Bienvenido a la capacitación de Fraccionamientos.
+
+00:00:03.100 --> 00:00:07.330
+Vas a aprender a trazar un clúster, y después un fraccionamiento completo,
+
+00:00:07.350 --> 00:00:10.530
+con varios clústers y distintos modelos de casa.
+
+00:00:10.550 --> 00:00:14.450
+Esta herramienta se desarrolló con el trazo de un fraccionamiento real:
+
+00:00:14.470 --> 00:00:19.300
+casi cuarenta hectáreas, dos clústers, y doscientos diez lotes alrededor de
+
+00:00:19.320 --> 00:00:20.730
+parques y lagos.
+
+00:00:21.330 --> 00:00:25.790
+En tu proyecto, junto al nombre, presiona Crear fraccionamiento.
+
+00:00:25.810 --> 00:00:29.360
+A la izquierda están las herramientas para trazar y editar.
+
+00:00:29.380 --> 00:00:31.850
+A la derecha, cinco pasos en orden:
+
+00:00:31.870 --> 00:00:35.030
+terreno, clústers, lotes, casas y resumen.
+
+00:00:35.050 --> 00:00:40.050
+Abajo, la línea de comandos, donde escribes distancias exactas.
+
+00:00:40.070 --> 00:00:44.540
+Y arriba, la vista 3D, las láminas, y el botón para guardar.
+
+00:00:44.730 --> 00:00:47.020
+Paso uno: el terreno.
+
+00:00:47.040 --> 00:00:50.670
+Si tienes plano topográfico, copia su cuadro de construcción,
+
+00:00:50.690 --> 00:00:55.430
+con rumbos y distancias, pégalo aquí, y presiona Trazar terreno.
+
+00:00:55.450 --> 00:00:58.630
+La herramienta dibuja el polígono, calcula la superficie,
+
+00:00:58.650 --> 00:01:00.200
+y te avisa si cierra.
+
+00:01:00.220 --> 00:01:01.480
+¿No tienes el cuadro?
+
+00:01:01.500 --> 00:01:04.750
+Sube el plano en foto o PDF, y calca encima,
+
+00:01:04.770 --> 00:01:07.680
+a escala. O escribe frente y fondo:
+
+00:01:07.700 --> 00:01:12.280
+trescientos por ciento ochenta metros, y presiona Crear rectángulo.
+
+00:01:13.490 --> 00:01:15.720
+Empecemos con un solo clúster.
+
+00:01:15.740 --> 00:01:20.080
+En el paso dos, pide un clúster y presiona Repartir terreno.
+
+00:01:20.100 --> 00:01:21.930
+Ahora elige el acomodo:
+
+00:01:21.950 --> 00:01:25.190
+anillos con parque central, privada con una sola calle,
+
+00:01:25.210 --> 00:01:26.830
+o manzanas rectas.
+
+00:01:26.850 --> 00:01:29.280
+Escribe el frente y el fondo del lote:
+
+00:01:29.300 --> 00:01:31.440
+doce por veinticinco metros.
+
+00:01:31.460 --> 00:01:34.130
+Define el arroyo de la calle, la banqueta,
+
+00:01:34.150 --> 00:01:36.080
+y el porcentaje de área verde.
+
+00:01:36.100 --> 00:01:38.740
+Presiona Generar lotes, y listo:
+
+00:01:38.760 --> 00:01:42.710
+cada lote sale numerado, medido, y con frente a la calle.
+
+00:01:42.930 --> 00:01:45.270
+Para un fraccionamiento con varios clústers,
+
+00:01:45.290 --> 00:01:48.720
+cambia el número a tres, define el ancho de la avenida,
+
+00:01:48.740 --> 00:01:50.320
+y vuelve a repartir.
+
+00:01:50.340 --> 00:01:52.400
+El terreno se divide en partes iguales,
+
+00:01:52.420 --> 00:01:54.100
+con avenidas entre ellas.
+
+00:01:54.120 --> 00:01:56.600
+Y cada clúster tiene su propio diseño.
+
+00:01:56.620 --> 00:01:59.250
+Al primero dale anillos con parque central.
+
+00:01:59.270 --> 00:02:02.890
+Al segundo, manzanas rectas, con lotes de diez por veinte.
+
+00:02:02.910 --> 00:02:05.040
+Y al tercero, más área verde.
+
+00:02:05.060 --> 00:02:07.120
+Presiona Generar todos.
+
+00:02:07.140 --> 00:02:09.180
+También puedes dibujar un clúster a mano,
+
+00:02:09.200 --> 00:02:12.230
+punto por punto, con la herramienta Clúster.
+
+00:02:13.250 --> 00:02:15.670
+Paso tres: los lotes.
+
+00:02:15.690 --> 00:02:19.530
+Toca uno para ver su frente, su fondo y su superficie.
+
+00:02:19.550 --> 00:02:24.190
+Con la tecla Mayúsculas eliges dos, y los unes en un lote más grande.
+
+00:02:24.210 --> 00:02:27.630
+Con Dividir trazas una línea, y el lote se parte.
+
+00:02:27.650 --> 00:02:30.970
+Si lo necesitas como jardín, conviértelo en área verde.
+
+00:02:30.990 --> 00:02:33.090
+Y con Calle, Área y Acceso agregas entradas,
+
+00:02:33.110 --> 00:02:36.180
+donaciones o amenidades.
+
+00:02:36.200 --> 00:02:38.480
+Al final, escribe las restricciones:
+
+00:02:38.500 --> 00:02:40.550
+cuántos metros libres quedan al frente,
+
+00:02:40.570 --> 00:02:43.200
+a los lados y al fondo de cada casa.
+
+00:02:44.010 --> 00:02:45.440
+Aquí viene lo mejor.
+
+00:02:45.460 --> 00:02:48.280
+La herramienta agrupa los lotes por tamaño.
+
+00:02:48.300 --> 00:02:51.270
+Presiona Diseñar casa, junto al tipo de lote,
+
+00:02:51.290 --> 00:02:55.110
+y se abre un proyecto nuevo con el frente y el fondo ya puestos.
+
+00:02:55.130 --> 00:02:57.190
+Ahí diseñas la casa como siempre:
+
+00:02:57.210 --> 00:02:59.630
+con la ficha técnica, con Crear boceto,
+
+00:02:59.650 --> 00:03:00.800
+o con tus planos.
+
+00:03:00.820 --> 00:03:04.040
+Cuando esté lista, presiona Enviar al fraccionamiento,
+
+00:03:04.060 --> 00:03:08.580
+elige cuál, y regresa como modelo, colocada en los lotes donde cabe.
+
+00:03:10.370 --> 00:03:13.280
+Repite con cada modelo que quieras ofrecer.
+
+00:03:13.300 --> 00:03:18.110
+En el paso cuatro, Ver mis casas muestra los proyectos guardados en tu cuenta:
+
+00:03:18.130 --> 00:03:20.510
+presiona Traer, y se agregan.
+
+00:03:20.530 --> 00:03:24.030
+Si todavía no tienes los planos, usa Casa rápida:
+
+00:03:24.050 --> 00:03:27.910
+escribe el nombre, el frente, el fondo y los niveles.
+
+00:03:27.930 --> 00:03:30.800
+Dale un color a cada modelo, ajusta la mezcla,
+
+00:03:30.820 --> 00:03:33.920
+y presiona Repartir en todos los lotes.
+
+00:03:33.940 --> 00:03:37.760
+Los modelos se alternan, y ninguno se coloca donde no cabe.
+
+00:03:38.770 --> 00:03:40.820
+Ahora, míralo construido.
+
+00:03:40.840 --> 00:03:43.590
+Vista 3D levanta todo el conjunto:
+
+00:03:43.610 --> 00:03:46.770
+calles, banquetas, parques, árboles, y cada casa en su lote.
+
+00:03:46.790 --> 00:03:50.230
+Gira, acércate, y elige la hora:
+
+00:03:50.250 --> 00:03:53.390
+atardecer, o noche.
+
+00:03:53.410 --> 00:03:55.690
+Con Recorrer calles avanzas por las avenidas,
+
+00:03:55.710 --> 00:03:57.280
+como si fueras en auto.
+
+00:03:57.300 --> 00:04:00.230
+Y puedes descargar la imagen para tu presentación.
+
+00:04:00.730 --> 00:04:03.000
+El paso cinco hace las cuentas:
+
+00:04:03.020 --> 00:04:05.850
+área vendible, vialidad, banquetas, áreas verdes,
+
+00:04:05.870 --> 00:04:08.520
+y casas por modelo.
+
+00:04:08.540 --> 00:04:11.170
+En Lámina y exportar tienes el plano a escala,
+
+00:04:11.190 --> 00:04:12.690
+con su cuadro de áreas.
+
+00:04:12.710 --> 00:04:15.480
+Descárgalo en PDF, con la tabla de lotes,
+
+00:04:15.500 --> 00:04:19.630
+en DXF para AutoCAD, en Excel, o como imagen.
+
+00:04:20.450 --> 00:04:22.580
+¿Quieres practicar con uno de verdad?
+
+00:04:22.600 --> 00:04:25.360
+En el paso uno, presiona Abrir ejemplo,
+
+00:04:25.380 --> 00:04:28.940
+y tendrás el fraccionamiento real, con sus doscientos diez lotes,
+
+00:04:28.960 --> 00:04:31.120
+para explorarlo y modificarlo.
+
+00:04:31.140 --> 00:04:33.570
+Cuando termines, presiona Guardar.
+
+00:04:33.590 --> 00:04:35.790
+Recuerda que el trazo es preliminar:
+
+00:04:35.810 --> 00:04:40.440
+el municipio autoriza el proyecto, y un perito debe revisarlo y firmarlo.
+
+00:04:40.460 --> 00:04:44.180
+Este video está siempre en el botón Video capacitación.
+
+00:04:44.200 --> 00:04:45.910
+Ahora te toca a ti.
