@@ -766,20 +766,22 @@
     var G = { x: g.x, y: g.y, w: g.w, h: g.h }, rz = roofZones(p, W, D), es = function (q) { return { x0: q.x - 0.2, y0: q.y - 0.2, x1: q.x + q.w + 0.2, y1: q.y + q.h + 0.2 }; };
     var no = A.cuartos.concat(patios(p, W, D)).map(es).concat(A.tinacos.map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }; }), rz ? rz.no.map(function (b) { return { x0: t0.ox + b.x0 * t0.k, y0: t0.oy + b.y0 * t0.k, x1: t0.ox + b.x1 * t0.k, y1: t0.oy + b.y1 * t0.k }; }) : []), m = 0.25;
     function libre(x, y, w, h) { return x > m - 1e-6 && y > m - 1e-6 && x + w < W - m + 1e-6 && y + h < D - m + 1e-6 && !no.some(function (b) { return hit(x, y, w, h, b); }); }
-    // 1) los módulos dibujados forman un bloque: la pérgola los cubre donde están
+    // 1) los módulos dibujados forman un bloque: la pérgola los cubre donde están (y quedan juntos, ver juntaTecho)
     if (V.length >= n && e1) {
-      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, m2 = 0; V.forEach(function (q) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); m2 += q.w * q.h; });
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, m2 = 0, J = V.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h }; });
+      var lim = function (a, l) { return J.reduce(function (t, q) { return [Math.min(t[0], q[a]), Math.max(t[1], q[a] + q[l])]; }, [Infinity, -Infinity]); }, lx = lim('x', 'w'), ly = lim('y', 'h');
+      juntaTecho(J, { x: lx[0], y: ly[0], w: lx[1] - lx[0], h: ly[1] - ly[0] }); J.forEach(function (q) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h); m2 += q.w * q.h; });
       if (x0 > m && y0 > m && x1 < W - m && y1 < D - m && m2 > (x1 - x0) * (y1 - y0) * 0.7) {
         x0 = Math.max(m, x0 - 0.15); y0 = Math.max(m, y0 - 0.15); x1 = Math.min(W - m, x1 + 0.15); y1 = Math.min(D - m, y1 + 0.15);
-        if (libre(x0, y0, x1 - x0, y1 - y0)) { G = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; L = V.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h }; }); }
+        if (libre(x0, y0, x1 - x0, y1 - y0)) { G = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; L = J; }
       }
     }
     // 2) caben en la pérgola tal como se dibujó
     if (!L && e1) { var c = bestGrid({ x0: g.x, y0: g.y, x1: g.x + g.w, y1: g.y + g.h }, [], 0.05, 'compacto'); if (c.length >= n) L = c.slice(0, n); }
     // 3) crece: el bloque compacto que los lleve todos (o los más que quepan), lo más cerca posible de la dibujada
     if (!L) {
-      var K = RACK.compacto, cx = g.x + g.w / 2, cy = g.y + g.h / 2, best = null;
-      [[FV.panelA, FV.panelL, K.pv], [FV.panelL, FV.panelA, K.ph]].forEach(function (t) {
+      var cx = g.x + g.w / 2, cy = g.y + g.h / 2, best = null;
+      [[FV.panelA, FV.panelL, FV.panelL + 0.02], [FV.panelL, FV.panelA, FV.panelA + 0.02]].forEach(function (t) {
         var pw = (t[0] + 0.02) * t0.k, ph = t[2] * t0.k;
         for (var co = 1; co * pw + 0.3 <= W - 2 * m; co++) for (var fi = 1; fi * ph + 0.3 <= D - 2 * m && (fi - 1) * co < n; fi++) {
           var w = co * pw + 0.3, h = fi * ph + 0.3, k = Math.min(n, co * fi); if (best && k < best.k) continue;
@@ -799,7 +801,17 @@
       if (q.k === 'pergola') { if (Math.abs(q.x - ox) < 0.05 && Math.abs(q.y - oy) < 0.05) Object.assign(q, { x: G.x + G.w / 2, y: G.y + G.h / 2, w: G.w, d: G.h, a: 0 }); }
       else if (en(g, q.x, q.y) && !en(G, q.x, q.y)) { q.x += dx; q.y += dy; }
     });
-    Object.assign(g, { x: G.x, y: G.y, w: G.w, h: G.h, a: 0 }); A.paneles = L.map(function (q) { return techo(q, g); });
+    Object.assign(g, { x: G.x, y: G.y, w: G.w, h: G.h, a: 0 }); juntaTecho(L, g); A.paneles = L.map(function (q) { return techo(q, g); });
+  }
+  // El techo es continuo: los módulos de una pérgola se juntan (2 cm entre ellos) y quedan al centro, aunque se hayan dibujado con separación
+  function juntaTecho(V, g) {
+    if (V.length < 2) return V;
+    [['x', 'w'], ['y', 'h']].forEach(function (e) {
+      var a = e[0], l = e[1], S = V.slice().sort(function (p, q) { return p[a] - q[a]; }), fin = S[0][a] + S[0][l], c = 0;
+      S.forEach(function (q) { q[a] -= c; if (q[a] > fin + 0.02) { c += q[a] - fin - 0.02; q[a] = fin + 0.02; } fin = Math.max(fin, q[a] + q[l]); });
+      var d = g[a] + g[l] / 2 - (S[0][a] + fin) / 2; V.forEach(function (q) { q[a] += d; });
+    });
+    return V;
   }
   function techo(o, g) { g.solar = (g.solar || 0) + 1; o.top = true; o.hz = g.hz; o.cp = PG_CP; o.alt = g.hz + 0.26 + Math.tan(PG_CP) * (g.y + g.h / 2 - o.y - o.h / 2); return o; }
   // n: módulos del sistema (sin él, los del último cálculo)
@@ -821,9 +833,10 @@
     var pergolas = ll(A.mob).filter(function (q) { return q.k === 'pergola'; }).map(function (q) { return Object.assign(caja(q), { hz: AZ_PERGOLA }); });
     var eq = ll(A.eq).map(caja), paneles = eq.filter(function (q) { return q.k === 'panel'; }).map(function (q) {
       var cx = q.x + q.w / 2, cy = q.y + q.h / 2, g = pergolas.filter(function (o) { return cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h; })[0], o = { x: q.x, y: q.y, w: q.w, h: q.h };
-      if (g) techo(o, g); else o.alt = 0.5;
+      if (g) o.g = g; else o.alt = 0.5;
       return o;
     });
+    pergolas.forEach(function (g) { var V = paneles.filter(function (o) { return o.g === g; }); juntaTecho(V, g); V.forEach(function (o) { delete o.g; techo(o, g); }); });
     var R = { rooms: rooms, doors: doors, wins: ll(A.wins).map(function (d) { return { x: d.x * kx, y: d.y * ky, o: d.o === 'v' ? 'v' : 'h', w: d.w * (d.o === 'v' ? ky : kx) }; }), cuartos: cuartos, pergolas: pergolas, paneles: paneles,
       equipo: eq.filter(function (q) { return q.k !== 'panel' && q.k !== 'tinaco'; }), tinacos: eq.filter(function (q) { return q.k === 'tinaco'; }), mob: ll(A.mob).map(function (q) { return Object.assign({}, q, { x: q.x * kx, y: q.y * ky }); }) };
     techaPergola(p, W, D, n == null ? N_PV.get(p.sk) || 0 : n, R); return R;
@@ -899,7 +912,7 @@
     // La pérgola trabaja doble: los módulos son su techo (dan sombra a la terraza) y generan. Se llena primero; el resto va en la losa.
     if (!rz) {
       if (A) pre = A.paneles.map(function (q) { return Object.assign({}, q); });
-      if (pg) pre = pre.concat(bestGrid({ x0: pg.x, y0: pg.y, x1: pg.x + pg.w, y1: pg.y + pg.h }, [], 0.05, 'compacto').map(function (q) { q.top = true; q.cp = PG_CP; q.hz = pg.hz + 0.25 + Math.tan(PG_CP) * (pg.y + pg.h / 2 - q.y - q.h / 2); return q; }));
+      if (pg) pre = pre.concat(juntaTecho(bestGrid({ x0: pg.x, y0: pg.y, x1: pg.x + pg.w, y1: pg.y + pg.h }, [], 0.05, 'compacto'), pg).map(function (q) { q.top = true; q.cp = PG_CP; q.hz = pg.hz + 0.25 + Math.tan(PG_CP) * (pg.y + pg.h / 2 - q.y - q.h / 2); return q; }));
     } else if (A) pre = A.paneles.filter(function (q) { return q.top; }).map(function (q) { return Object.assign({}, q); }); // con zonas marcadas: primero la pérgola; el resto, en sus zonas
     if (pre.length >= n) return pre.slice(0, n);
     // lo dibujado en la azotea (cuartos, pérgolas, tinacos, módulos) no se encima con el arreglo de la losa
