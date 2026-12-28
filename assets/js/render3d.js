@@ -193,9 +193,19 @@
       }
       // Volumen con los patios interiores vaciados: se parte en las piezas que quedan alrededor
       var huecos = (s.patios || []).map(function (q) { return { x0: X0 + q.x, x1: X0 + q.x + q.w, z0: ZF - D + q.y, z1: ZF - D + q.y + q.h }; });
+      // Con azotea dibujada, la losa queda al nivel del último piso y el pretil la rodea: se ven sus cuartos, puertas y pérgola completos
+      var azR = flat && s.az && global.RinovaAzotea3D ? s.az : null, azVaso = azR ? { x0: X0 + 0.16, x1: X0 + W - 0.16, z0: ZF - D + 0.16, z1: ZF - 0.16 } : null;
       function boxP(mat, w, h, d, x, y, z, uv) {
+        if (azR && y + h / 2 > H + 0.05) {
+          var y0 = y - h / 2, y1 = y + h / 2;
+          if (y0 < H - 0.01) boxQ(mat, w, H - y0, d, x, (H + y0) / 2, z, uv, huecos);
+          boxQ(mat, w, y1 - Math.max(H, y0), d, x, (Math.max(H, y0) + y1) / 2, z, uv, huecos.concat([azVaso])); return;
+        }
+        boxQ(mat, w, h, d, x, y, z, uv, huecos);
+      }
+      function boxQ(mat, w, h, d, x, y, z, uv, vacios) {
         var P = [[x - w / 2, x + w / 2, z - d / 2, z + d / 2]];
-        huecos.forEach(function (q) {
+        vacios.forEach(function (q) {
           var N = []; P.forEach(function (b) {
             var a0 = Math.max(b[0], q.x0), a1 = Math.min(b[1], q.x1), c0 = Math.max(b[2], q.z0), c1 = Math.min(b[3], q.z1);
             if (a1 - a0 < 0.01 || c1 - c0 < 0.01) { N.push(b); return; }
@@ -363,6 +373,19 @@
           }
         }
       }
+      // ---- Azotea dibujada en el boceto: piso, pretil del patio, cubo de escalera, cuarto eléctrico, pérgola solar y tinacos
+      if (azR) {
+        var A3 = global.RinovaAzotea3D, mz = A3.materiales(T, night), kz3 = {
+          box: function (mat, w, h, d, x, y, z, rx) { var m = box(mat, w, h, d, x, y + h / 2, z); if (rx) m.rotation.x = rx; return m; },
+          cyl: function (mat, r, h, x, y, z) { var m = new T.Mesh(track(new T.CylinderGeometry(r, r, h, 20)), mat); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; } };
+        Object.keys(mz).forEach(function (k) { track(mz[k]); if (mz[k].map) track(mz[k].map); });
+        boxQ(mz.piso, W - 0.32, 0.04, D - 0.32, 0, H + 0.02, 0, false, huecos);
+        huecos.forEach(function (q) {
+          var w = q.x1 - q.x0, d = q.z1 - q.z0, cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+          [[w + 0.3, 0.15, cx, q.z0 - 0.075], [w + 0.3, 0.15, cx, q.z1 + 0.075], [0.15, d, q.x0 - 0.075, cz], [0.15, d, q.x1 + 0.075, cz]].forEach(function (b) { kz3.box(mz.muro, b[0], s.parapet, b[1], b[2], H, b[3]); kz3.box(mWhite, b[0] + 0.06, 0.08, b[1] + 0.06, b[2], H + s.parapet, b[3]); });
+        });
+        A3.build(kz3, azR, { x0: X0, z0: ZF - D, y: H + 0.04, pv: s.pv, m: mz });
+      }
       // ---- Pérgola
       if (s.pergola) {
         var pg = s.pergola, py = bodyTop + pg.h, mP = wood ? mSlat : mDark, pd = window.RinovaProyecto && window.RinovaProyecto.pergolaFondo ? window.RinovaProyecto.pergolaFondo(s.p, W, D, s.pergola.x0, s.pergola.x1) : D * 0.55, pz = ZF - pd / 2 - 0.4;
@@ -415,6 +438,7 @@
         var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
         var pvY = Math.max(H + 0.6, bodyTop + 0.1), tilt = 0.17;
         s.pv.forEach(function (q) {
+          if (azR && q.alt != null) return; // los de la azotea dibujada ya se armaron con su pérgola
           var cx = X0 + q.x + q.w / 2, cz = ZF - D + q.y + q.h / 2, up = q.top ? (q.hz || 2.6) : 0; // sobre pérgola o estructura elevada: a la altura de su cubierta
           var pm = new T.Mesh(track(new T.BoxGeometry(q.w, 0.04, q.h)), mPV); pm.position.set(cx, pvY + 0.2 + up, cz); pm.rotation.x = q.cp != null ? q.cp : tilt; pm.castShadow = true; root.add(pm);
           if (q.cp == null) box(mRack, 0.05, pvY - H + 0.2 + up, 0.05, cx, (pvY + up + H) / 2, cz + q.h / 2 - 0.1); // el carport lleva su propia estructura

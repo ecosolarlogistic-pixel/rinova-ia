@@ -4,8 +4,8 @@
    Se genera con docs/video-boceto/. Al regrabar, sube VERSION y cambia TEMAS por lo que imprime montar.py. */
 (function () {
   'use strict';
-  var DIR = 'assets/capacitacion/', V = '?v=1';
-  var TEMAS = [/*TEMAS*/['La casa que vamos a construir', 0], ['Conoce la ventana', 29.5], ['Muros de la planta baja', 56.7], ['Puertas y ventanas', 90.1], ['Muebles y piezas a tu medida', 115.9], ['Capas propias y muro de color', 152.1], ['Planta alta', 175.5], ['Interiores premium', 206.4], ['Espacios, áreas y cotas', 239.5], ['Azotea, paneles y baterías', 264.3], ['Instalaciones por especialidad', 295.2], ['Lámina y exportar', 318.5], ['Del boceto a los planos', 344.3], ['Fachada, 3D y recorrido', 371.7], ['Guarda y presenta', 400.2]/*FIN*/];
+  var DIR = 'assets/capacitacion/', V = '?v=2';
+  var TEMAS = [/*TEMAS*/['La casa que vamos a construir', 0], ['Conoce la ventana', 29.5], ['Muros de la planta baja', 56.7], ['Puertas y ventanas', 90.1], ['Muebles y piezas a tu medida', 115.9], ['Capas propias y muro de color', 152.1], ['Planta alta', 175.5], ['Interiores premium', 206.4], ['Espacios, áreas y cotas', 239.5], ['Azotea y pérgola solar', 264.3], ['Instalaciones por especialidad', 300.0], ['Lámina y exportar', 323.3], ['Del boceto a los planos', 349.1], ['Fachada, 3D y recorrido', 378.5], ['Guarda y presenta', 413.3]/*FIN*/];
   var dlg = null, vid, foco = null;
   function hora(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function arma() {
