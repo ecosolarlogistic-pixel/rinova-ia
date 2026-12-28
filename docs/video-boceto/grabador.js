@@ -14,7 +14,7 @@ const N=+process.argv[2],DE=+(process.argv[3]||0),A=+(process.argv[4]||1e9),PASO
   const corre=async ms=>{for(let i=0;i<ms;i+=200){await p.clock.runFor(200);await new Promise(r=>setTimeout(r,15))}};
   await p.clock.pauseAt(new Date('2026-12-23T11:00:02-06:00'));await corre(600);
   const T=TT[N-1],h=G.ayudas({p,corre,T,TMP,W,H});h.err=err;await S.prepara(h);S.linea(h);
-  const L=h.L.sort((a,b)=>a.t-b.t||a.n-b.n),dur=T.duracion+(S.cola||0)+0.5,F=Math.round(dur*FPS),dir=`${TMP}/cua/e${N}`;fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
+  const L=h.L.sort((a,b)=>a.t-b.t||a.n-b.n),dur=T.duracion+(S.cola||0)+0.5,F=Math.round(dur*FPS),dir=`${TMP}/cua/e${N}`;if(!DE)fs.rmSync(dir,{recursive:true,force:true}); /* con [desde] se rehace solo ese tramo sobre lo ya grabado */fs.mkdirSync(dir,{recursive:true});
   let cur=S.cursor||[W*.55,H*.55],k=0,mov=null,cam=[],anillos=[],mapa=[],ult=null,t0=Date.now();
   for(let f=0;f<F;f++){
     const t=f/FPS;

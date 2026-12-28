@@ -7,16 +7,19 @@
   if (!E || !RV || !document.getElementById('pv-rv')) return;
   var $ = function (s, c) { return (c || document).querySelector(s); };
   var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
-  var esc = E.esc, ctl = null, busy = false, stale = true, open = false, hora = 'tarde', mapBase = null, mapFit = null, level = 0, nLevels = 1;
+  var esc = E.esc, ctl = null, busy = false, stale = true, open = false, hora = 'tarde', mapBase = null, mapFit = null, level = 0, nLevels = 1, azIdx = -1;
 
-  function lvName(i) { return i === 0 ? 'Planta baja' : 'Nivel ' + i; }
+  function lvName(i) { return i === azIdx ? 'Azotea' : i === 0 ? 'Planta baja' : 'Nivel ' + i; }
   function data() {
     var p = E.project(), r = E.result(), set = E.sheets && E.sheets();
     var levels = set && set.levels ? set.levels : PL.build(p, r, {}).levels;
     var yd = window.RinovaProyecto.siteYard(p, r);
     // terreno como en el render 3D: remetimiento al frente según el jardín posterior
     var lot = p.front > 0 && p.depth > 0 ? { W: p.front, D: p.depth, setback: yd ? Math.max(1, yd.front) : Math.max(1.5, (p.depth - r.D) * 0.7) } : null;
-    return { levels: RV.buildModel(levels, PL.heights(p).hs, p.type), W: r.W, D: r.D, site: { yard: yd, sideM: (p.front - r.W) / 2, lot: lot } };
+    // Azotea dibujada en el boceto: un nivel más, al que se sube por la escalera
+    var hs = PL.heights(p).hs, az = PL.azoteaLevel ? PL.azoteaLevel(p, r) : null; azIdx = az ? levels.length : -1;
+    if (az) { levels = levels.concat([az]); hs = hs.concat([2.6]); }
+    return { levels: RV.buildModel(levels, hs, p.type), W: r.W, D: r.D, site: { pv: r.energy && r.energy.layout || null, yard: yd, sideM: (p.front - r.W) / 2, lot: lot } };
   }
   /* ---------- Construcción leída de una foto: recorrido a pie por fuera del mismo modelo del Render 3D ----------
      Torres, remates, naves y la foto real en el frente, las torres y los costados (RinovaModeloFoto). */
@@ -134,7 +137,7 @@
   }
   // la fachada mejorada cambia el frente del recorrido: si cambió desde la última vez, se reconstruye
   var lastFac = '';
-  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.fd ? [sp.fd.ancho, sp.fd.cuerpos, sp.fd.escalinata] : 0, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length, sp.pbPuertas]); } catch (e) { return ''; } }
+  function facSig() { try { var FU = window.RinovaFachadaUI, f = FU && FU.facade && FU.facade(); if (!f) return ''; var sp = f.spec || {}; return JSON.stringify([f.muro, f.cancel, f.puerta, sp.ops, sp.fd ? [sp.fd.ancho, sp.fd.cuerpos, sp.fd.escalinata] : 0, sp.volado, sp.porch, sp.accent, sp.slats, sp.alero, sp.pv && sp.pv.length, !!sp.pergola, sp.pbPuertas]); } catch (e) { return ''; } }
   function hide() { open = false; fdOpen = false; fdIn = false; if (fdc) fdc.stop(); if (rvFs) rvFs.exit(); if (ctl) ctl.stop(); setTour(false); }
   function rebuild(keep) {
     var d = data(); stale = false; nLevels = d.levels.length;

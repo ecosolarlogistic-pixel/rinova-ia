@@ -372,15 +372,30 @@
     if (s.jardineras) [-1, 1].forEach(function (sd) { var jx = sd * W * 0.32; if (doors.some(function (q) { return q.x1 + 1.2 > jx - W * 0.125 && q.x0 - 1.2 < jx + W * 0.125; })) return; box(M({ color: night ? 0x4A4F57 : 0xB7B0A3, roughness: 0.9 }), W * 0.25, 0.6, 1.2, jx, 0.3, ZF + 2.2); box(mLeaf[1], W * 0.24, 0.5, 1.0, jx, 0.8, ZF + 2.2); colliders.push({ x0: jx - W * 0.125, x1: jx + W * 0.125, z0: ZF + 1.5, z1: ZF + 2.9 }); });
     var mP = [0x2E3A4C, 0x7A4B3A, 0x44506A, 0x5B6B4A].map(function (c) { return M({ color: night ? 0x11151b : c, roughness: 0.8 }); });
     [[-0.12, 4], [0.1, 6], [0.3, 3.2], [-0.32, 7.5]].forEach(function (q, i) { var px = q[0] * W, pz = ZF + q[1]; box(mP[i], 0.45, 1.25, 0.3, px, 0.95, pz); mesh(new T.SphereGeometry(0.13, 12, 8), mP[i], px, 1.72, pz); });
-    // Paneles solares en la azotea (acomodo de la lámina FV-01 llevado al ancho y fondo del modelo) sobre los cuerpos de cubierta plana
     var pvN = 0;
-    function pvT() { var rw = s.pvRef && s.pvRef.W > 0 ? s.pvRef.W : W, rd = s.pvRef && s.pvRef.D > 0 ? s.pvRef.D : D, k = Math.min(W / rw, D / rd); return { k: k, ox: (W - rw * k) / 2, oz: (D - rd * k) / 2 }; }
+    // Azotea dibujada en el boceto: cuartos (escalera, cuarto eléctrico), pérgola solar y tinacos, a la escala de la cubierta del modelo
+    var azF = s.az && s.pvRef && global.RinovaAzotea3D ? s.az : null;
+    if (azF) {
+      var Ta = pvT(), planos = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
+      if (!planos.length) azF = null;
+      else {
+        var yA = Math.max.apply(null, planos.map(function (c) { return c.top; })), xA = X0 + Ta.ox, zA = ZF - D + Ta.oz, e = Ta.k;
+        global.RinovaAzotea3D.build({
+          box: function (m, w, h, d, x, y, z, rx) { var b = box(m, w * e, h * e, d * e, xA + x * e, yA + (y + h / 2) * e, zA + z * e); if (b && rx) b.rotation.x = rx; return b; },
+          cyl: function (m, r, h, x, y, z) { return mesh(new T.CylinderGeometry(r * e, r * e, h * e, 20), m, xA + x * e, yA + (y + h / 2) * e, zA + z * e); }
+        }, azF, { x0: 0, z0: 0, y: 0, pv: s.pv, m: global.RinovaAzotea3D.materiales(T, night) });
+        pvN = (s.pv || []).length;
+      }
+    }
+    // Paneles solares en la azotea (acomodo de la lámina FV-01 llevado al ancho y fondo del modelo) sobre los cuerpos de cubierta plana
+        function pvT() { var rw = s.pvRef && s.pvRef.W > 0 ? s.pvRef.W : W, rd = s.pvRef && s.pvRef.D > 0 ? s.pvRef.D : D, k = Math.min(W / rw, D / rd); return { k: k, ox: (W - rw * k) / 2, oz: (D - rd * k) / 2 }; }
     if (s.pv && s.pv.length) {
       var T0 = pvT();
       var mPV = M({ color: night ? 0x15284a : 0x2E5A96, roughness: 0.18, metalness: 0.35, emissive: night ? 0x050c18 : 0x0a1a33 }), mRack = M({ color: 0xB9BEC6, roughness: 0.5, metalness: 0.6 });
       var plano = G.filter(function (c) { return !(c.torre || /aguja|campanario|cupula|hastial|fronton|piramide|escalonado/.test(c.remate)); });
       // mismo acomodo que el plano de azotea: escala uniforme (módulos sin deformar), centrado en la cubierta
       s.pv.forEach(function (q) {
+        if (q.alt != null && azF) return; // los de la azotea dibujada van con su pérgola
         var qw = q.w * T0.k, qh = q.h * T0.k, qx = T0.ox + q.x * T0.k + qw / 2, qz = T0.oz + q.y * T0.k + qh / 2;
         var c = plano.filter(function (b) { return qx >= b.x0 && qx <= b.x1; })[0]; if (!c) return;
         var y = c.top + 0.45 + (q.top ? (q.hz || 2.6) * T0.k : 0), cx = X0 + qx, cz = ZF - D + qz, pm = mesh(new T.BoxGeometry(qw, 0.04, qh), mPV, cx, y, cz); pm.rotation.x = q.cp != null ? q.cp : 0.17; pvN++;

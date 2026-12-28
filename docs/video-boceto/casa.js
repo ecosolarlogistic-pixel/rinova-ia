@@ -41,10 +41,10 @@ exports.pa={cu:[[0,0,10,17]],
  e:[['Recámara principal',4,4.6],['Vestidor',2.4,6],['Baño',2.7,8.4],['Estudio',2.8,10],['Recámara 2',2.6,13.4],['Baño',5.9,13.2],['Recámara 3',8.3,13.5],['Estancia familiar',8.6,6.5],['Escalera',8.6,2.45],['Patio central',5.5,9],['Terraza',6.6,1]]};
 exports.az={cu:[[0,0,10,17],[7.2,1.8,2.8,3.7],[4.7,1.8,2.5,3.7],[3.8,6.9,3.4,4.1]],mu:[],
  p:[['ab',.9,8.2,1.75],['ab',.9,4.65,2.6]],v:[],
- m:[M('panel','panel',5,15.4,{n:8,sep:.02}),M('panel','panel',5,12.7,{n:8,sep:.02}),
-  M('gabbat','batería',5.5,5.3,{n:2,sep:.1}),M('inversor','inversor',7,4.6),M('protecciones','protecciones',7,3.6),
-  M('escalerau','escalera',8.6,4.09,{w:2.65,d:2.7}),M('tinaco','tinaco',1,.9,{n:2,sep:.2,cx:1.5}),M('pergola','pérgola',2.4,5),M('jardin4','sombrilla',2.4,5),M('jardinera','jardinera',.4,8.4,{n:2,sep:.2})],
- e:[['Escalera',8.6,2.5],['Energía',5.9,2.5],['Roof garden',2.3,9.6],['Patio central',5.5,9]]};
+ m:[M('pergola','pérgola',5,14.15,{w:9.5,d:4.9}),M('panel','panel',5,15.3,{n:8,sep:.02}),M('panel','panel',5,13,{n:8,sep:.02}),
+  M('gabbat','batería',5.5,5.3,{n:2,sep:.1}),M('inversor','inversor',6.97,4.5,{r:1}),M('protecciones','protecciones',7,3.6),
+  M('escalerau','escalera',8.6,4.09,{w:2.65,d:2.7}),M('tinaco','tinaco',1,.9,{n:2,sep:.2,cx:1.5}),M('jardin4','sombrilla',2.4,14.15),M('jardin4','sombrilla',7.3,14.15),M('camastro','camastro',1.9,8.6,{n:2,sep:.4}),M('jardinera','jardinera',.4,8.4,{n:2,sep:.2})],
+ e:[['Escalera',8.6,2.5],['Cuarto eléctrico',5.9,2.5],['Roof garden',2.3,9.6],['Patio central',5.5,9]]};
 
 exports.inst=[M('luz','luminaria',1.5,2.8),M('luz','luminaria',4.2,2.8),M('luz','luminaria',1.9,8.3),M('luz','luminaria',5.5,12.4),M('luz','luminaria',3.6,15.4),M('luz','luminaria',8.3,7.4),
  M('contacto','contacto',.2,6.4),M('contacto','contacto',3.6,10.4),M('contacto','contacto',.2,13.5),M('tablero','centro de carga',5.5,.6,{r:1}),
