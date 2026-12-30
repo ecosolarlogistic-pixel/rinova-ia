@@ -42,12 +42,12 @@
   function personName(id) { var p = people[id]; return p ? (p.full_name || p.email || '—') : '—'; }
 
   /* ---------- Navegación ---------- */
-  var TITLES = { panel: 'Mi panel', proyectos: 'Proyectos', obras: 'Obras y etapas', prospectos: 'Prospectos', usuarios: 'Usuarios', asistentes: 'Asistentes', fuera: 'Aplicación fuera de línea', cuenta: 'Mi cuenta' };
+  var TITLES = { panel: 'Mi panel', proyectos: 'Proyectos', obras: 'Obras y etapas', prospectos: 'Prospectos', usuarios: 'Usuarios', asistentes: 'Asistentes', fuera: 'Aplicación fuera de línea', videos: 'Videos comerciales', cuenta: 'Mi cuenta' };
   var loaded = {};
   function go(sec, push) {
     if (!TITLES[sec]) sec = 'panel';
     var btn = $('.pt-nv[data-sec="' + sec + '"]');
-    if (sec === 'fuera') { if (can.admin) direccion(true); else sec = 'panel'; }
+    if (sec === 'fuera' || sec === 'videos') { if (can.admin) direccion(true); else sec = 'panel'; }
     else if (btn && btn.closest('[hidden]')) sec = 'panel';
     $$('.sec').forEach(function (s) { s.classList.toggle('on', s.dataset.s === sec); });
     $$('.pt-nv[data-sec]').forEach(function (b) { if (b.dataset.sec === sec) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -61,6 +61,7 @@
     if (sec === 'usuarios' && !loaded.users) loadUsers();
     if (sec === 'asistentes' && !loaded.ai) loadAI();
     if (sec === 'cuenta') fillMe();
+    if (window.RinovaVideos) RinovaVideos[sec === 'videos' ? 'abre' : 'cierra']();
   }
   $$('.pt-nv[data-sec]').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.sec); }); });
   document.addEventListener('click', function (e) { var g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });

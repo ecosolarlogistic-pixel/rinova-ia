@@ -14,7 +14,9 @@
 En el menú del sitio aparece **Interno**; "Iniciar sesión" y "Crear proyecto" pasan por `acceso.html`.
 
 Arriba de «Cerrar sesión» está el botón **Dirección**: solo abre con el rol `admin`; el resto del personal lo ve con candado y
-los clientes no lo ven. Dentro está **Aplicación fuera de línea** (ver [`APP-INSTALABLE.md`](APP-INSTALABLE.md)).
+los clientes no lo ven. Dentro está **Aplicación fuera de línea** (ver [`APP-INSTALABLE.md`](APP-INSTALABLE.md))
+y **Videos comerciales**: tres comerciales en formato vertical, para el muro y horizontal, con el texto para cada red
+(ver [`videos-redes/README.md`](videos-redes/README.md)).
 
 ## Roles
 
