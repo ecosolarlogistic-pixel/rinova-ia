@@ -22,6 +22,23 @@ Es **una sola app** ("RINOVAIA", `id: ./app.html`) para todo el sitio: abre en l
 accesos directos a Proyectos, Obra, Distribuidores y el sitio. Antes había dos manifiestos con el mismo
 alcance, lo que podía dejar dos íconos instalados; se unificaron en `manifest.webmanifest`.
 
+## Aplicación fuera de línea (portal › Dirección)
+
+Solo el rol `admin` (Dirección) la enciende, dispositivo por dispositivo, confirmando su contraseña. Descarga el programa
+completo y una copia de proyectos, obras, etapas, prospectos, catálogo y presupuestos. En iPhone, iPad y Safari de Mac hay que
+instalar primero y activarla **dentro** de la app: el sistema no comparte los datos de Safari con ella.
+
+- **Motor:** `assets/js/local.js` envuelve el `fetch` del cliente de Supabase; las páginas no cambian. Sin red contesta desde
+  IndexedDB (`rinova-local`) y guarda los cambios en una cola que se sube en orden al volver la conexión.
+- **Entrar sin internet:** mismo correo y contraseña en `acceso.html`. La copia va cifrada (AES-GCM) con una llave que abre
+  esa contraseña (PBKDF2); la llave vive en `sessionStorage` y se borra al cerrar la app o la sesión.
+- **Conflictos:** si otro equipo cambió el mismo proyecto, la versión local se guarda como copia «(sin internet)». En obras,
+  etapas y presupuestos se suben solo los campos modificados. Lo que el servidor rechaza queda a la vista para reintentar o descartar.
+- **Programa:** `sw.js` guarda el paquete completo si existe la caché `rinovaia-fuera-de-linea`, también en cada versión nueva.
+  Si una página carga un archivo solo al usarlo, agrégalo a `APARTE` en `sw.js`.
+- **Tabla nueva en el portal:** agrégala a `T` en `local.js`; si no, esa consulta solo funciona con internet.
+- **Necesita internet:** IA y asistentes, mapas, correo, usuarios, contraseñas y videos.
+
 ## Archivos
 
 | Archivo | Qué hace |
