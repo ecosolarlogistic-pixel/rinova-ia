@@ -113,7 +113,7 @@
       : db.from('projects').insert(row).select('id,code,name').single();
     saving = q.then(function (r) {
       if (r.error) throw r.error;
-      setCode(r.data); markClean(); toast(opt.auto ? 'Guardado automático · ' + r.data.code : 'Proyecto guardado · ' + r.data.code); loadList();
+      setCode(r.data); markClean(); var off = window.RinovaLocal && window.RinovaLocal.estado(); toast(off && off.pendientes ? 'Guardado en este dispositivo · se sube al volver el internet' : opt.auto ? 'Guardado automático · ' + r.data.code : 'Proyecto guardado · ' + r.data.code); loadList();
       return true;
     }).catch(function (e) {
       toast(/row-level|permission/i.test(e.message) ? 'No tienes permiso para guardar este proyecto.' : 'No se pudo guardar: ' + e.message);
@@ -208,6 +208,12 @@
   }, true);
   // El Estudio vuelve a pintar sus ejemplos al cambiar de moneda: se repinta la cartera real
   var seg = $('#segCur'); if (seg) seg.addEventListener('click', function () { setTimeout(renderList, 20); });
+
+  // Cambios hechos sin internet ya en el servidor: se actualiza la cartera y el folio del proyecto abierto
+  document.addEventListener('rinova:sincronizado', function () {
+    if (!me) return; loadList();
+    if (current) db.from('projects').select('id,code,name').eq('id', current.id).maybeSingle().then(function (r) { if (r.data && current && r.data.id === current.id) { var d = dirty; setCode(r.data); if (!d) markClean(); } });
+  });
 
   window.RinovaNube = { save: save, leave: function (url) { leave(function () { location.href = url; }, 'salir'); }, open: openProject, current: function () { return current; } };
 })();

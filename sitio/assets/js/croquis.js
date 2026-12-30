@@ -53,8 +53,8 @@
   function loadPdfJs() {
     if (pdfjs) return pdfjs;
     pdfjs = new Promise(function (ok, ko) {
-      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-      s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      var s = document.createElement('script'); s.src = 'assets/js/vendor/pdfjs/pdf.min.js';
+      s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/js/vendor/pdfjs/pdf.worker.min.js'; ok(window.pdfjsLib); };
       s.onerror = function () { pdfjs = null; ko(new Error('pdf')); }; document.head.appendChild(s);
     });
     return pdfjs;

@@ -54,6 +54,8 @@ sitio/                      ← lo único que se publica en public_html
   assets/js/fracc-ejemplo.js      Fraccionamientos: conjunto de ejemplo de 210 lotes, sin nombres ni ubicación
   assets/js/fracc-video.js        Fraccionamientos: botón «Video capacitación» (se genera con docs/video-fraccionamiento/)
   assets/js/fracc-app.js          botón «Crear fraccionamiento», envío de casas al trazo y guardado en la cuenta (p.fracc)
+  assets/js/local.js              aplicación fuera de línea: copia cifrada en el dispositivo, cola de cambios y sincronización (docs/APP-INSTALABLE.md)
+  assets/js/fuera-linea.js        portal › Dirección › Aplicación fuera de línea: instalar, activar y ver el estado
   assets/js/catalogo.js           catálogo de conceptos, insumos, presupuestos por obra y exportación PDF
   assets/js/xlsx-lite.js          generador de Excel (.xlsx) sin dependencias
   assets/js/plataforma.js         Obra, archivos de planos y RINOVAIA AI

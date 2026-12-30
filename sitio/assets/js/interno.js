@@ -42,12 +42,13 @@
   function personName(id) { var p = people[id]; return p ? (p.full_name || p.email || '—') : '—'; }
 
   /* ---------- Navegación ---------- */
-  var TITLES = { panel: 'Mi panel', proyectos: 'Proyectos', obras: 'Obras y etapas', prospectos: 'Prospectos', usuarios: 'Usuarios', asistentes: 'Asistentes', cuenta: 'Mi cuenta' };
+  var TITLES = { panel: 'Mi panel', proyectos: 'Proyectos', obras: 'Obras y etapas', prospectos: 'Prospectos', usuarios: 'Usuarios', asistentes: 'Asistentes', fuera: 'Aplicación fuera de línea', cuenta: 'Mi cuenta' };
   var loaded = {};
   function go(sec, push) {
     if (!TITLES[sec]) sec = 'panel';
     var btn = $('.pt-nv[data-sec="' + sec + '"]');
-    if (btn && btn.closest('[hidden]')) sec = 'panel';
+    if (sec === 'fuera') { if (can.admin) direccion(true); else sec = 'panel'; }
+    else if (btn && btn.closest('[hidden]')) sec = 'panel';
     $$('.sec').forEach(function (s) { s.classList.toggle('on', s.dataset.s === sec); });
     $$('.pt-nv[data-sec]').forEach(function (b) { if (b.dataset.sec === sec) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#secTitle').textContent = TITLES[sec];
@@ -66,6 +67,13 @@
   function menu(on) { $('#side').classList.toggle('open', on); $('#scrim').classList.toggle('on', on); $('#menuBtn').setAttribute('aria-expanded', on); }
   $('#menuBtn').addEventListener('click', function () { menu(!$('#side').classList.contains('open')); });
   $('#scrim').addEventListener('click', function () { menu(false); });
+  // Botón Dirección: solo abre con el nivel Admin (Dirección). La seguridad real sigue en RLS.
+  function direccion(on) { $('#dirSub').hidden = !on; $('#dirBtn').setAttribute('aria-expanded', on); }
+  $('#dirBtn').addEventListener('click', function () {
+    if (!can.admin) { toast('Este apartado es solo para el nivel Admin (Dirección).'); return; }
+    direccion($('#dirSub').hidden);
+    if (!$('#dirSub').hidden) $('#dirSub').scrollIntoView({ block: 'nearest' });
+  });
   $('#btnOut').addEventListener('click', function () { S.signOut(); });
 
   /* ---------- Arranque ---------- */
@@ -79,6 +87,8 @@
     can.ventas = can.admin || r.indexOf('ventas') >= 0;
     can.dist = can.admin || r.indexOf('distribuidor') >= 0;
     $$('[data-need]').forEach(function (el) { var n = el.dataset.need; el.hidden = !(n === 'admin' ? can.admin : n === 'staff' ? can.staff : n === 'obra' ? can.obra : n === 'ventas' ? can.ventas : n === 'dist' ? can.dist : true); });
+    $('#dirIco use').setAttribute('href', can.admin ? '#i-abajo' : '#i-candado');
+    if (!can.admin) $('#dirBtn').title = 'Solo Admin (Dirección)';
     var name = A.full_name || s.user.email;
     $('#meName').textContent = name; $('#meRole').textContent = A.roleLabel;
     $('#meAv').textContent = $('#topAv').textContent = initials(name); $('#topAv').title = name;
@@ -661,6 +671,10 @@
     if (a.length < 8 || !/[a-z]/i.test(a) || !/\d/.test(a)) { $('#pwMsg').textContent = 'Mínimo 8 caracteres, con letras y números.'; return; }
     db.auth.updateUser({ password: a }).then(function (r) { $('#pwMsg').textContent = r.error ? r.error.message : 'Contraseña actualizada.'; if (!r.error) this.reset(); }.bind(this));
   });
+
+  // Al subir los cambios hechos sin internet se vuelve a leer todo del servidor
+  document.addEventListener('rinova:sincronizado', function () { if (me) loadAll(); });
+  document.addEventListener('rinova:local', function (e) { var d = e.detail, el = $('#liveNet'); el.classList.toggle('off', !d.enLinea); el.lastElementChild.textContent = d.enLinea ? 'Conexión segura · Supabase' : 'Sin internet · datos de este dispositivo'; });
 
   window.RinovaPortal = { reload: loadAll, access: function () { return A; } };
 })();
