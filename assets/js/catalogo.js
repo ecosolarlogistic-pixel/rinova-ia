@@ -83,6 +83,15 @@
     window.RinovaSesion.require({ next: 'catalogo.html' }).then(function (r) { boot(supaAPI(window.rinovaDB), (r && r.access) || {}); }).catch(function (e) { console.error(e); $('#gate').hidden = false; });
   }
 
+  // Lo capturado sin internet ya está en el servidor: se vuelven a leer catálogo y presupuesto abierto
+  document.addEventListener('rinova:sincronizado', function () {
+    if (!API) return;
+    API.catalogo().then(function (d) {
+      S.partidas = d.partidas; S.insumos = d.insumos; S.conceptos = d.conceptos; S.comp = d.comp; S.params = d.params; renderConceptos(); renderInsumos();
+      if (S.bud) openPresupuesto(S.bud.id); else if (S.proj) loadPresupuestos();
+    }).catch(function (e) { console.warn(e); });
+  });
+
   function boot(api, access) {
     API = api; S.access = access;
     var roles = access.roles || [];

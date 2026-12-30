@@ -120,7 +120,8 @@ form{display:grid;gap:14px}
 </div>
 
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/sesion.js?v=20261230"></script>
+<script src="assets/js/local.js?v=20261266"></script>
+<script src="assets/js/sesion.js?v=20261266"></script>
 <script>
 (function(){
   'use strict';
@@ -172,8 +173,19 @@ form{display:grid;gap:14px}
     var em = $('inEmail').value.trim().toLowerCase(), pw = $('inPass').value;
     if (!emailOk(em) || !pw) return msg('Escribe tu correo y tu contraseña.');
     busy(this, true, 'Entrando…'); var f = this;
-    db.auth.signInWithPassword({ email: em, password: pw }).then(function(r){
-      if (r.error) throw r.error; go();
+    var L = window.RinovaLocal, sinRed = function(e){ return !e || /fetch|network|load failed|timeout|aborted/i.test((e.name || '') + ' ' + (e.message || '')); };
+    // Sin internet: entra a la copia de este dispositivo con el mismo correo y contraseña
+    var local = function(){ busy(f, true, 'Entrando sin internet…'); return L.entra(em, pw, window.RinovaSesion.KEY).then(go); };
+    var est = L ? L.listo() : Promise.resolve({});
+    est.then(function(s){
+      if (L && navigator.onLine === false) return local();
+      var red = db.auth.signInWithPassword({ email: em, password: pw });
+      // Con señal muy mala no se queda esperando si este equipo ya tiene la copia
+      if (s.activado && s.correo === em) red = Promise.race([red, new Promise(function(ok){ setTimeout(function(){ ok({ error: { message: 'timeout' } }); }, 12000); })]);
+      return red.then(function(r){
+        if (r.error) { if (L && sinRed(r.error)) return local(); throw r.error; }
+        return (L ? L.abreCon(em, pw) : Promise.resolve()).then(go);
+      });
     }).catch(function(err){ msg(human(err)); busy(f, false); });
   });
 

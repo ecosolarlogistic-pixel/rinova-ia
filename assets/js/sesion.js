@@ -33,7 +33,8 @@
   var asked = false, protegida = false, db;
   if (bc) bc.onmessage = function (e) {
     var m = e.data || {};
-    if (m.t === 'ask') { var v = sGet(KEY); if (v) bc.postMessage({ t: 'have', k: KEY, v: v }); }
+    if (m.t === 'ask') { var v = sGet(KEY); if (v) { ['.off', '.sint'].forEach(function (x) { var y = sGet(KEY + x); if (y) bc.postMessage({ t: 'set', k: KEY + x, v: y }); }); bc.postMessage({ t: 'have', k: KEY, v: v }); } }
+    // La copia fuera de línea abierta también se comparte entre pestañas del portal
     else if ((m.t === 'have' || m.t === 'set') && typeof m.k === 'string' && m.k.indexOf(KEY) === 0 && typeof m.v === 'string') { sSet(m.k, m.v); if (m.t === 'have' && waiting) waiting(); }
     else if (m.t === 'del' && typeof m.k === 'string' && m.k.indexOf(KEY) === 0) {
       var had = !!sGet(m.k); sDel(m.k);
@@ -64,8 +65,11 @@
   };
 
   db = window.rinovaDB = window.supabase.createClient(SB_URL, SB_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: KEY, storage: storage }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: KEY, storage: storage },
+    // Aplicación fuera de línea (local.js): sin activarla, es el fetch normal del navegador
+    global: window.RinovaLocal ? { fetch: window.RinovaLocal.fetch } : {}
   });
+  if (window.RinovaLocal) window.RinovaLocal.inicia({ db: db, url: SB_URL, key: SB_KEY, store: { get: sGet, set: storage.setItem, del: storage.removeItem } });
 
   var ROLES = {
     admin: 'Admin (Dirección)', administracion: 'Administración', arquitecto: 'Arquitectura', ingeniero: 'Ingeniería',
@@ -111,10 +115,11 @@
     signOut: function () {
       protegida = false;
       try { sessionStorage.removeItem('rinova.chatInterno'); } catch (e) { }
-      var salir = function () { storage.removeItem(KEY); location.href = 'index.html'; };
+      var salir = function () { [KEY, KEY + '.off', KEY + '.sint'].forEach(storage.removeItem); sDel('rinova.caida'); location.href = 'index.html'; };
       return db.auth.signOut().then(salir, salir);
     },
     // Hay sesión guardada en esta pestaña (sin consultar al servidor)
+    KEY: KEY,
     hasLocal: function () { return !!sGet(KEY); }
   };
 })();
