@@ -20,7 +20,7 @@ const PAGINAS = ['acceso.html', 'interno.html', 'app.html', 'catalogo.html', 'di
 const APARTE = [ // lo que las páginas cargan solo cuando se usa
   'assets/js/vendor/three.min.js?v=0.160.1', 'assets/js/vendor/leaflet/leaflet.js', 'assets/js/vendor/leaflet/leaflet.css',
   'assets/js/vendor/pdfjs/pdf.min.js', 'assets/js/vendor/pdfjs/pdf.worker.min.js', 'assets/js/xlsx-lite.js',
-  'assets/img/isotipo-plata.svg', 'assets/img/isotipo-blanco.svg', 'assets/img/isotipo-claro.svg', 'assets/img/isotipo-negro.svg', 'assets/manual/portada.jpg'
+  'assets/img/isotipo-plata.svg', 'assets/img/isotipo-blanco.svg', 'assets/img/isotipo-claro.svg', 'assets/img/isotipo-negro.svg', 'assets/manual/portada.jpg', 'assets/datos/catalogo-base.json'
 ];
 async function paquete(aviso) {
   const c = await caches.open(VERSION), lista = new Set(PRECACHE.concat(APARTE));

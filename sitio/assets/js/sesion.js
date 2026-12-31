@@ -33,7 +33,7 @@
   var asked = false, protegida = false, db;
   if (bc) bc.onmessage = function (e) {
     var m = e.data || {};
-    if (m.t === 'ask') { var v = sGet(KEY); if (v) { ['.off', '.sint'].forEach(function (x) { var y = sGet(KEY + x); if (y) bc.postMessage({ t: 'set', k: KEY + x, v: y }); }); bc.postMessage({ t: 'have', k: KEY, v: v }); } }
+    if (m.t === 'ask') { var v = sGet(KEY); if (v) { ['.off', '.sint', '.solo'].forEach(function (x) { var y = sGet(KEY + x); if (y) bc.postMessage({ t: 'set', k: KEY + x, v: y }); }); bc.postMessage({ t: 'have', k: KEY, v: v }); } }
     // La copia fuera de línea abierta también se comparte entre pestañas del portal
     else if ((m.t === 'have' || m.t === 'set') && typeof m.k === 'string' && m.k.indexOf(KEY) === 0 && typeof m.v === 'string') { sSet(m.k, m.v); if (m.t === 'have' && waiting) waiting(); }
     else if (m.t === 'del' && typeof m.k === 'string' && m.k.indexOf(KEY) === 0) {
@@ -89,7 +89,7 @@
         if (a.error) { console.warn('my_access', a.error.message); acc = { roles: ['cliente'], interno: false, is_admin: false }; }
         if (!acc.full_name) acc.full_name = (s.user.user_metadata && s.user.user_metadata.full_name) || '';
         if (!acc.email) acc.email = s.user.email;
-        acc.role = mainRole(acc.roles); acc.roleLabel = ROLES[acc.role];
+        acc.role = mainRole(acc.roles); acc.roleLabel = acc.local ? 'Trabajo en este equipo' : ROLES[acc.role];
         return { user: s.user, session: s, access: acc };
       });
     });
@@ -115,7 +115,7 @@
     signOut: function () {
       protegida = false;
       try { sessionStorage.removeItem('rinova.chatInterno'); } catch (e) { }
-      var salir = function () { [KEY, KEY + '.off', KEY + '.sint'].forEach(storage.removeItem); sDel('rinova.caida'); location.href = 'index.html'; };
+      var salir = function () { [KEY, KEY + '.off', KEY + '.sint', KEY + '.solo'].forEach(storage.removeItem); sDel('rinova.caida'); location.href = window.RinovaLocal && RinovaLocal.estado().app ? 'acceso.html' : 'index.html'; };
       return db.auth.signOut().then(salir, salir);
     },
     // Hay sesión guardada en esta pestaña (sin consultar al servidor)

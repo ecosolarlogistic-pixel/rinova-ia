@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+// Misma versión que la aplicación de computadora (app/escritorio/package.json)
+def v = new groovy.json.JsonSlurper().parse(file('../../escritorio/package.json')).version
+def n = v.tokenize('.').collect { it as int }
+android {
+    namespace 'com.rinovaia.app'
+    compileSdk 36
+    defaultConfig { applicationId 'com.rinovaia.app'; minSdk 26; targetSdk 36; versionName v; versionCode n[0] * 10000 + n[1] * 100 + n[2] }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress += ['mp4', 'mp3', 'woff2'] }
+    lint { checkReleaseBuilds false }
+}

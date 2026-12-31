@@ -91,6 +91,7 @@
     $('#dirIco use').setAttribute('href', can.admin ? '#i-abajo' : '#i-candado');
     if (!can.admin) $('#dirBtn').title = 'Solo Admin (Dirección)';
     var name = A.full_name || s.user.email;
+    if (A.local) $('#liveNet span').textContent = 'Guardado en este equipo';
     $('#meName').textContent = name; $('#meRole').textContent = A.roleLabel;
     $('#meAv').textContent = $('#topAv').textContent = initials(name); $('#topAv').title = name;
     hello(name);

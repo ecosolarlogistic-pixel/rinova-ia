@@ -5,3 +5,9 @@ node_modules/
 .env.*
 *.zip
 publicar-*/
+app/escritorio/web/
+app/escritorio/salida/
+app/android/app/src/main/assets/
+app/android/.gradle/
+app/android/**/build/
+*.jks

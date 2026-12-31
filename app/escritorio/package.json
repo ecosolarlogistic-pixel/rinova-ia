@@ -1,0 +1,29 @@
+{
+  "name": "rinovaia",
+  "productName": "RINOVAIA",
+  "version": "1.0.0",
+  "description": "RINOVAIA: arquitectura, ingeniería y gestión de proyectos, con o sin internet",
+  "author": "RINOVAIA",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "web": "node ../prepara.js web",
+    "start": "electron .",
+    "windows": "electron-builder --win --x64 --publish never",
+    "mac": "electron-builder --mac --universal --publish never"
+  },
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "com.rinovaia.app",
+    "productName": "RINOVAIA",
+    "copyright": "RINOVAIA",
+    "files": ["main.js", "preload.js", "web/**/*"],
+    "directories": { "output": "salida", "buildResources": "recursos" },
+    "electronLanguages": ["es", "es-419", "es_419", "en", "en-US"],
+    "electronFuses": { "runAsNode": false, "enableNodeOptionsEnvironmentVariable": false, "enableNodeCliInspectArguments": false, "enableEmbeddedAsarIntegrityValidation": true, "onlyLoadAppFromAsar": true, "resetAdHocDarwinSignature": true },
+    "win": { "target": "nsis", "icon": "recursos/icono.png", "artifactName": "RINOVAIA-Windows.exe" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "shortcutName": "RINOVAIA", "language": "2058", "deleteAppDataOnUninstall": false },
+    "mac": { "target": "dmg", "icon": "recursos/icono.png", "category": "public.app-category.productivity", "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "minimumSystemVersion": "12.0", "artifactName": "RINOVAIA-Mac.dmg", "extendInfo": { "NSMicrophoneUsageDescription": "Para dictar en los asistentes.", "NSCameraUsageDescription": "Para tomar fotos de fachadas y planos.", "NSLocationUsageDescription": "Para ubicar tu terreno en el mapa." } },
+    "dmg": { "title": "RINOVAIA", "contents": [{ "x": 150, "y": 200 }, { "x": 390, "y": 200, "type": "link", "path": "/Applications" }] }
+  }
+}

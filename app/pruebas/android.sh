@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Emulador en modo avión desde antes de instalar: primer arranque sin internet
+set -euo pipefail
+cd "$(dirname "$0")"
+adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; sleep 3
+adb install -r "$1"
+adb shell am start -W -n com.rinovaia.app/.MainActivity; sleep 8
+r=0; timeout 200 node instalada.js android "$2" || r=$?
+adb exec-out screencap -p > "$2/android-pantalla.png" || true
+echo "Descargas:"; adb shell ls -la /sdcard/Download/
+adb shell ls /sdcard/Download/ | grep -q "prueba.csv" && echo "ok    el archivo exportado quedó en Descargas" || { echo "FALLA archivo exportado"; r=1; }
+[ $r = 0 ] || adb logcat -d -t 300 | grep -iE "rinovaia|chromium|AndroidRuntime" | tail -60
+exit $r
