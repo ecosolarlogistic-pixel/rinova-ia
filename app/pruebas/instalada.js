@@ -14,11 +14,17 @@ let p;
   p.setDefaultTimeout(30000); p.on('pageerror', (e) => ok(false, 'error de página: ' + e.message.slice(0, 200))); p.on('dialog', (d) => d.accept().catch(() => { }));
   const foto = (n) => p.screenshot({ path: path.join(CAP, n + '.png') }).catch((e) => console.log('  sin captura ' + n + ': ' + e.message.slice(0, 80)));
   const ir = async (u) => { await p.goto(B + u, { waitUntil: 'load' }); };
+  // En la tablet se toca con el dedo (con el teclado abierto), no con ratón
+  const toca = async (q) => {
+    if (DONDE !== 'android') return p.click(q);
+    const c = await p.context().newCDPSession(p), l = p.locator(q); await W(700); await l.scrollIntoViewIfNeeded(); await W(400); const b = await l.boundingBox();
+    await c.send('Input.synthesizeTapGesture', { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), duration: 60 }); await c.detach();
+  };
   await p.waitForURL(/acceso\.html/); await p.waitForSelector('#btnSolo', { state: 'visible' });
   ok(await p.evaluate(() => fetch('https://evjoqaphylggvojthezj.supabase.co/auth/v1/health', { cache: 'no-store' }).then(() => false, () => true)), 'de verdad no hay red'); await foto('1-primer-arranque');
   await p.click('#btnSolo'); await p.waitForURL(/\/interno\.html/); await p.waitForSelector('#meName:has-text("Equipo local")'); ok(true, 'primer arranque: entra al portal sin cuenta y sin internet'); await foto('2-portal');
   // Obra con sus etapas
-  await ir('interno.html#obras'); await p.reload(); await p.click('#btnNewObra'); await p.fill('#oName', 'Obra Sin Red'); await p.click('#oSave'); await p.waitForSelector('#obrasList >> text=Obra Sin Red'); ok(await p.locator('text=Limpieza y entrega').count() > 0, 'crea una obra con sus etapas'); await foto('3-obra');
+  await ir('interno.html#obras'); await p.reload(); await p.click('#btnNewObra'); await p.fill('#oName', 'Obra Sin Red'); await toca('#oSave'); await p.waitForSelector('#obrasList >> text=Obra Sin Red'); ok(await p.locator('text=Limpieza y entrega').count() > 0, 'crea una obra con sus etapas'); await foto('3-obra');
   // Proyecto, planos, 3D
   await ir('app.html#nuevo'); await p.reload(); await p.waitForFunction(() => window.RinovaNube && window.RinovaEstudio); await W(1500);
   await p.evaluate(() => { RinovaEstudio.project().name = 'Casa Sin Red'; }); ok(await p.evaluate(() => RinovaNube.save()), 'guarda un proyecto nuevo'); await foto('4-estudio');
@@ -48,6 +54,6 @@ let p;
 })().catch(async (e) => {
   console.error(e);
   const lim = (x) => Promise.race([x, W(8000)]).catch((y) => y.message);
-  if (p) { console.log('FALLA en', p.url(), await lim(p.evaluate(() => JSON.stringify({ toast: (document.querySelector('#toast') || {}).textContent, dialogo: (document.querySelector('dialog[open]') || {}).innerText, err: (document.querySelector('#oErr') || {}).textContent, activo: document.activeElement.id, alto: innerHeight })))); await lim(p.screenshot({ path: path.join(CAP, '0-falla.png') })); }
+  if (p) { console.log('FALLA en', p.url(), await lim(p.evaluate(() => JSON.stringify({ toast: (document.querySelector('#toast') || {}).textContent, dialogo: (document.querySelector('dialog[open]') || {}).innerText, err: (document.querySelector('#oErr') || {}).textContent, activo: document.activeElement.id, guardando: (document.querySelector('#oSave') || {}).disabled, alto: innerHeight })))); await lim(p.screenshot({ path: path.join(CAP, '0-falla.png') })); }
   process.exit(1);
 });
