@@ -1,0 +1,28 @@
+# Une la firma hecha con app/android/firma.py al APK del borrador. Aquí no hay llaves: solo se pega la firma y se comprueba.
+name: Firma de Android
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/android/firma/**']
+
+permissions:
+  contents: write
+
+jobs:
+  firma:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          N=$(node -p "require('./app/escritorio/package.json').version"); V=app-v$N; F=app/android/firma/$N
+          [ "$(gh release view "$V" --json isDraft -q .isDraft)" = true ] || { echo "$V ya está publicada"; exit 0; }
+          gh release download "$V" -p RINOVAIA-Android-sin-firma.apk
+          v() { node -p "require('./$F.json').$1"; }
+          echo "$(v sin_firma)  RINOVAIA-Android-sin-firma.apk" | sha256sum -c
+          { head -c "$(v desde)" RINOVAIA-Android-sin-firma.apk; cat "$F.bin"; } > RINOVAIA-Android.apk
+          echo "$(v firmado)  RINOVAIA-Android.apk" | sha256sum -c
+          "$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)/apksigner" verify --verbose --print-certs RINOVAIA-Android.apk
+          gh release upload "$V" RINOVAIA-Android.apk --clobber
+          gh release view "$V" --json assets -q '.assets[].name' | grep -E 'sin-firma|^prueba-' | while read -r a; do gh release delete-asset "$V" "$a" -y; done

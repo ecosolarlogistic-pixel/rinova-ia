@@ -6,7 +6,7 @@ name: Instaladores
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/instaladores.yml']
+    paths: ['app/**', '!app/android/firma/**', '.github/workflows/instaladores.yml']
   workflow_dispatch:
 
 permissions:
@@ -133,8 +133,7 @@ jobs:
         with: { name: android, path: "RINOVAIA-Android-sin-firma.apk\ncap/*", compression-level: 0 }
 
   borrador:
-    needs: [windows, mac, android]
-    if: always()
+    needs: [windows, mac, android] # solo si las tres pruebas pasaron
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

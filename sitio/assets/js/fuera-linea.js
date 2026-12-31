@@ -52,7 +52,8 @@
   function pinta() {
     if (ocupado) return;
     var foco = document.activeElement; if (foco && foco.tagName === 'INPUT' && box.contains(foco)) return; // no borrar lo que se está escribiendo
-    P = window.RinovaPWA || P; dev = dev || mio();
+    if (!window.RinovaPWA) return; // pwa.js avisa al cargar y ya se sabe qué equipo es
+    P = window.RinovaPWA; dev = dev || mio();
     return L.listo().then(function (e) { return (e.abierto && e.activado ? L.pendientes() : Promise.resolve({ cola: [], fallas: [] })).then(function (p) { if (!ocupado) box.innerHTML = '<div class="fl">' + instalar(e) + trabajo(e) + lista(p) + alcance() + '</div>'; }); }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
   function error(m) { var x = $('#flErr'); if (x) x.textContent = m || ''; }

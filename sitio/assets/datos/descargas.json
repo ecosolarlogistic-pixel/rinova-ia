@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "windows": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Windows.exe", "mb": 180 },
-  "mac": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Mac.dmg", "mb": 280 },
-  "android": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Android.apk", "mb": 80 }
+  "windows": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Windows.exe", "mb": 183 },
+  "mac": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Mac.dmg", "mb": 288 },
+  "android": { "url": "https://github.com/ecosolarlogistic-pixel/rinova-ia/releases/download/app-v1.0.0/RINOVAIA-Android.apk", "mb": 77 }
 }

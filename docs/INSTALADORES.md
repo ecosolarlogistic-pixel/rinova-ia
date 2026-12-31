@@ -28,9 +28,10 @@ La aplicación instalada **no cambia sola cuando cambia el sitio**: hay que gene
 2. Al subir el cambio, `.github/workflows/instaladores.yml` genera los tres, los instala en Windows, Mac y un emulador de Android,
    los prueba sin red y los deja en un **borrador** de Releases `app-v<versión>`.
 3. Firma el APK (siempre con la misma llave: con otra, Android no deja actualizar y habría que desinstalar, perdiendo lo no sincronizado):
-   `apksigner sign --ks rinovaia-android.jks --ks-key-alias rinovaia --out RINOVAIA-Android.apk RINOVAIA-Android-sin-firma.apk`
+   `python3 app/android/firma.py RINOVAIA-Android-sin-firma.apk <carpeta de la llave>` firma en el equipo y guarda en `app/android/firma/`
+   solo la firma. Al subirla, `.github/workflows/firma-android.yml` la une al APK del borrador, comprueba que sea válida y deja `RINOVAIA-Android.apk`.
    La llave y su contraseña están en los archivos del proyecto (`rinova-ia/firma-android/`), **nunca en este repositorio, que es público**.
-4. Sube el APK firmado al borrador, borra el que no tiene firma, publica el release y actualiza `sitio/assets/datos/descargas.json`.
+4. Publica el release y actualiza `sitio/assets/datos/descargas.json`.
    Las aplicaciones instaladas leen ese archivo y avisan que hay versión nueva.
 
 ## Avisos del sistema al instalar
