@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; sleep 3
+adb shell settings put global hide_error_dialogs 1 # avisos de otras apps del emulador
 adb install -r "$1"
 adb shell am start -W -n com.rinovaia.app/.MainActivity; sleep 8
 r=0; timeout 200 node instalada.js android "$2" || r=$?
