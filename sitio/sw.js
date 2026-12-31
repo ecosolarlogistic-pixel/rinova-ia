@@ -1,7 +1,7 @@
 /* RINOVAIA — service worker. Cada cambio de este archivo sube VERSION. */
-const VERSION = 'rinovaia-v85';
+const VERSION = 'rinovaia-v86';
 // Debe coincidir con el ?v= de los HTML: la CDN de Hostinger guarda JS y CSS 30 días por URL.
-const V = '?v=20261267';
+const V = '?v=20261268';
 const PRECACHE = [
   './', 'index.html', 'app.html', 'distribuidores.html', 'instalar.html', 'offline.html',
   'manifest.webmanifest', 'favicon.ico',
@@ -20,7 +20,7 @@ const PAGINAS = ['acceso.html', 'interno.html', 'app.html', 'catalogo.html', 'di
 const APARTE = [ // lo que las páginas cargan solo cuando se usa
   'assets/js/vendor/three.min.js?v=0.160.1', 'assets/js/vendor/leaflet/leaflet.js', 'assets/js/vendor/leaflet/leaflet.css',
   'assets/js/vendor/pdfjs/pdf.min.js', 'assets/js/vendor/pdfjs/pdf.worker.min.js', 'assets/js/xlsx-lite.js',
-  'assets/img/isotipo-plata.svg', 'assets/img/isotipo-blanco.svg', 'assets/img/isotipo-claro.svg', 'assets/img/isotipo-negro.svg', 'assets/manual/portada.jpg'
+  'assets/img/isotipo-plata.svg', 'assets/img/isotipo-blanco.svg', 'assets/img/isotipo-claro.svg', 'assets/img/isotipo-negro.svg', 'assets/manual/portada.jpg', 'assets/datos/catalogo-base.json'
 ];
 async function paquete(aviso) {
   const c = await caches.open(VERSION), lista = new Set(PRECACHE.concat(APARTE));

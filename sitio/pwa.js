@@ -9,7 +9,8 @@
    - Expone window.RinovaPWA y el evento "rinova:pwa" para la página instalar.html. */
 (function () {
   'use strict';
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  var NAT = /RinovaiaApp\//.test(navigator.userAgent); // aplicación instalada con el ejecutable (carpeta app/)
+  if (!NAT && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js?v=20261125').catch(function () { });
   }
 
@@ -18,8 +19,8 @@
   var isAndroid = /android/i.test(ua);
   var isMac = !isIOS && /macintosh|mac os x/i.test(ua);
   var isWin = /windows/i.test(ua);
-  var isInApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat|LinkedInApp|GSA\//i.test(ua) ||
-    (isAndroid && /; wv\)/.test(ua)) || /WhatsApp/i.test(ua);
+  var isInApp = !NAT && (/FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat|LinkedInApp|GSA\//i.test(ua) ||
+    (isAndroid && /; wv\)/.test(ua)) || /WhatsApp/i.test(ua));
   var isFirefox = /firefox|fxios/i.test(ua);
   var isSamsung = /samsungbrowser/i.test(ua);
   var isEdge = /edg(e|a|ios)?\//i.test(ua);
@@ -33,7 +34,7 @@
     : isSafari ? 'safari' : isChromium ? 'chrome' : 'otro';
 
   function isStandalone() {
-    return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches ||
+    return NAT || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches ||
       matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
   }
 

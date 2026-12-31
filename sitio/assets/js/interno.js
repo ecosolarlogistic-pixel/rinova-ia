@@ -91,6 +91,7 @@
     $('#dirIco use').setAttribute('href', can.admin ? '#i-abajo' : '#i-candado');
     if (!can.admin) $('#dirBtn').title = 'Solo Admin (Dirección)';
     var name = A.full_name || s.user.email;
+    if (A.local) $('#liveNet span').textContent = 'Guardado en este equipo';
     $('#meName').textContent = name; $('#meRole').textContent = A.roleLabel;
     $('#meAv').textContent = $('#topAv').textContent = initials(name); $('#topAv').title = name;
     hello(name);
@@ -101,13 +102,16 @@
     return loadAll();
   });
 
+  var vuelta = 0;
   function loadAll() {
+    var v = ++vuelta; // en un equipo lento, una carga anterior no pisa a la más reciente
     return Promise.all([
       db.rpc('portal_resumen'),
       db.from('profiles').select('id,full_name,email,phone,company,job_title,active').order('full_name'),
       db.from('projects').select('id,code,name,client_name,city,status,stage,budget_total,area_m2,owner_id,created_at,updated_at').order('updated_at', { ascending: false }).limit(500),
       db.from('obras').select('*,obra_etapas(*)').order('start_date').limit(500)
     ]).then(function (res) {
+      if (v !== vuelta) return;
       res.forEach(function (r) { if (r.error) console.warn(r.error.message); });
       if (res[0].error && /portal_resumen|function/i.test(res[0].error.message)) toast('Falta aplicar el esquema del portal en Supabase.');
       resumen = res[0].data || {};

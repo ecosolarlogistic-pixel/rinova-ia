@@ -37,6 +37,7 @@ body{background:var(--navy);color:#fff;min-height:100vh}
 .tabs button{border:0;background:none;padding:10px;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--navy);color:#fff}
 form{display:grid;gap:14px}
+.solo{margin-top:22px;padding-top:20px;border-top:1px solid var(--line,#dfe3ea)}.solo[hidden]{display:none}.solo p{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.box:has(.solo.primero){display:flex;flex-direction:column}.box:has(.solo.primero) .solo{order:-1;margin:0 0 22px;padding:0 0 20px;border-top:0;border-bottom:1px solid var(--line,#dfe3ea)}.box:has(.solo.primero) :is(#kicker,#ttl,#sub){order:-2}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pw{position:relative}.pw .input{padding-right:84px}
 .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--gold-ink);font-weight:600;font-size:13px;cursor:pointer;padding:8px}
@@ -114,14 +115,19 @@ form{display:grid;gap:14px}
         <button class="btn btn-gold wide" type="submit">Guardar contraseña</button>
       </form>
 
+      <div class="solo" id="solo" hidden>
+        <button type="button" class="btn btn-ink wide" id="btnSolo">Trabajar sin internet</button>
+        <p id="soloTxt"></p>
+      </div>
+
       <p class="note">¿Eres del equipo RINOVAIA? Entra con tu correo @rinovaia.com; tu cuenta la da de alta Dirección.</p>
     </div>
   </section>
 </div>
 
 <script src="assets/js/vendor/supabase-2.58.0.min.js?v=20261126"></script>
-<script src="assets/js/local.js?v=20261267"></script>
-<script src="assets/js/sesion.js?v=20261267"></script>
+<script src="assets/js/local.js?v=20261268"></script>
+<script src="assets/js/sesion.js?v=20261268"></script>
 <script>
 (function(){
   'use strict';
@@ -147,7 +153,7 @@ form{display:grid;gap:14px}
     var first = $(id).querySelector('input'); if (first) setTimeout(function(){ first.focus(); }, 30);
   }
   function msg(t, ok){ var m = $('msg'); m.textContent = t || ''; m.className = 'msg' + (t ? ' on ' + (ok ? 'ok' : 'bad') : ''); }
-  function busy(form, on, label){ var b = form.querySelector('button[type=submit]'); if (on) { b.dataset.t = b.textContent; b.textContent = label || 'Un momento…'; } else if (b.dataset.t) b.textContent = b.dataset.t; b.disabled = on; }
+  function busy(form, on, label){ var b = form.querySelector('button[type=submit]'); if (on) { if (!b.disabled) b.dataset.t = b.textContent; b.textContent = label || 'Un momento…'; } else if (b.dataset.t) b.textContent = b.dataset.t; b.disabled = on; }
   function human(e){
     var m = (e && e.message) || '';
     if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
@@ -166,13 +172,14 @@ form{display:grid;gap:14px}
   document.querySelectorAll('[data-back]').forEach(function(b){ b.onclick = function(){ show('fIn'); }; });
   document.querySelectorAll('[data-show]').forEach(function(b){ b.onclick = function(){ var i = $(b.dataset.show); var s = i.type === 'password'; i.type = s ? 'text' : 'password'; b.textContent = s ? 'Ocultar' : 'Mostrar'; }; });
 
+  var entrando = false; // mientras se prepara la copia no se cambia de página
   function go(){ location.replace(next); }
 
   $('fIn').addEventListener('submit', function(e){
     e.preventDefault();
     var em = $('inEmail').value.trim().toLowerCase(), pw = $('inPass').value;
     if (!emailOk(em) || !pw) return msg('Escribe tu correo y tu contraseña.');
-    busy(this, true, 'Entrando…'); var f = this;
+    busy(this, true, 'Entrando…'); var f = this; entrando = true;
     var L = window.RinovaLocal, sinRed = function(e){ return !e || /fetch|network|load failed|timeout|aborted/i.test((e.name || '') + ' ' + (e.message || '')); };
     // Sin internet: entra a la copia de este dispositivo con el mismo correo y contraseña
     var local = function(){ busy(f, true, 'Entrando sin internet…'); return L.entra(em, pw, window.RinovaSesion.KEY).then(go); };
@@ -184,9 +191,21 @@ form{display:grid;gap:14px}
       if (s.activado && s.correo === em) red = Promise.race([red, new Promise(function(ok){ setTimeout(function(){ ok({ error: { message: 'timeout' } }); }, 12000); })]);
       return red.then(function(r){
         if (r.error) { if (L && sinRed(r.error)) return local(); throw r.error; }
-        return (L ? L.abreCon(em, pw) : Promise.resolve()).then(go);
+        return (L ? L.alEntrar(em, pw, function(t, p){ busy(f, true, t + ' · ' + Math.round(p * 100) + ' %'); }) : Promise.resolve()).then(function(nota){ if (typeof nota === 'string') { msg(nota); setTimeout(go, 7000); } else go(); });
       });
-    }).catch(function(err){ msg(human(err)); busy(f, false); });
+    }).catch(function(err){ entrando = false; msg(human(err)); busy(f, false); });
+  });
+
+  // Aplicación instalada: se puede trabajar sin cuenta y sin internet desde la primera vez
+  var LA = window.RinovaLocal;
+  function solo(){ if (entrando) return; entrando = true; $('btnSolo').disabled = true; LA.empieza(window.RinovaSesion.KEY).then(go).catch(function(e){ entrando = false; $('btnSolo').disabled = false; msg(human(e)); }); }
+  if (LA) LA.listo().then(function(s){
+    if (!s.app) return;
+    if (s.activado && !s.equipo) { $('inEmail').value = s.correo; if (navigator.onLine === false) $('sub').textContent = 'Sin internet entras con tu mismo correo y contraseña.'; return; }
+    $('solo').hidden = false; $('btnSolo').onclick = solo;
+    if (s.equipo) $('btnSolo').textContent = 'Seguir trabajando en este equipo';
+    $('soloTxt').textContent = s.equipo ? (s.pendientes ? 'Tienes ' + s.pendientes + (s.pendientes === 1 ? ' cambio guardado' : ' cambios guardados') + ' solo en este equipo. Al entrar con tu cuenta se ' + (s.pendientes === 1 ? 'sube' : 'suben') + ' a ella.' : 'Al entrar con tu cuenta se descargan tus proyectos.') : 'No necesitas cuenta ni conexión. Lo que hagas se guarda en este equipo y se sube cuando entres con tu cuenta.';
+    if (navigator.onLine === false) { $('sub').textContent = 'No hay internet. Puedes empezar a trabajar ahora mismo.'; $('solo').classList.add('primero'); }
   });
 
   $('fUp').addEventListener('submit', function(e){
@@ -239,11 +258,12 @@ form{display:grid;gap:14px}
   if (params.get('modo') === 'alta') show('fUp');
   db.auth.getSession().then(function(r){
     if (recovering && r.data.session) return show('fReset');
-    if (r.data.session && !recovering) go();
+    if (r.data.session && !recovering && !entrando && params.get('cuenta') !== '1') go();
   });
   var err = new URLSearchParams(location.hash.slice(1)).get('error_description');
   if (err) msg(err.replace(/\+/g,' '));
 })();
 </script>
+<script src="pwa.js?v=20261268" defer></script>
 </body>
 </html>

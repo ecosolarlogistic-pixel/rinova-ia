@@ -4,13 +4,19 @@
    - Con internet: todo va al servidor, como siempre.
    - Sin internet: las lecturas salen de la copia del dispositivo y los cambios se guardan en una cola.
    - Al volver: la cola se sube en orden y la copia se actualiza.
-   Solo se activa en dispositivos donde Dirección lo encendió (portal › Dirección › Aplicación fuera de línea).
+   Dónde trabaja:
+   - Aplicación instalada (Windows, Mac, Android; carpeta app/) y app de inicio en iPhone y iPad: siempre. Al entrar con una
+     cuenta la copia se prepara sola, y sin cuenta ni internet se puede trabajar en el equipo («solo») y subirlo después.
+   - Navegador: solo donde Dirección lo encendió (portal › Dirección › Aplicación fuera de línea).
    La copia va cifrada (AES-256-GCM) con una llave que se abre con la contraseña de la cuenta (PBKDF2). La llave abierta
    vive en sessionStorage, igual que la sesión: al cerrar la app se borra. */
 (function () {
   'use strict';
-  var OFFK = 'rinova.auth.off', SINT = 'rinova.auth.sint', CAIDA = 'rinova.caida', MARCA = 'rinovaia-fuera-de-linea';
+  var OFFK = 'rinova.auth.off', SINT = 'rinova.auth.sint', SOLO = 'rinova.auth.solo', CAIDA = 'rinova.caida', MARCA = 'rinovaia-fuera-de-linea';
   var ITER = 600000, LIM = 9000, REVISA = 15000, REFRESCO = 5 * 60 * 1000;
+  var NAT = (/RinovaiaApp\/([\d.]+)/.exec(navigator.userAgent) || [])[1] || '', IOSAPP = !NAT && navigator.standalone === true, APP = !!NAT || IOSAPP;
+  var EQUIPO = '00000000-0000-4000-8000-000000000001'; // usuario del trabajo sin cuenta
+  function solo() { return !!(store && store.get(SOLO)); }
   var red = window.fetch.bind(window);
   var db = null, URL0 = '', APIKEY = '', store = null;
   var meta = null, pend = 0, sinSesion = false, sincronizando = null, llave = null, llaveB64 = '', rev = 0;
@@ -119,7 +125,7 @@
   }
   var revisando = null;
   function revisa() {
-    if (!activo() || revisando) return revisando || Promise.resolve();
+    if (!activo() || solo() || revisando) return revisando || Promise.resolve();
     revisando = hayServidor().then(function (ok) {
       if (!ok) { cayo(); return; }
       volvio();
@@ -136,9 +142,12 @@
     if (!activo() || u.origin !== URL0) return red(input, init);
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') return renuevaToken(input, init);
     if (u.pathname === '/auth/v1/user' && String(init.method).toUpperCase() === 'PUT') return red(input, init).then(function (r) { return r.ok ? cambioClave(init.body).then(function () { return r; }) : r; });
+    if (solo() && u.pathname === '/auth/v1/logout') return Promise.resolve(json(null, 204));
     var m = u.pathname.match(/^\/rest\/v1\/(rpc\/)?([a-z_]+)$/);
-    if (!m) return red(input, init);
-    if (m[1] ? !RPC[m[2]] : !T[m[2]]) return red(input, init);
+    if (!m || (m[1] ? !RPC[m[2]] : !T[m[2]])) {
+      if (solo() && !/^\/auth\/v1\/(token|signup|recover|health|verify|otp)/.test(u.pathname)) return Promise.resolve(json({ message: 'Para esto entra con tu cuenta y con internet.', code: 'LOCAL', details: '', hint: '' }, 400));
+      return red(input, init);
+    }
     return rest(u, init, m[2], !!m[1]);
   }
 
@@ -152,7 +161,7 @@
         return json({ access_token: s.access_token, refresh_token: s.refresh_token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: s.user });
       });
     }
-    if (!enLinea()) return prolonga();
+    if (solo() || !enLinea()) return prolonga();
     return limite(input, init, 12000).then(function (r) {
       if (r.ok) { store.del(SINT); sinSesion = false; }
       else if (r.status >= 500) { cayo(); return prolonga(); }
@@ -171,7 +180,7 @@
     if (!lectura && !esRpc && met === 'POST' && T[n].uuid && cuerpo) [].concat(cuerpo).forEach(function (r) { if (!r.id) r.id = crypto.randomUUID(); }); // reintentar no duplica
     return leeMeta().then(function () {
       if (!meta) return red(u.href, init);
-      if (!enLinea() || sinSesion) return local();
+      if (solo() || !enLinea() || sinSesion) return local();
       var antes = pend || store.get(SINT) ? sincroniza() : Promise.resolve();
       return antes.then(function () {
         if (pend || sinSesion || !enLinea()) return local();
@@ -462,6 +471,7 @@
   var conflictos = [], fallo = false;
   function sincroniza() {
     if (sincronizando) return sincronizando;
+    if (solo()) return Promise.resolve();
     conflictos = []; fallo = false;
     sincronizando = candado('rinova-sync', function () {
       var subidos = 0;
@@ -523,7 +533,7 @@
       return api(tok, 'POST', 'rpc/my_access', {});
     }).then(function (a) {
       extra.acceso = a;
-      if (!a || !a.is_admin) return pend ? null : desactiva(true).then(function () { throw new Error('Tu cuenta ya no tiene el nivel Admin (Dirección): se borró la copia de este dispositivo.'); });
+      if (!a || (!a.is_admin && !APP)) return pend ? null : desactiva(true).then(function () { throw new Error('Tu cuenta ya no tiene el nivel Admin (Dirección): se borró la copia de este dispositivo.'); });
       return api(tok, 'POST', 'rpc/portal_resumen', {});
     }).then(function (r) {
       extra.resumen = r;
@@ -542,7 +552,8 @@
     });
     function tabla(n) {
       var out = [], ord = pkDe(n).join(',');
-      return (function mas(de) { return api(tok, 'GET', n + '?select=*&order=' + ord + '&limit=1000&offset=' + de).then(function (r) { out = out.concat(r); return r.length === 1000 ? mas(de + 1000) : out; }); })(0);
+      return (function mas(de) { return api(tok, 'GET', n + '?select=*&order=' + ord + '&limit=1000&offset=' + de).then(function (r) { out = out.concat(r); return r.length === 1000 ? mas(de + 1000) : out; }); })(0)
+        .catch(function (e) { if (!extra.acceso.is_admin && (e.st === 403 || e.code === '42501')) return []; throw e; }); // tabla que este nivel no ve
     }
     // Los proyectos pesan más (planos y bocetos): solo se bajan los que cambiaron
     function proyectos() {
@@ -555,10 +566,11 @@
   }
   var tRef = null;
   function pideRefresco() { clearTimeout(tRef); tRef = setTimeout(refresca, 4000); }
-  function refresca() { if (!activo() || !enLinea() || pend || sinSesion || document.hidden) return; return descarga().catch(function (e) { if (esRed(e)) cayo(); else console.warn('copia', e.message); }); }
+  function refresca() { if (!activo() || solo() || !enLinea() || pend || sinSesion || document.hidden) return; return descarga().catch(function (e) { if (esRed(e)) cayo(); else console.warn('copia', e.message); }); }
 
   /* ---------- Guardar el programa (páginas, planos, 3D) en el dispositivo ---------- */
   function paquete(prog) {
+    if (NAT) return Promise.resolve(); // la aplicación instalada ya trae todo adentro
     if (!('serviceWorker' in navigator)) return Promise.reject(new Error('Este navegador no permite trabajar sin internet. Usa Chrome, Edge o Safari, sin ventana privada.'));
     var espera = new Promise(function (_, ko) { setTimeout(function () { ko(new Error('El navegador no terminó de preparar la aplicación. Recarga la página e inténtalo otra vez.')); }, 30000); });
     return Promise.race([navigator.serviceWorker.ready, espera]).then(function (reg) {
@@ -572,7 +584,7 @@
 
   /* ---------- Activar, abrir y desactivar ---------- */
   function activa(pw, prog) {
-    prog = prog || function () { }; var ses, cruda, creado = false;
+    prog = prog || function () { }; var ses, creado = false;
     if (!window.crypto || !crypto.subtle || !window.indexedDB) return Promise.reject(new Error('Este navegador no permite guardar datos cifrados.'));
     return Promise.all([db.auth.getSession(), leeMeta()]).then(function (x) {
       ses = x[0].data.session; if (!ses || store.get(SINT)) throw new Error('Necesitas internet para activar la aplicación.');
@@ -586,19 +598,73 @@
     }).then(function (j) {
       // Esta sesión solo era para comprobar la contraseña
       red(URL0 + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: APIKEY, Authorization: 'Bearer ' + j.access_token } }).catch(function () { });
-      cruda = crypto.getRandomValues(new Uint8Array(32));
-      return Promise.all([envuelve(pw, cruda), vacia()]);
-    }).then(function (x) {
+      return crea(ses, pw);
+    }).then(function () {
       creado = true;
-      return escribe({ meta: { v: 1, uid: ses.user.id, email: String(ses.user.email).toLowerCase(), llave: x[0], activado: ahora(), pend: 0, fallas: 0, rev: 0 } });
-    }).then(function () {
-      store.set(OFFK, b64(cruda)); return guardaSesion(ses);
-    }).then(function () {
       return descarga(function (p) { prog('Descargando proyectos, obras, catálogo y presupuestos', .05 + p * .45); });
     }).then(function () { return paquete(function (p) { prog('Descargando la aplicación (planos, 3D y recorridos)', .5 + p * .5); }); })
       .then(function () { return navigator.storage && navigator.storage.persist ? navigator.storage.persist().catch(function () { }) : null; })
       .then(function () { prog('Listo', 1); return leeMeta(); }).then(function () { avisa(); return estado(); })
       .catch(function (e) { if (esRed(e)) e = new Error('Se cortó el internet. Inténtalo otra vez.'); if (!creado) throw e; return desactiva(true).then(function () { throw e; }); });
+  }
+  function crea(ses, pw) {
+    var cruda = crypto.getRandomValues(new Uint8Array(32));
+    return envuelve(pw, cruda).then(function (l) { return vacia().then(function () { return escribe({ meta: { v: 1, uid: ses.user.id, email: String(ses.user.email).toLowerCase(), llave: l, activado: ahora(), pend: 0, fallas: 0, rev: 0 } }); }); })
+      .then(function () { store.set(OFFK, b64(cruda)); return guardaSesion(ses); }).then(leeMeta);
+  }
+
+  /* ---------- Aplicación instalada: trabajar sin cuenta y sin internet desde el primer arranque ---------- */
+  function sesionDe(s) { return JSON.stringify(Object.assign({}, s, { expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 })); }
+  function empieza(llaveSesion) {
+    var ses = { access_token: 'equipo', refresh_token: 'equipo', token_type: 'bearer', user: { id: EQUIPO, aud: 'authenticated', email: '', user_metadata: { full_name: 'Equipo local' }, app_metadata: {} } };
+    return leeMeta().then(function () {
+      if (meta && !meta.local) throw new Error('Este equipo ya tiene los datos de ' + meta.email + '. Entra con esa cuenta y su contraseña; también funciona sin internet.');
+      if (meta) { store.set(OFFK, meta.abierta); return; }
+      return red('assets/datos/catalogo-base.json').then(function (r) { if (!r.ok) throw new Error('Falta el catálogo de la aplicación. Vuelve a instalarla.'); return r.json(); }).then(function (cat) {
+        var k = b64(crypto.getRandomValues(new Uint8Array(32))), o = {}; store.set(OFFK, k);
+        var datos = Object.assign({}, cat, { profiles: [{ id: EQUIPO, full_name: 'Equipo local', email: null, phone: null, company: null, job_title: null, active: true, created_at: ahora(), updated_at: ahora() }] });
+        return Promise.all(Object.keys(datos).map(function (n) { return cifra(datos[n]).then(function (s) { o['t:' + n] = s; }); }).concat([
+          cifra({ id: EQUIPO, roles: ['admin'], is_admin: true, interno: true, full_name: 'Equipo local', email: '', local: true }).then(function (s) { o.acceso = s; }),
+          cifra(ses).then(function (s) { o.ses = s; })
+        ])).then(vacia).then(function () { o.meta = { v: 1, local: 1, uid: EQUIPO, email: '', abierta: k, activado: ahora(), pend: 0, fallas: 0, rev: 0 }; return escribe(o); });
+      });
+    }).then(leeMeta).then(function () { store.set(SOLO, '1'); store.set(SINT, '1'); store.set(llaveSesion, sesionDe(ses)); return navigator.storage && navigator.storage.persist ? navigator.storage.persist().catch(function () { }) : null; });
+  }
+  // Lo hecho sin cuenta pasa a la cuenta que entra: se cierra con su contraseña y queda en la cola para subirse
+  function adopta(ses, pw) {
+    store.set(OFFK, meta.abierta);
+    return candado('rinova-local', function () {
+      return new Trabajo().lee(Object.keys(T).concat(['cola', 'falla'])).then(function (w) {
+        var uid = ses.user.id, cruda = crypto.getRandomValues(new Uint8Array(32)), o = {};
+        var mio = function (r) { if (r) Object.keys(r).forEach(function (k) { if (r[k] === EQUIPO) r[k] = uid; }); };
+        Object.keys(w.t).forEach(function (n) { w.t[n].forEach(function (r) { mio(r); mio(r.row); }); });
+        ['cola', 'falla'].forEach(function (n) { w.t[n] = w.t[n].filter(function (x) { return x.t !== 'profiles'; }); });
+        return envuelve(pw, cruda).then(function (l) {
+          store.set(OFFK, b64(cruda));
+          return Promise.all(Object.keys(w.t).map(function (n) { return cifra(w.t[n]).then(function (s) { o[n === 'cola' || n === 'falla' ? n : 't:' + n] = s; }); })).then(function () {
+            o.meta = { v: 1, uid: uid, email: String(ses.user.email).toLowerCase(), llave: l, activado: ahora(), pend: w.t.cola.length, fallas: w.t.falla.length, rev: (meta.rev || 0) + 1 };
+            o.acceso = o.resumen = undefined; return escribe(o);
+          });
+        });
+      });
+    }).then(leeMeta).then(function () { return guardaSesion(ses); });
+  }
+  // Justo después de entrar con internet. Devuelve la nota que hay que mostrar, si la hay
+  function alEntrar(correo, pw, prog) {
+    prog = prog || function () { }; store.del(SINT); store.del(SOLO); store.del(CAIDA); sinSesion = false;
+    if (!APP) return abreCon(correo, pw);
+    return Promise.all([db.auth.getSession(), leeMeta()]).then(function (x) {
+      var ses = x[0].data.session, nueva; if (!ses) return;
+      if (meta && meta.local) nueva = adopta(ses, pw).then(function () { return pend ? (prog('Subiendo lo que hiciste en este equipo', .1), sincroniza()) : null; });
+      else if (meta && meta.email === correo) nueva = abreCon(correo, pw).then(function (ok) { return ok || (pend ? 'Este equipo tiene ' + pend + ' cambios sin subir guardados con tu contraseña anterior. Ábrelos en Dirección › Aplicación fuera de línea.' : crea(ses, pw)); });
+      else if (meta && pend) { store.del(OFFK); return 'Este equipo tiene ' + pend + ' cambios sin subir de ' + meta.email + '. Hasta que esa cuenta entre y los suba, aquí solo puedes trabajar con internet.'; }
+      else nueva = crea(ses, pw);
+      return nueva.then(function (nota) {
+        if (typeof nota === 'string') return nota;
+        if (!activo() || pend || meta.descargado) return;
+        return descarga(function (p) { prog('Descargando tus proyectos, obras y catálogo', .15 + p * .8); }).then(function () { });
+      });
+    }).catch(function (e) { console.warn('copia', e); if (!esRed(e)) return 'Entraste, pero no se pudo preparar el trabajo sin internet: ' + e.message; }); // si se cortó la red, la copia se completa sola después
   }
   function vacia() { return abre().then(function (d) { return new Promise(function (ok, ko) { var tx = d.transaction('caja', 'readwrite'); tx.objectStore('caja').clear(); tx.oncomplete = ok; tx.onerror = function () { ko(tx.error); }; }); }); }
   function desactiva(forzar) {
@@ -615,6 +681,7 @@
   // Sin internet: entra con el mismo correo y contraseña
   function entra(correo, pw, llaveSesion) {
     return leeMeta().then(function () {
+      if (APP && (!meta || meta.local)) throw new Error('Tu cuenta se comprueba con internet la primera vez en este equipo. Mientras tanto usa «Trabajar sin internet» y al entrar se sube todo.');
       if (!meta) throw new Error('No hay internet y este dispositivo no tiene activada la aplicación fuera de línea.');
       if (meta.email !== correo) throw new Error('Sin internet solo puede entrar ' + meta.email + ' en este dispositivo.');
       return llaveCon(pw);
@@ -624,7 +691,7 @@
     }).then(function (s) {
       if (!s) { store.del(OFFK); throw new Error('La copia de este dispositivo está incompleta. Entra con internet.'); }
       store.set(SINT, '1'); store.set(CAIDA, String(Date.now() + REVISA));
-      store.set(llaveSesion, JSON.stringify(Object.assign({}, s, { expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600 })));
+      store.set(llaveSesion, sesionDe(s));
     });
   }
   // Tras cambiar la contraseña por correo: la copia aún abre con la anterior; se vuelve a cerrar con la actual
@@ -643,7 +710,7 @@
 
   /* ---------- Estado y aviso en pantalla ---------- */
   function estado() {
-    return { activado: !!meta, abierto: activo(), enLinea: activo() ? enLinea() : navigator.onLine !== false, pendientes: pend, fallas: meta ? meta.fallas || 0 : 0, sincronizando: !!sincronizando, sinSesion: sinSesion, descargado: meta && meta.descargado, cuenta: meta && meta.cuenta, correo: meta && meta.email, uid: meta && meta.uid };
+    return { activado: !!meta, abierto: activo(), enLinea: activo() ? enLinea() : navigator.onLine !== false, pendientes: pend, fallas: meta ? meta.fallas || 0 : 0, sincronizando: !!sincronizando, sinSesion: sinSesion, descargado: meta && meta.descargado, cuenta: meta && meta.cuenta, correo: meta && meta.email, uid: meta && meta.uid, app: APP, version: NAT, equipo: !!(meta && meta.local), solo: solo() };
   }
   var pill = null;
   function pinta() {
@@ -651,7 +718,9 @@
     var e = estado(), txt = '', acc = '';
     if (e.abierto && e.activado) {
       var c = e.pendientes ? e.pendientes + (e.pendientes === 1 ? ' cambio' : ' cambios') + ' por subir' : '';
-      if (e.sinSesion) { txt = 'Vuelve a entrar para ' + (c ? 'subir ' + e.pendientes + (e.pendientes === 1 ? ' cambio' : ' cambios') : 'sincronizar'); acc = 'entrar'; }
+      if (e.solo) { if (navigator.onLine !== false && c) { txt = c + ' · Entra con tu cuenta'; acc = 'entrar'; } }
+      else if (e.fallas && !e.pendientes && e.enLinea && !e.sinSesion) { txt = e.fallas + (e.fallas === 1 ? ' cambio no se pudo subir' : ' cambios no se pudieron subir'); acc = 'fallas'; }
+      else if (e.sinSesion) { txt = 'Vuelve a entrar para ' + (c ? 'subir ' + e.pendientes + (e.pendientes === 1 ? ' cambio' : ' cambios') : 'sincronizar'); acc = 'entrar'; }
       else if (!e.enLinea) txt = 'Sin internet' + (c ? ' · ' + c : ' · trabajando en este dispositivo');
       else if (e.pendientes) { txt = e.sincronizando ? 'Subiendo ' + c.replace(' por subir', '') + '…' : c; acc = e.sincronizando ? '' : 'subir'; }
     }
@@ -661,12 +730,30 @@
       // En celular va arriba: abajo están los botones de chat y las herramientas
       var st = document.createElement('style'); st.textContent = '#rvLocal{bottom:calc(14px + env(safe-area-inset-bottom))}@media(max-width:960px){#rvLocal{bottom:auto;top:calc(74px + env(safe-area-inset-top));white-space:nowrap}}'; document.head.appendChild(st); pill.setAttribute('aria-live', 'polite');
       pill.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:90;display:flex;gap:8px;align-items:center;max-width:calc(100vw - 32px);padding:9px 16px;border-radius:99px;border:1px solid #2a3446;background:#0B0F17;color:#fff;font:600 13px/1.3 Inter,system-ui,sans-serif;box-shadow:0 14px 34px -14px rgba(0,0,0,.6);cursor:pointer';
-      pill.addEventListener('click', function () { if (sinSesion) location.href = window.RinovaSesion.loginUrl(); else { store.del(CAIDA); revisa(); } });
+      pill.addEventListener('click', function () { if (pill.dataset.acc === 'fallas') return verFallas(); if (sinSesion || solo()) location.href = window.RinovaSesion.loginUrl() + (solo() ? '&cuenta=1' : ''); else { store.del(CAIDA); revisa(); } });
       document.body.appendChild(pill);
     }
     pill.style.setProperty('display', 'flex'); pill.hidden = false; pill.dataset.acc = acc;
     pill.innerHTML = '<i style="width:9px;height:9px;flex:none;border-radius:50%;background:' + (e.enLinea && !e.sinSesion ? '#D4AF37' : '#E58A2B') + '"></i><span></span>'; pill.lastChild.textContent = txt;
     pill.title = acc === 'entrar' ? 'Iniciar sesión' : 'Revisar la conexión y sincronizar';
+  }
+  // Lo que el servidor no aceptó, a la vista de cualquier nivel (no todos entran a Dirección)
+  function verFallas() {
+    new Trabajo().lee(['falla']).then(function (w) {
+      var d = document.createElement('dialog'), l = document.createElement('div'), x = document.createElement('button');
+      d.setAttribute('aria-label', 'Cambios que no se pudieron subir'); d.style.cssText = 'border:0;border-radius:16px;padding:22px;width:min(560px,calc(100vw - 32px));max-height:80vh;overflow:auto;font:400 15px/1.5 Inter,system-ui,sans-serif;color:#0B0F17';
+      l.innerHTML = '<h3 style="margin:0 0 10px;font-size:19px">Cambios que no se pudieron subir</h3>';
+      w.t.falla.forEach(function (o) {
+        var f = document.createElement('div'), t = document.createElement('p'); f.style.cssText = 'padding:12px 0;border-top:1px solid #dfe3ea'; t.style.margin = '0 0 8px';
+        t.textContent = (NOMBRE[o.t] || o.t) + (o.titulo ? ' «' + o.titulo + '»' : '') + ': ' + o.error; f.appendChild(t);
+        [['Reintentar', true], ['Descartar', false]].forEach(function (a) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm ' + (a[1] ? 'btn-ghost' : 'btn-text'); b.textContent = a[0];
+          b.onclick = function () { if (!a[1] && !confirm('¿Descartar este cambio? No se subirá al servidor.')) return; f.remove(); window.RinovaLocal.resuelve(o.id, a[1]); if (l.children.length < 2) d.close(); }; f.appendChild(b);
+        }); l.appendChild(f);
+      });
+      x.type = 'button'; x.className = 'btn btn-ink btn-sm'; x.textContent = 'Cerrar'; x.onclick = function () { d.close(); }; d.appendChild(l); d.appendChild(x);
+      d.onclose = function () { d.remove(); }; document.body.appendChild(d); d.showModal();
+    });
   }
   function aviso(m) {
     var t = document.createElement('div'); t.setAttribute('role', 'status'); t.textContent = m;
@@ -684,9 +771,11 @@
       window.addEventListener('offline', function () { if (activo()) avisa(); });
       setInterval(function () { if (activo() && (pend || !enLinea() || store.get(SINT) || caidaHasta())) revisa(); }, REVISA);
       setInterval(refresca, REFRESCO);
+      // iPhone y iPad: la app de inicio guarda el programa completo la primera vez que se abre, sin pedir nada
+      if (IOSAPP && window.caches) caches.has(MARCA).then(function (si) { return si || paquete().then(function () { aviso('Lista: ya puedes usarla sin internet en este dispositivo.'); }); }).catch(function (e) { console.warn('paquete', e.message); });
       leeMeta().then(function () { pinta(); evento('estado'); if (activo() && meta) setTimeout(function () { if (pend || store.get(SINT) || caidaHasta()) revisa(); else if (!meta.descargado || Date.now() - Date.parse(meta.descargado) > 60000) refresca(); }, 2500); });
     },
-    activa: activa, desactiva: desactiva, entra: entra, abreCon: abreCon, recupera: recupera,
+    activa: activa, desactiva: desactiva, entra: entra, alEntrar: alEntrar, empieza: empieza, recupera: recupera,
     estado: estado, listo: function () { return leeMeta().then(estado); },
     sincroniza: function () { store.del(CAIDA); return revisa().then(estado); },
     actualiza: function (prog) { return descarga(function (p) { prog && prog('Descargando tus datos', p * .5); }).then(function () { return paquete(function (p) { prog && prog('Descargando la aplicación', .5 + p * .5); }); }).then(estado); },

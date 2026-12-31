@@ -1,0 +1,149 @@
+# Genera los instaladores de RINOVAIA (Windows, Mac y Android) con la plataforma completa dentro, los instala en cada sistema
+# y los prueba sin red desde el primer arranque. Si pasan, quedan en un borrador de Releases (app-v<versión>) para revisarlos.
+# La versión sale de app/escritorio/package.json. El APK sale sin firmar: se firma aparte con la llave de RINOVAIA (ver docs/INSTALADORES.md).
+name: Instaladores
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', '!app/android/firma/**', '.github/workflows/instaladores.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instaladores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+        working-directory: app/escritorio
+      - run: npm run web && npm run windows
+        working-directory: app/escritorio
+      - run: npm install --no-audit --no-fund
+        working-directory: app/pruebas
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - name: Instalar como lo haría una persona
+        run: |
+          ./app/escritorio/salida/RINOVAIA-Windows.exe //S
+          for i in $(seq 60); do EXE=$(find "$LOCALAPPDATA/Programs" -iname RINOVAIA.exe 2>/dev/null | head -1); [ -n "$EXE" ] && break; sleep 2; done
+          sleep 5; echo "Instalada en: $EXE"; [ -n "$EXE" ]; echo "EXE=$EXE" >> "$GITHUB_ENV"
+      - name: Sin internet desde el primer arranque
+        timeout-minutes: 5
+        run: |
+          mkdir -p cap out; taskkill //F //IM RINOVAIA.exe || true
+          RINOVAIA_PRUEBA="$(cygpath -w "$PWD/out")" "$EXE" --remote-debugging-port=9333 --host-resolver-rules="MAP * ~NOTFOUND" --no-proxy-server > app.log 2>&1 &
+          node app/pruebas/instalada.js http://127.0.0.1:9333 cap out || { tail -20 app.log; exit 1; }
+          taskkill //F //IM RINOVAIA.exe || true
+      - name: Con internet
+        timeout-minutes: 3
+        run: |
+          sleep 2; "$EXE" --remote-debugging-port=9334 --user-data-dir="$(cygpath -w "$PWD/perfil2")" > app2.log 2>&1 &
+          node app/pruebas/en-linea.js http://127.0.0.1:9334
+      - run: cd cap && for f in *; do mv "$f" "prueba-windows-$f"; done
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows, path: "app/escritorio/salida/RINOVAIA-Windows.exe\ncap/*", compression-level: 0 }
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+        working-directory: app/escritorio
+      - run: npm run web && npm run mac
+        working-directory: app/escritorio
+      - run: npm install --no-audit --no-fund
+        working-directory: app/pruebas
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - name: Instalar como lo haría una persona
+        run: |
+          hdiutil attach app/escritorio/salida/RINOVAIA-Mac.dmg -mountpoint /tmp/dmg -nobrowse -quiet
+          cp -R /tmp/dmg/RINOVAIA.app /Applications/; hdiutil detach /tmp/dmg -quiet
+          codesign --verify --deep --strict --verbose=2 /Applications/RINOVAIA.app
+          lipo -archs /Applications/RINOVAIA.app/Contents/MacOS/RINOVAIA
+      - name: Sin internet desde el primer arranque
+        timeout-minutes: 5
+        run: |
+          mkdir -p cap out
+          RINOVAIA_PRUEBA="$PWD/out" /Applications/RINOVAIA.app/Contents/MacOS/RINOVAIA --remote-debugging-port=9333 --host-resolver-rules="MAP * ~NOTFOUND" --no-proxy-server > app.log 2>&1 &
+          node app/pruebas/instalada.js http://127.0.0.1:9333 cap out || { tail -20 app.log; exit 1; }
+          pkill -f Contents/MacOS/RINOVAIA || true
+      - name: Con internet
+        timeout-minutes: 3
+        run: |
+          sleep 2; /Applications/RINOVAIA.app/Contents/MacOS/RINOVAIA --remote-debugging-port=9334 --user-data-dir="$PWD/perfil2" > app2.log 2>&1 &
+          node app/pruebas/en-linea.js http://127.0.0.1:9334
+      - run: cd cap && for f in *; do mv "$f" "prueba-mac-$f"; done
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: "app/escritorio/salida/RINOVAIA-Mac.dmg\ncap/*", compression-level: 0 }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - run: node app/prepara.js app/android/app/src/main/assets/web
+      - run: gradle --no-daemon assembleDebug assembleRelease
+        working-directory: app/android
+      - run: npm install --no-audit --no-fund
+        working-directory: app/pruebas
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p cap; cp app/android/app/build/outputs/apk/release/app-release-unsigned.apk RINOVAIA-Android-sin-firma.apk
+          keytool -genkeypair -keystore /tmp/prueba.jks -storepass prueba1 -keypass prueba1 -alias p -keyalg RSA -validity 30 -dname CN=prueba
+          "$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)/apksigner" sign --ks /tmp/prueba.jks --ks-pass pass:prueba1 --out "$PWD/entregable.apk" RINOVAIA-Android-sin-firma.apk
+      - name: Sin internet desde el primer arranque
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          disable-animations: true
+          script: app/pruebas/android.sh "$PWD/app/android/app/build/outputs/apk/debug/app-debug.apk" "$PWD/cap" "$PWD/entregable.apk"
+      - run: cd cap && for f in *; do mv "$f" "prueba-android-$f"; done
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: "RINOVAIA-Android-sin-firma.apk\ncap/*", compression-level: 0 }
+
+  borrador:
+    needs: [windows, mac, android] # solo si las tres pruebas pasaron
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: todo, merge-multiple: true }
+      - name: Dejar todo en el borrador
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=app-v$(node -p "require('./app/escritorio/package.json').version")
+          find todo -type f -exec mv -n {} . \;
+          if [ "$(gh release view "$V" --json isDraft -q .isDraft 2>/dev/null)" = false ]; then echo "$V ya está publicada: sube la versión en app/escritorio/package.json"; exit 1; fi
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "Aplicación RINOVAIA ${V#app-v}" --notes "Instaladores de RINOVAIA para Windows, Mac y Android. Funcionan sin internet desde el primer arranque."
+          ls RINOVAIA-Windows.exe RINOVAIA-Mac.dmg RINOVAIA-Android-sin-firma.apk prueba-* 2>/dev/null | xargs -d '\n' gh release upload "$V" --clobber

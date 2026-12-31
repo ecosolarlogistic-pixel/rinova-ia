@@ -734,7 +734,8 @@
     document.body.classList.add('printing-sheets');
     var done = function () { document.body.classList.remove('printing-sheets'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
-    setTimeout(function () { window.print(); setTimeout(done, 1500); }, 60);
+    // En la aplicación instalada print() avisa cuando terminó de crear el PDF
+    setTimeout(function () { var r = window.print(); if (r && r.then) r.then(done, done); else setTimeout(done, 1500); }, 60);
   }
   $$('[data-print-set]').forEach(function (b) { b.addEventListener('click', printSet); });
 

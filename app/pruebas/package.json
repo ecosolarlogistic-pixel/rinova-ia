@@ -1,0 +1,1 @@
+{ "name": "pruebas-rinovaia", "private": true, "devDependencies": { "playwright": "1.56.1" } }
