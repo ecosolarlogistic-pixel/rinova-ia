@@ -9,5 +9,12 @@ r=0; timeout 200 node instalada.js android "$2" || r=$?
 adb exec-out screencap -p > "$2/android-pantalla.png" || true
 echo "Descargas:"; adb shell ls -la /sdcard/Download/
 adb shell ls /sdcard/Download/ | grep -q "prueba.csv" && echo "ok    el archivo exportado quedó en Descargas" || { echo "FALLA archivo exportado"; r=1; }
+# La versión que se entrega (release), firmada aquí con una llave de prueba: abre sin internet
+if [ -n "${3:-}" ]; then
+  adb uninstall com.rinovaia.app; adb install "$3"; adb shell am start -W -n com.rinovaia.app/.MainActivity
+  v=no; for i in $(seq 10); do sleep 4; adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/v.xml | grep -q "Trabajar sin internet" && { v=si; break; }; done
+  adb exec-out screencap -p > "$2/android-entregable.png" || true
+  [ $v = si ] && echo "ok    la versión que se entrega abre sin internet" || { echo "FALLA la versión que se entrega no abrió"; r=1; }
+fi
 [ $r = 0 ] || adb logcat -d -t 300 | grep -iE "rinovaia|chromium|AndroidRuntime" | tail -60
 exit $r

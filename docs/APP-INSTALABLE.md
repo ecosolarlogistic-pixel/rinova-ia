@@ -24,6 +24,9 @@ alcance, lo que podía dejar dos íconos instalados; se unificaron en `manifest.
 
 ## Aplicación fuera de línea (portal › Dirección)
 
+La vía principal son los instaladores: ver [INSTALADORES.md](INSTALADORES.md). Lo que sigue es la opción de **un navegador, sin instalar**.
+En iPhone y iPad la app de inicio se prepara sola la primera vez que se abre con internet.
+
 Solo el rol `admin` (Dirección) la enciende, dispositivo por dispositivo, confirmando su contraseña. Descarga el programa
 completo y una copia de proyectos, obras, etapas, prospectos, catálogo y presupuestos. En iPhone, iPad y Safari de Mac hay que
 instalar primero y activarla **dentro** de la app: el sistema no comparte los datos de Safari con ella.

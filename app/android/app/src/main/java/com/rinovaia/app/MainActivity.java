@@ -38,9 +38,7 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FilterInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -164,11 +162,9 @@ public class MainActivity extends Activity {
             }
             h.put("Accept-Ranges", "bytes");
             if (de > hasta) { f.close(); h.put("Content-Range", "bytes */" + n); return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0])); }
-            InputStream in = f.createInputStream();
-            for (long s = de; s > 0; ) { long k = in.skip(s); if (k <= 0) break; s -= k; }
             h.put("Content-Length", String.valueOf(hasta - de + 1));
             if (parte) h.put("Content-Range", "bytes " + de + "-" + hasta + "/" + n);
-            return new WebResourceResponse(mime, null, parte ? 206 : 200, parte ? "Partial Content" : "OK", h, new Tramo(in, hasta - de + 1));
+            return new WebResourceResponse(mime, null, parte ? 206 : 200, parte ? "Partial Content" : "OK", h, f.createInputStream()); // completo: WebView salta solo hasta el inicio del rango
         }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
             Uri u = q.getUrl();
@@ -180,13 +176,6 @@ public class MainActivity extends Activity {
             // El sistema cerró la página por falta de memoria: se abre de nuevo; lo guardado sigue en el equipo
             raiz.removeView(web); web.destroy(); crea(); return true;
         }
-    }
-    private static class Tramo extends FilterInputStream {
-        private long queda;
-        Tramo(InputStream in, long n) { super(in); queda = n; }
-        @Override public int read() throws IOException { if (queda <= 0) return -1; int c = in.read(); if (c >= 0) queda--; return c; }
-        @Override public int read(byte[] b, int o, int l) throws IOException { if (queda <= 0) return -1; int c = in.read(b, o, (int) Math.min(l, queda)); if (c > 0) queda -= c; return c; }
-        @Override public int available() throws IOException { return (int) Math.min(queda, in.available()); }
     }
 
     /* ---------- Fotos y planos, ubicación, micrófono y video ---------- */

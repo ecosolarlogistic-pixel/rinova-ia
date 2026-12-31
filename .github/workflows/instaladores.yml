@@ -114,6 +114,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p cap; cp app/android/app/build/outputs/apk/release/app-release-unsigned.apk RINOVAIA-Android-sin-firma.apk
+          keytool -genkeypair -keystore /tmp/prueba.jks -storepass prueba1 -keypass prueba1 -alias p -keyalg RSA -validity 30 -dname CN=prueba
+          "$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)/apksigner" sign --ks /tmp/prueba.jks --ks-pass pass:prueba1 --out "$PWD/entregable.apk" RINOVAIA-Android-sin-firma.apk
       - name: Sin internet desde el primer arranque
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
@@ -123,7 +125,7 @@ jobs:
           arch: x86_64
           profile: pixel_tablet
           disable-animations: true
-          script: app/pruebas/android.sh "$PWD/app/android/app/build/outputs/apk/debug/app-debug.apk" "$PWD/cap"
+          script: app/pruebas/android.sh "$PWD/app/android/app/build/outputs/apk/debug/app-debug.apk" "$PWD/cap" "$PWD/entregable.apk"
       - run: cd cap && for f in *; do mv "$f" "prueba-android-$f"; done
         if: always()
       - uses: actions/upload-artifact@v4
