@@ -6,8 +6,9 @@ const { chromium, _android } = require('playwright'), fs = require('fs'), path =
 const [, , DONDE, CAP, DESC] = process.argv, W = (ms) => new Promise((r) => setTimeout(r, ms)), B = 'https://www.rinovaia.com/';
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok    ' : 'FALLA ') + m); if (!c) bad++; };
 fs.mkdirSync(CAP, { recursive: true });
+let p;
 (async () => {
-  let p, fin;
+  let fin;
   if (DONDE === 'android') { const [d] = await _android.devices(); const v = await d.webView({ pkg: 'com.rinovaia.app' }); p = await v.page(); fin = () => d.close(); }
   else { let b; for (let i = 0; !b; i++) { try { b = await chromium.connectOverCDP(DONDE); } catch (e) { if (i > 40) throw e; await W(1000); } } for (let i = 0; !p && i < 40; i++) { p = b.contexts()[0].pages()[0]; if (!p) await W(500); } fin = () => b.close(); }
   p.setDefaultTimeout(30000); p.on('pageerror', (e) => ok(false, 'error de página: ' + e.message.slice(0, 200))); p.on('dialog', (d) => d.accept().catch(() => { }));
@@ -44,4 +45,9 @@ fs.mkdirSync(CAP, { recursive: true });
   await p.evaluate(() => sessionStorage.clear()); await ir('interno.html'); await p.waitForURL(/\/acceso\.html/); await p.waitForSelector('#btnSolo', { state: 'visible' }); await p.click('#btnSolo'); await p.waitForURL(/\/interno\.html/);
   const q = await p.evaluate(() => Promise.all(['projects', 'obras', 'budgets'].map((t) => rinovaDB.from(t).select('*').then((r) => r.data.length)))); ok(q.join() === '1,1,1', 'al volver a entrar está todo: ' + q);
   console.log(bad ? bad + ' FALLAS' : 'TODO BIEN'); await Promise.race([fin(), W(3000)]); process.exit(bad ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => {
+  console.error(e);
+  const lim = (x) => Promise.race([x, W(8000)]).catch((y) => y.message);
+  if (p) { console.log('FALLA en', p.url(), await lim(p.evaluate(() => JSON.stringify({ toast: (document.querySelector('#toast') || {}).textContent, dialogo: (document.querySelector('dialog[open]') || {}).innerText, err: (document.querySelector('#oErr') || {}).textContent, activo: document.activeElement.id, alto: innerHeight })))); await lim(p.screenshot({ path: path.join(CAP, '0-falla.png') })); }
+  process.exit(1);
+});
