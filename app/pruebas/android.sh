@@ -18,5 +18,4 @@ if [ -n "${3:-}" ]; then
   [ $v = si ] && echo "ok    la versión que se entrega abre sin internet" || { echo "FALLA la versión que se entrega no abrió"; r=1; }
 fi
 [ $r = 0 ] || adb logcat -d -t 300 | grep -iE "rinovaia|chromium|AndroidRuntime" | tail -60
-[ -f "$2/0-diag.png" ] && { echo FOTO; convert "$2/0-diag.png" -resize 900x -quality 45 jpg:- | base64 -w0; echo; }
 exit $r

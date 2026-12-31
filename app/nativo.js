@@ -26,6 +26,11 @@
     };
     var clic = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () { if (!guarda(this)) clic.call(this); };
+    // Con el teclado abierto, tocar un botón movía la pantalla antes del clic y había que tocar dos veces:
+    // el campo conserva el foco hasta que el clic ya llegó al botón
+    var campo = function (e) { var f = document.activeElement, b = e.target.closest && e.target.closest('button,a,summary,[role=button],[role=tab]'); return b && f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && !b.contains(f) ? f : null; };
+    document.addEventListener('mousedown', function (e) { if (campo(e)) e.preventDefault(); }, true);
+    document.addEventListener('click', function (e) { var f = campo(e); if (f) f.blur(); }, true);
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[download]'); if (a && guarda(a)) e.preventDefault(); }, true);
   }
 
